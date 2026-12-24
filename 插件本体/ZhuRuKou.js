@@ -13,7 +13,8 @@
  *   主面板/外观/Zhu-ChuangKou.css          主面板外观（卡片 + 设置/关闭按钮）
  *   主面板/设置面板/脚本/SheZhi-ChuangKou.js 设置面板
  *   主面板/设置面板/外观/SheZhi-ChuangKou.css 设置面板外观
- *   API设置面板/                            预留
+ *   主面板/设置面板/API设置面板/             API 系统（语言API设置 / 方案库 / 保存方案）
+ *   公共/脚本/JiuGuanJieKou.js              酒馆文件接口（读写 API 档案文件夹）
  */
 import { getContext, extension_settings } from '../../../../extensions.js';
 import { saveSettingsDebounced } from '../../../../../script.js';
@@ -22,6 +23,7 @@ import { initFloatingWindow } from './公共/脚本/ChuangKou.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 import { mountMainView, mountSettingsButton, setSettingsButtonActive } from './主面板/脚本/Zhu-ChuangKou.js';
 import { mountSettingsView } from './主面板/设置面板/脚本/SheZhi-ChuangKou.js';
+import { openYuYanAPIKu } from './主面板/设置面板/API设置面板/方案库/脚本/YuYanAPIKu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
 const VERSION = '0.2.0';
@@ -96,12 +98,23 @@ function buildWindow() {
 
     // 各界面自己渲染自己的内容
     mountMainView(win.querySelector('#wdjg-view-main'), { toast });
+
+    // API 系统共用上下文：方案库 ↔ 语言API设置 互相打开、回填都靠它
+    const apiCtx = {
+        iconUrl: ICON_URL,
+        getSettings,
+        persist,
+        toast,
+    };
+    apiCtx.openApiLib = () => openYuYanAPIKu(apiCtx);
+
     mountSettingsView(win.querySelector('#wdjg-view-settings'), {
         version: VERSION,
         getSettings,
         persist,
         resetWindow: () => floating?.reset(),
         toast,
+        openApiLib: apiCtx.openApiLib,
     });
 
     // 可拖动 / 可调整大小的浮动窗口

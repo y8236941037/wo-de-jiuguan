@@ -33,6 +33,16 @@ export function mountSettingsView(container, ctx = {}) {
                 </div>
             </div>
             <div class="wdjg-set-group">
+                <div class="wdjg-set-group-title">语 言 API</div>
+                <div class="wdjg-set-row">
+                    <div class="wdjg-set-row-text">
+                        <div class="wdjg-set-row-title">语言 API 设置</div>
+                        <div class="wdjg-set-row-desc">管理 API 方案 · 网址 / 密钥 / 模型</div>
+                    </div>
+                    <button type="button" class="wdjg-btn" id="wdjg-set-api">打开</button>
+                </div>
+            </div>
+            <div class="wdjg-set-group">
                 <div class="wdjg-set-group-title">关 于</div>
                 <div class="wdjg-set-row">
                     <div class="wdjg-set-row-text">
@@ -48,6 +58,11 @@ export function mountSettingsView(container, ctx = {}) {
     container.querySelector('#wdjg-set-reset').addEventListener('click', () => {
         ctx.resetWindow?.();
         ctx.toast?.('已重置窗口位置和大小');
+    });
+
+    // 语言 API 设置 → 打开方案库面板
+    container.querySelector('#wdjg-set-api').addEventListener('click', () => {
+        ctx.openApiLib?.();
     });
 
     const remember = container.querySelector('#wdjg-set-remember');

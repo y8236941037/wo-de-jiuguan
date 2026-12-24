@@ -1,0 +1,199 @@
+/* ============================================================
+   我的酒馆 · 语言 API 设置面板
+   位置：插件本体/主面板/设置面板/API设置面板/语言API设置/外观/
+   对应脚本：语言API设置/脚本/YuYanAPISheZhi.js
+   ============================================================ */
+
+/* 保存方案 / 结果浮层靠它定位 */
+.wdjg-api-win .wdjg-zoom {
+    position: relative;
+}
+
+.wdjg-api-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 14px;
+    padding-bottom: 14px;
+}
+
+/* ---------- 字段 ---------- */
+.wdjg-api-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.wdjg-api-label {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: rgba(243, 226, 198, 0.55);
+    padding-left: 2px;
+}
+
+.wdjg-api-input,
+.wdjg-api-select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.28);
+    background: rgba(0, 0, 0, 0.36);
+    color: #ffe6bd;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.wdjg-api-input::placeholder {
+    color: rgba(243, 226, 198, 0.3);
+}
+
+.wdjg-api-input:focus,
+.wdjg-api-select:focus {
+    border-color: rgba(255, 200, 110, 0.75);
+    box-shadow: 0 0 0 2px rgba(240, 180, 90, 0.14);
+}
+
+.wdjg-api-select option {
+    background: #1a0f07;
+    color: #ffe6bd;
+}
+
+/* ---------- 按钮 ---------- */
+.wdjg-api-btns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.wdjg-api-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.35);
+    background: rgba(255, 190, 90, 0.08);
+    color: #ffe6bd;
+    font-size: 12.5px;
+    font-family: inherit;
+    line-height: 1.4;
+    cursor: pointer;
+    white-space: nowrap;
+    outline: none;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-api-btn:hover {
+    background: rgba(255, 190, 90, 0.2);
+    border-color: rgba(255, 200, 110, 0.7);
+    color: #fff1d6;
+}
+
+.wdjg-api-btn:active {
+    transform: scale(0.96);
+}
+
+.wdjg-api-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+    transform: none;
+}
+
+.wdjg-api-btn-gold {
+    background: rgba(240, 180, 90, 0.22);
+    border-color: rgba(255, 200, 110, 0.65);
+    font-weight: 600;
+}
+
+/* ---------- 头部图标按钮（关闭） ---------- */
+.wdjg-api-icon-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(226, 170, 74, 0.25);
+    border-radius: 9px;
+    background: rgba(255, 190, 90, 0.05);
+    color: #e8c79a;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-api-icon-btn:hover {
+    background: rgba(255, 190, 90, 0.18);
+    border-color: rgba(255, 200, 110, 0.6);
+    color: #ffe6bd;
+}
+
+/* ---------- 测试结果浮层 ---------- */
+.wdjg-api-result-mask {
+    position: absolute;
+    inset: 0;
+    z-index: 45;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: rgba(8, 5, 2, 0.72);
+}
+
+.wdjg-api-result-mask.show {
+    display: flex;
+}
+
+.wdjg-api-result-panel {
+    width: 100%;
+    max-width: 380px;
+    max-height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: 14px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #2a1a0e 0%, #1a0f07 70%, #120a05 100%);
+    border: 1px solid rgba(240, 190, 90, 0.55);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), 0 0 30px rgba(240, 150, 40, 0.18);
+    color: #f3e2c6;
+}
+
+.wdjg-api-result-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #ffd9a0;
+    margin-bottom: 8px;
+    flex: 0 0 auto;
+}
+
+.wdjg-api-result-text {
+    margin: 0;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(226, 170, 74, 0.18);
+    color: #ffe6bd;
+    font-size: 12px;
+    font-family: inherit;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 60px;
+    max-height: 220px;
+}
+
+.wdjg-api-result-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
+    flex: 0 0 auto;
+}

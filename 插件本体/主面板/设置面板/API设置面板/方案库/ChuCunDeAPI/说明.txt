@@ -1,0 +1,19 @@
+这里对应 Godot 的 ChuCunDeAPI 文件夹 —— 已保存的 API 方案档案。
+
+在 SillyTavern 里，扩展不能直接往插件目录写文件，所以档案实际存放在
+酒馆的「用户文件目录」：
+    SillyTavern/data/<用户名>/files/
+    （网页上通过 /user/files/ 访问）
+
+文件名：YuYanAPI001.md、YuYanAPI002.md …（每个文件最多 100 条）
+格式：
+    ## 001
+    名称: xxx
+    网址: xxx
+    密钥: xxx
+    模型: xxx
+
+方案库面板的按钮 = 扫描这个文件夹生成的：
+  · 在方案库点「添加方案」→ 保存 → 这里自动多出一个 YuYanAPIxxx.md
+  · 在方案库点「删除」进入删除模式 → 点方案 → 对应条目 / 文件被删掉
+  · 手动删掉 files 目录里的 YuYanAPIxxx.md → 刷新后对应按钮自动消失

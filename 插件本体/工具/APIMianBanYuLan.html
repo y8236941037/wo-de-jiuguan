@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>我的酒馆 - API 面板预览</title>
+<link rel="stylesheet" href="../公共/外观/GongGongYangShi.css">
+<link rel="stylesheet" href="../按钮样式/外观/QiDongAnNiu.css">
+<link rel="stylesheet" href="../主面板/外观/Zhu-ChuangKou.css">
+<link rel="stylesheet" href="../主面板/设置面板/外观/SheZhi-ChuangKou.css">
+<link rel="stylesheet" href="../主面板/设置面板/API设置面板/语言API设置/外观/YuYanAPISheZhi.css">
+<link rel="stylesheet" href="../主面板/设置面板/API设置面板/方案库/外观/YuYanAPIKu.css">
+<link rel="stylesheet" href="../主面板/设置面板/API设置面板/保存方案/外观/BaoCunFangAn.css">
+<style>
+    html, body { margin: 0; height: 100%; }
+    body {
+        background: radial-gradient(1200px 600px at 50% 0%, #1d242e 0%, #11151b 55%, #0a0d11 100%);
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #dfe6ee;
+        min-height: 900px;
+    }
+    .fake-topbar {
+        display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 12px;
+        background: rgba(10, 13, 17, 0.9); border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .fake-topbar .spacer { flex: 1; }
+    .fake-topbar .hint { font-size: 12px; color: rgba(255, 255, 255, .35); margin-right: 8px; }
+    .tag { position: fixed; left: 12px; bottom: 8px; font-size: 12px; color: rgba(255,255,255,.35); }
+</style>
+</head>
+<body>
+<div class="fake-topbar">
+    <span class="hint">我的酒馆 · API 系统预览（静态示意，非真实运行）</span>
+    <div class="spacer"></div>
+</div>
+
+<!-- ① 语言 API 设置面板 -->
+<div class="wdjg-window wdjg-api-win open" style="left:30px;top:80px;width:480px;height:480px;">
+    <div class="wdjg-zoom" style="width:480px;height:480px;">
+        <header class="wdjg-header" data-window-drag>
+            <div class="wdjg-header-left">
+                <div class="wdjg-logo"><img src="../公共/资源/TuBiao.png" alt=""></div>
+                <div class="wdjg-title-wrap">
+                    <div class="wdjg-title">语言 API 设置</div>
+                    <div class="wdjg-subtitle">网址 · 密钥 · 模型</div>
+                </div>
+            </div>
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-api-icon-btn" title="关闭"><i class="fa-solid fa-xmark">✕</i></button>
+            </div>
+        </header>
+        <div class="wdjg-body wdjg-api-body">
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">网址</label>
+                <input type="text" class="wdjg-api-input" value="https://az.aizlapi.com/v1">
+            </div>
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">密钥</label>
+                <input type="password" class="wdjg-api-input" value="sk-7RRJrOJvvvRswSYQn3SYePzSdc5iOIlTEHamspsIZgbwdPHT">
+            </div>
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">模型列表</label>
+                <select class="wdjg-api-select">
+                    <option>[0.02]逆/gpt-image-2.6</option>
+                    <option>[0.02]逆/gpt-image-2.6-flare</option>
+                    <option>[0.08]米/gpt-image-2</option>
+                </select>
+            </div>
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">模型名称</label>
+                <input type="text" class="wdjg-api-input" value="[0.02]逆/gpt-image-2.6">
+            </div>
+            <div class="wdjg-api-btns">
+                <button type="button" class="wdjg-api-btn">获取模型信息</button>
+                <button type="button" class="wdjg-api-btn">测试模型</button>
+                <button type="button" class="wdjg-api-btn">应用模型</button>
+                <button type="button" class="wdjg-api-btn wdjg-api-btn-gold">保存方案</button>
+                <button type="button" class="wdjg-api-btn">方案库</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ② 方案库（删除模式） -->
+<div class="wdjg-window wdjg-api-ku-win open" style="left:540px;top:80px;width:460px;height:360px;">
+    <div class="wdjg-zoom" style="width:460px;height:360px;">
+        <header class="wdjg-header" data-window-drag>
+            <div class="wdjg-header-left">
+                <div class="wdjg-logo"><img src="../公共/资源/TuBiao.png" alt=""></div>
+                <div class="wdjg-title-wrap">
+                    <div class="wdjg-title">方案库</div>
+                    <div class="wdjg-subtitle">点方案回填配置</div>
+                </div>
+            </div>
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-api-del-btn active">取消</button>
+                <button type="button" class="wdjg-api-icon-btn" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="wdjg-body wdjg-api-ku-body">
+            <div class="wdjg-api-ku-grid">
+                <button class="wdjg-api-plan-btn"><span class="wdjg-api-plan-name">deepseek-v4-pro</span><span class="wdjg-api-plan-sub">deepseek-v4-pro</span></button>
+                <button class="wdjg-api-plan-btn"><span class="wdjg-api-plan-name">小鸡</span><span class="wdjg-api-plan-sub">[官3][次] inkling</span></button>
+                <button class="wdjg-api-plan-btn"><span class="wdjg-api-plan-name">宅恋</span><span class="wdjg-api-plan-sub">gemini-3.6-flash-high</span></button>
+                <button class="wdjg-api-plan-btn"><span class="wdjg-api-plan-name">逆-生图</span><span class="wdjg-api-plan-sub">gpt-image-2.6</span></button>
+                <button class="wdjg-api-plan-btn"><span class="wdjg-api-plan-name">米-生图</span><span class="wdjg-api-plan-sub">gpt-image-2</span></button>
+            </div>
+        </div>
+        <footer class="wdjg-api-ku-foot">
+            <button type="button" class="wdjg-api-btn wdjg-api-btn-gold">＋ 添加方案</button>
+            <button type="button" class="wdjg-api-btn">语言 API 设置</button>
+        </footer>
+    </div>
+</div>
+
+<!-- ③ 保存为方案子面板 -->
+<div class="wdjg-window wdjg-api-win open" style="left:1030px;top:80px;width:480px;height:400px;">
+    <div class="wdjg-zoom" style="width:480px;height:400px;">
+        <header class="wdjg-header" data-window-drag>
+            <div class="wdjg-header-left">
+                <div class="wdjg-logo"><img src="../公共/资源/TuBiao.png" alt=""></div>
+                <div class="wdjg-title-wrap">
+                    <div class="wdjg-title">语言 API 设置</div>
+                    <div class="wdjg-subtitle">网址 · 密钥 · 模型</div>
+                </div>
+            </div>
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-api-icon-btn" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="wdjg-body wdjg-api-body">
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">网址</label>
+                <input type="text" class="wdjg-api-input" value="https://az.aizlapi.com/v1">
+            </div>
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">密钥</label>
+                <input type="password" class="wdjg-api-input" value="sk-xxxxxxxx">
+            </div>
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">模型名称</label>
+                <input type="text" class="wdjg-api-input" value="gpt-image-2.6">
+            </div>
+        </div>
+        <div class="wdjg-api-save-mask show">
+            <div class="wdjg-api-save-panel">
+                <div class="wdjg-api-save-title">保存为方案</div>
+                <div class="wdjg-api-save-line"></div>
+                <input type="text" class="wdjg-api-save-input" value="逆-生图" placeholder="输入名称">
+                <div class="wdjg-api-save-err"></div>
+                <div class="wdjg-api-save-actions">
+                    <button type="button" class="wdjg-api-save-btn" data-act="ok">确定</button>
+                    <button type="button" class="wdjg-api-save-btn" data-act="cancel">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ④ 测试结果浮层 -->
+<div class="wdjg-window wdjg-api-win open" style="left:30px;top:500px;width:480px;height:400px;">
+    <div class="wdjg-zoom" style="width:480px;height:400px;">
+        <header class="wdjg-header" data-window-drag>
+            <div class="wdjg-header-left">
+                <div class="wdjg-logo"><img src="../公共/资源/TuBiao.png" alt=""></div>
+                <div class="wdjg-title-wrap">
+                    <div class="wdjg-title">语言 API 设置</div>
+                    <div class="wdjg-subtitle">网址 · 密钥 · 模型</div>
+                </div>
+            </div>
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-api-icon-btn" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="wdjg-body wdjg-api-body">
+            <div class="wdjg-api-field">
+                <label class="wdjg-api-label">网址</label>
+                <input type="text" class="wdjg-api-input" value="https://api.deepseek.com/v1">
+            </div>
+        </div>
+        <div class="wdjg-api-result-mask show">
+            <div class="wdjg-api-result-panel">
+                <div class="wdjg-api-result-title">模型测试结果</div>
+                <pre class="wdjg-api-result-text">模型「deepseek-v4-pro」回复：
+
+你好！很高兴见到你。有什么我可以帮你的吗？</pre>
+                <div class="wdjg-api-result-actions">
+                    <button type="button" class="wdjg-api-btn wdjg-api-btn-gold">好的</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ⑤ 方案库空状态 -->
+<div class="wdjg-window wdjg-api-ku-win open" style="left:540px;top:470px;width:460px;height:320px;">
+    <div class="wdjg-zoom" style="width:460px;height:320px;">
+        <header class="wdjg-header" data-window-drag>
+            <div class="wdjg-header-left">
+                <div class="wdjg-logo"><img src="../公共/资源/TuBiao.png" alt=""></div>
+                <div class="wdjg-title-wrap">
+                    <div class="wdjg-title">方案库</div>
+                    <div class="wdjg-subtitle">点方案回填配置</div>
+                </div>
+            </div>
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-api-del-btn">删除</button>
+                <button type="button" class="wdjg-api-icon-btn" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="wdjg-body wdjg-api-ku-body">
+            <div class="wdjg-api-ku-grid">
+                <div class="wdjg-api-ku-tip">还没有保存的方案<br>点下面「添加方案」新建一个</div>
+            </div>
+        </div>
+        <footer class="wdjg-api-ku-foot">
+            <button type="button" class="wdjg-api-btn wdjg-api-btn-gold">＋ 添加方案</button>
+            <button type="button" class="wdjg-api-btn">语言 API 设置</button>
+        </footer>
+    </div>
+</div>
+
+<div class="tag">静态预览 · 对应真实面板的视觉样式</div>
+</body>
+</html>
