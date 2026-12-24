@@ -1,0 +1,134 @@
+/* ============================================================
+   我的酒馆 · 设置视图
+   ============================================================ */
+
+.wdjg-set-group {
+    margin-bottom: 16px;
+}
+
+.wdjg-set-group:last-child {
+    margin-bottom: 0;
+}
+
+.wdjg-set-group-title {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: rgba(243, 226, 198, 0.45);
+    margin-bottom: 8px;
+    padding-left: 2px;
+}
+
+.wdjg-set-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(226, 170, 74, 0.16);
+    background: rgba(255, 190, 90, 0.04);
+    margin-bottom: 8px;
+}
+
+.wdjg-set-row:last-child {
+    margin-bottom: 0;
+}
+
+.wdjg-set-row-text {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.wdjg-set-row-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffe6bd;
+    line-height: 1.3;
+}
+
+.wdjg-set-row-desc {
+    margin-top: 3px;
+    font-size: 11px;
+    color: rgba(243, 226, 198, 0.5);
+    line-height: 1.35;
+}
+
+/* ---------- 普通按钮 ---------- */
+.wdjg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(226, 170, 74, 0.35);
+    background: rgba(255, 190, 90, 0.08);
+    color: #ffe6bd;
+    font-size: 13px;
+    font-family: inherit;
+    line-height: 1.4;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-btn:hover {
+    background: rgba(255, 190, 90, 0.2);
+    border-color: rgba(255, 200, 110, 0.7);
+    color: #fff1d6;
+}
+
+.wdjg-btn:active {
+    transform: scale(0.96);
+}
+
+/* ---------- 开关 ---------- */
+.wdjg-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    flex: 0 0 auto;
+}
+
+.wdjg-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.wdjg-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(226, 170, 74, 0.3);
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.wdjg-slider::before {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 2px;
+    top: 2px;
+    border-radius: 50%;
+    background: #c9a36b;
+    transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.wdjg-switch input:checked + .wdjg-slider {
+    background: rgba(240, 180, 90, 0.45);
+    border-color: rgba(255, 200, 110, 0.7);
+}
+
+.wdjg-switch input:checked + .wdjg-slider::before {
+    transform: translateX(18px);
+    background: #ffe2a8;
+}

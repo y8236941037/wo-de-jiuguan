@@ -1,33 +1,48 @@
 /**
  * 我的酒馆 (wo-de-jiuguan) — SillyTavern 扩展
- * 顶部栏按钮 + 自定义面板
+ * 0001 · v0.2.0
+ *
+ * 结构：
+ *   index.js            入口：顶栏按钮 + 窗口壳 + 视图切换
+ *   core/               公共逻辑（样式加载、浮动窗口）
+ *   ui/main/            主面板视图
+ *   ui/settings/        设置视图
+ *   assets/             图标等静态资源
  */
 import { getContext, extension_settings } from '../../../extensions.js';
 import { saveSettingsDebounced } from '../../../../script.js';
+import { loadCss } from './core/css.js';
+import { initFloatingWindow } from './core/window.js';
+import { mountMainView } from './ui/main/main.js';
+import { mountSettingsView } from './ui/settings/settings.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
+const VERSION = '0.2.0';
 const ICON_URL = new URL('./assets/icon.png', import.meta.url).href;
 
-const DEFAULT_SETTINGS = {
-    enabled: true,
-};
+/** 浮动窗口控制器（initFloatingWindow 的返回值） */
+let floating = null;
 
-/** 面板内的功能卡片：以后加功能往这里加就行 */
-const SECTIONS = [
-    { id: 'characters', icon: 'fa-solid fa-user-group', title: '角色收藏', desc: '收藏常用角色，一键切换' },
-    { id: 'worldbook', icon: 'fa-solid fa-book-open', title: '世界书', desc: '快速查看与开关条目' },
-    { id: 'commands', icon: 'fa-solid fa-bolt', title: '快捷指令', desc: '常用提示词一键发送' },
-    { id: 'theme', icon: 'fa-solid fa-palette', title: '外观设置', desc: '面板主题与显示选项' },
-];
+/* ---------------- 设置 ---------------- */
 
 function getSettings() {
     if (!extension_settings[MODULE_NAME]) {
-        extension_settings[MODULE_NAME] = structuredClone(DEFAULT_SETTINGS);
+        extension_settings[MODULE_NAME] = {};
     }
-    return extension_settings[MODULE_NAME];
+    const s = extension_settings[MODULE_NAME];
+    if (s.rememberRect === undefined) s.rememberRect = true;
+    return s;
 }
 
-/* ---------------- 顶部栏按钮 ---------------- */
+function persist() {
+    try {
+        saveSettingsDebounced?.();
+    } catch {
+        /* 忽略 */
+    }
+}
+
+/* ---------------- 顶栏按钮 ---------------- */
 
 function createTopButton() {
     if (document.getElementById('wdjg-top-btn')) return;
@@ -56,27 +71,24 @@ function createTopButton() {
 
     btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        togglePanel();
+        toggleWindow();
     });
 }
 
-/* ---------------- 面板 ---------------- */
+/* ---------------- 窗口 ---------------- */
 
-function createPanel() {
-    if (document.getElementById('wdjg-overlay')) return;
+function buildWindow() {
+    if (document.getElementById('wdjg-window')) return;
 
-    const overlay = document.createElement('div');
-    overlay.id = 'wdjg-overlay';
-    overlay.className = 'wdjg-overlay';
+    loadCss(new URL('./ui/ui.css', import.meta.url).href);
 
-    const panel = document.createElement('div');
-    panel.id = 'wdjg-panel';
-    panel.className = 'wdjg-panel';
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', '我的酒馆');
-
-    panel.innerHTML = `
-        <header class="wdjg-header">
+    const win = document.createElement('div');
+    win.id = 'wdjg-window';
+    win.className = 'wdjg-window';
+    win.setAttribute('role', 'dialog');
+    win.setAttribute('aria-label', '我的酒馆');
+    win.innerHTML = `
+        <header class="wdjg-header" data-window-drag>
             <div class="wdjg-header-left">
                 <div class="wdjg-logo"><img src="${ICON_URL}" alt="" draggable="false"></div>
                 <div class="wdjg-title-wrap">
@@ -84,69 +96,93 @@ function createPanel() {
                     <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
                 </div>
             </div>
-            <button type="button" class="wdjg-close" title="关闭"><i class="fa-solid fa-xmark"></i></button>
-        </header>
-        <div class="wdjg-body">
-            <div class="wdjg-grid">
-                ${SECTIONS.map((s) => `
-                    <button type="button" class="wdjg-card" data-section="${s.id}">
-                        <div class="wdjg-card-icon"><i class="${s.icon}"></i></div>
-                        <div class="wdjg-card-text">
-                            <div class="wdjg-card-title">${s.title}</div>
-                            <div class="wdjg-card-desc">${s.desc}</div>
-                        </div>
-                        <i class="fa-solid fa-chevron-right wdjg-card-arrow"></i>
-                    </button>
-                `).join('')}
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-icon-btn" id="wdjg-btn-settings" title="设置">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+                <button type="button" class="wdjg-icon-btn" id="wdjg-btn-close" title="关闭">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
-        </div>
+        </header>
+        <div class="wdjg-view" id="wdjg-view-main"></div>
+        <div class="wdjg-view" id="wdjg-view-settings"></div>
         <footer class="wdjg-footer">
-            <span class="wdjg-ver">v0.1.0</span>
+            <span class="wdjg-ver">v${VERSION}</span>
             <span class="wdjg-dot"></span>
             <span>我的酒馆</span>
         </footer>
     `;
+    document.body.appendChild(win);
 
-    overlay.appendChild(panel);
-    document.body.appendChild(overlay);
-
-    // 关闭：按钮 / 点遮罩 / Esc
-    panel.querySelector('.wdjg-close').addEventListener('click', closePanel);
-    overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) closePanel();
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && overlay.classList.contains('open')) closePanel();
+    // 各界面自己渲染自己的内容
+    mountMainView(win.querySelector('#wdjg-view-main'), { toast });
+    mountSettingsView(win.querySelector('#wdjg-view-settings'), {
+        version: VERSION,
+        getSettings,
+        persist,
+        resetWindow: () => floating?.reset(),
+        toast,
     });
 
-    // 卡片点击
-    panel.querySelectorAll('.wdjg-card').forEach((card) => {
-        card.addEventListener('click', () => {
-            const id = card.dataset.section;
-            const sec = SECTIONS.find((s) => s.id === id);
-            toast(`「${sec ? sec.title : id}」还在装修中，敬请期待`);
-        });
+    // 可拖动 / 可调整大小的浮动窗口
+    floating = initFloatingWindow(win, {
+        storageKey: 'main',
+        defaultWidth: 560,
+        defaultHeight: 540,
+        shouldSave: () => getSettings().rememberRect !== false,
     });
+
+    win.querySelector('#wdjg-btn-close').addEventListener('click', closeWindow);
+    win.querySelector('#wdjg-btn-settings').addEventListener('click', () => {
+        showView(currentView === 'settings' ? 'main' : 'settings');
+    });
+
+    showView('main');
+}
+
+/* ---------------- 视图切换 ---------------- */
+
+let currentView = 'main';
+
+function showView(name) {
+    const win = document.getElementById('wdjg-window');
+    if (!win) return;
+    currentView = name;
+
+    win.querySelector('#wdjg-view-main').classList.toggle('active', name === 'main');
+    win.querySelector('#wdjg-view-settings').classList.toggle('active', name === 'settings');
+
+    const btn = win.querySelector('#wdjg-btn-settings');
+    if (btn) {
+        btn.classList.toggle('active', name === 'settings');
+        btn.title = name === 'settings' ? '返回' : '设置';
+        btn.innerHTML = name === 'settings'
+            ? '<i class="fa-solid fa-chevron-left"></i>'
+            : '<i class="fa-solid fa-gear"></i>';
+    }
 }
 
 /* ---------------- 开关 ---------------- */
 
-function openPanel() {
-    const overlay = document.getElementById('wdjg-overlay');
-    if (!overlay) return;
-    overlay.classList.add('open');
+function openWindow() {
+    const win = document.getElementById('wdjg-window');
+    if (!win) return;
+    win.classList.add('open');
+    floating?.refresh();
 }
 
-function closePanel() {
-    const overlay = document.getElementById('wdjg-overlay');
-    if (!overlay) return;
-    overlay.classList.remove('open');
+function closeWindow() {
+    const win = document.getElementById('wdjg-window');
+    if (!win) return;
+    win.classList.remove('open');
+    showView('main');
 }
 
-function togglePanel() {
-    const overlay = document.getElementById('wdjg-overlay');
-    if (!overlay) return;
-    overlay.classList.contains('open') ? closePanel() : openPanel();
+function toggleWindow() {
+    const win = document.getElementById('wdjg-window');
+    if (!win) return;
+    win.classList.contains('open') ? closeWindow() : openWindow();
 }
 
 /* ---------------- 小提示 ---------------- */
@@ -175,12 +211,20 @@ jQuery(async () => {
         if (!document.getElementById('top-settings-holder')) {
             return setTimeout(tryInit, 300);
         }
+        loadCss(new URL('./ui/ui.css', import.meta.url).href);
         createTopButton();
-        createPanel();
+        buildWindow();
     };
     tryInit();
 
-    // 酒馆切换聊天/重绘时，确保按钮还在
+    // Esc 关闭
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('wdjg-window')?.classList.contains('open')) {
+            closeWindow();
+        }
+    });
+
+    // 酒馆切换聊天 / 重绘时，确保按钮还在
     try {
         const { eventSource, event_types } = getContext();
         if (eventSource && event_types) {
@@ -192,6 +236,6 @@ jQuery(async () => {
         console.warn('[我的酒馆] 事件挂载失败:', err);
     }
 
-    saveSettingsDebounced?.();
-    console.log('[我的酒馆] 扩展已加载');
+    persist();
+    console.log('[我的酒馆] 扩展已加载 v' + VERSION);
 });

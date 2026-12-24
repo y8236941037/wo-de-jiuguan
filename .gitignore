@@ -3,3 +3,6 @@
 .DS_Store
 Thumbs.db
 node_modules/
+
+# present_files 预览附带的元数据
+*.miora

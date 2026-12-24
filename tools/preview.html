@@ -2,8 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>我的酒馆 - 面板预览</title>
-<link rel="stylesheet" href="../style.css">
+<title>我的酒馆 - 0001 预览</title>
+<link rel="stylesheet" href="../ui/ui.css">
+<link rel="stylesheet" href="../ui/main/main.css">
+<link rel="stylesheet" href="../ui/settings/settings.css">
 <style>
     html, body { margin: 0; height: 100%; }
     body {
@@ -23,14 +25,11 @@
     .fake-topbar .fake-icon {
         width: 34px; height: 34px; border-radius: 8px;
         display: flex; align-items: center; justify-content: center;
-        color: #b9c4d0; font-size: 16px; background: rgba(255,255,255,.06);
+        color: #b9c4d0; font-size: 16px; background: rgba(255, 255, 255, .06);
     }
     .fake-topbar .spacer { flex: 1; }
-    .fake-topbar .hint { font-size: 12px; color: rgba(255,255,255,.35); margin-right: 8px; }
-    .fake-chat { padding: 24px; font-size: 14px; color: rgba(255,255,255,.25); }
-    /* 预览时直接打开面板 */
-    .wdjg-overlay { opacity: 1; pointer-events: auto; background: rgba(8, 5, 2, 0.58); backdrop-filter: blur(4px); }
-    .wdjg-overlay .wdjg-panel { transform: none; opacity: 1; }
+    .fake-topbar .hint { font-size: 12px; color: rgba(255, 255, 255, .35); margin-right: 8px; }
+    .fake-chat { padding: 24px; font-size: 14px; color: rgba(255, 255, 255, .22); }
 </style>
 </head>
 <body>
@@ -39,25 +38,29 @@
         <div class="fake-icon">⚙</div>
         <div class="fake-icon">✦</div>
         <div class="spacer"></div>
-        <span class="hint">← 这个就是新按钮</span>
+        <span class="hint">← 新按钮</span>
         <div id="wdjg-top-btn" class="wdjg-top-btn">
             <button type="button" class="wdjg-top-button"><img src="../assets/icon.png" alt=""></button>
         </div>
     </div>
     <div class="fake-chat">（酒馆聊天区示意）</div>
 
-    <div id="wdjg-overlay" class="wdjg-overlay open">
-        <div class="wdjg-panel">
-            <header class="wdjg-header">
-                <div class="wdjg-header-left">
-                    <div class="wdjg-logo"><img src="../assets/icon.png" alt=""></div>
-                    <div class="wdjg-title-wrap">
-                        <div class="wdjg-title">我的酒馆</div>
-                        <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
-                    </div>
+    <!-- 主面板 -->
+    <div class="wdjg-window open" style="left: 40px; top: 84px; width: 560px; height: 540px;">
+        <header class="wdjg-header">
+            <div class="wdjg-header-left">
+                <div class="wdjg-logo"><img src="../assets/icon.png" alt=""></div>
+                <div class="wdjg-title-wrap">
+                    <div class="wdjg-title">我的酒馆</div>
+                    <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
                 </div>
-                <button type="button" class="wdjg-close"><i>✕</i></button>
-            </header>
+            </div>
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-icon-btn" title="设置"><i class="fa-solid fa-gear">⚙</i></button>
+                <button type="button" class="wdjg-icon-btn" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="wdjg-view active">
             <div class="wdjg-body">
                 <div class="wdjg-grid">
                     <button class="wdjg-card"><div class="wdjg-card-icon">👥</div><div class="wdjg-card-text"><div class="wdjg-card-title">角色收藏</div><div class="wdjg-card-desc">收藏常用角色，一键切换</div></div><i class="wdjg-card-arrow">›</i></button>
@@ -66,12 +69,64 @@
                     <button class="wdjg-card"><div class="wdjg-card-icon">🎨</div><div class="wdjg-card-text"><div class="wdjg-card-title">外观设置</div><div class="wdjg-card-desc">面板主题与显示选项</div></div><i class="wdjg-card-arrow">›</i></button>
                 </div>
             </div>
-            <footer class="wdjg-footer">
-                <span class="wdjg-ver">v0.1.0</span>
-                <span class="wdjg-dot"></span>
-                <span>我的酒馆</span>
-            </footer>
         </div>
+        <footer class="wdjg-footer">
+            <span>v0.2.0</span><span class="wdjg-dot"></span><span>我的酒馆</span>
+        </footer>
+    </div>
+
+    <!-- 设置面板 -->
+    <div class="wdjg-window open" style="left: 640px; top: 84px; width: 420px; height: 400px;">
+        <header class="wdjg-header">
+            <div class="wdjg-header-left">
+                <div class="wdjg-logo"><img src="../assets/icon.png" alt=""></div>
+                <div class="wdjg-title-wrap">
+                    <div class="wdjg-title">我的酒馆</div>
+                    <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
+                </div>
+            </div>
+            <div class="wdjg-header-actions">
+                <button type="button" class="wdjg-icon-btn active" title="返回">‹</button>
+                <button type="button" class="wdjg-icon-btn" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="wdjg-view active">
+            <div class="wdjg-body">
+                <div class="wdjg-set-group">
+                    <div class="wdjg-set-group-title">窗 口</div>
+                    <div class="wdjg-set-row">
+                        <div class="wdjg-set-row-text">
+                            <div class="wdjg-set-row-title">重置位置和大小</div>
+                            <div class="wdjg-set-row-desc">把面板放回屏幕中间</div>
+                        </div>
+                        <button class="wdjg-btn">重置</button>
+                    </div>
+                    <div class="wdjg-set-row">
+                        <div class="wdjg-set-row-text">
+                            <div class="wdjg-set-row-title">记住窗口位置</div>
+                            <div class="wdjg-set-row-desc">下次打开还在上次拖到的地方</div>
+                        </div>
+                        <label class="wdjg-switch">
+                            <input type="checkbox" checked>
+                            <span class="wdjg-slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="wdjg-set-group">
+                    <div class="wdjg-set-group-title">关 于</div>
+                    <div class="wdjg-set-row">
+                        <div class="wdjg-set-row-text">
+                            <div class="wdjg-set-row-title">我的酒馆</div>
+                            <div class="wdjg-set-row-desc">SillyTavern 扩展 · v0.2.0</div>
+                        </div>
+                        <a class="wdjg-btn">GitHub</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <footer class="wdjg-footer">
+            <span>v0.2.0</span><span class="wdjg-dot"></span><span>我的酒馆</span>
+        </footer>
     </div>
 </body>
 </html>
