@@ -10,20 +10,36 @@
  *   - 双击方案 → 打开「语言 API 设置」回填，方便改完再保存
  *   - 「删除方案」→ 进入删除模式（按钮变红变「取消删除」），再点方案 → 连档案一起删掉
  *   - 「添加方案」→ 打开「语言 API 设置」面板去填网址/密钥/模型并保存
- *   - 「应用选择」→ 弹窗选：仅应用到插件 / 替换 SillyTavern 整体 API
+ *   - 「应用选择」→ 弹窗选：仅用于插件 / 应用全局（新建连接档案并启用）
+ *
+ * 按需加载：
+ *   本模块在点「语言 API 设置 → 打开」时才被动态 import；
+ *   「语言 API 设置」与「应用选择」两个面板点到时才继续动态 import。
+ * 关闭 / 退出：
+ *   关闭按钮或主窗口关闭 → xiaoHuiYuYanAPIKu()：移除 DOM、解绑 document 监听、卸载样式。
  */
-import { loadCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
+import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
+import { jiaZaiMoKuai } from '../../../../../公共/脚本/AnXuJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
+import { zhuCeQingLi } from '../../../../../公共/脚本/ZhuTiQingLi.js';
 import { saoTiaoMu, shanChuTiaoMu } from './APIDangAn.js';
-import { openYuYanAPISheZhi, tianChongPeiZhi } from '../../语言API设置/脚本/YuYanAPISheZhi.js';
-import { daKaiYingYongXuanZe, ZHUANG_TAI_WEN_ZI } from '../../应用选择/脚本/YingYongXuanZe.js';
+
+const CSS_URL = new URL('../外观/YuYanAPIKu.css', import.meta.url).href;
+const SHE_ZHI_JS = new URL('../../语言API设置/脚本/YuYanAPISheZhi.js', import.meta.url).href;
+const YING_YONG_JS = new URL('../../应用选择/脚本/YingYongXuanZe.js', import.meta.url).href;
+
+/** 方案卡片上的状态小字（与 应用选择/脚本/YingYongXuanZe.js 的 ZHUANG_TAI_WEN_ZI 保持一致） */
+const ZHUANG_TAI_WEN_ZI = {
+    global: '应用全局',
+    plugin: '仅用于插件',
+    fail: '连接失败',
+};
 
 let kuWin = null;
 let kuCtrl = null;
 let ctxRef = {};
 let kuEls = {};
 let shanChuMoShi = false;
-let yiJianTing = false;
 let dangQianLieBiao = [];
 let xuanZhongXuHao = null;
 
@@ -46,7 +62,7 @@ export function openYuYanAPIKu(ctx = {}) {
 /* ---------------- 构建面板 ---------------- */
 
 function build() {
-    loadCss(new URL('../外观/YuYanAPIKu.css', import.meta.url).href);
+    loadCss(CSS_URL);
 
     kuWin = document.createElement('div');
     kuWin.id = 'wdjg-api-ku-win';
@@ -94,10 +110,9 @@ function build() {
     };
 
     kuEls.del.addEventListener('click', () => sheZhiShanChuMoShi(!shanChuMoShi));
-    kuWin.querySelector('[data-act="close"]').addEventListener('click', () => {
-        kuWin.classList.remove('open');
-    });
-    kuWin.querySelector('[data-act="add"]').addEventListener('click', () => openYuYanAPISheZhi(ctxRef));
+    // 关闭按钮 = 退出：连 DOM / 监听 / 样式一起清掉，下次打开重新建
+    kuWin.querySelector('[data-act="close"]').addEventListener('click', xiaoHuiYuYanAPIKu);
+    kuWin.querySelector('[data-act="add"]').addEventListener('click', () => daKaiSheZhi());
     kuWin.querySelector('[data-act="apply"]').addEventListener('click', dianYingYong);
 
     // 可拖动 / 可等比缩放的浮动小窗
@@ -107,16 +122,40 @@ function build() {
         baseHeight: 360,
     });
 
-    // 「保存方案」存完档案后会发这个事件 → 库开着就当场刷新
-    if (!yiJianTing) {
-        yiJianTing = true;
-        document.addEventListener('wdjg-api-changed', () => {
-            if (kuWin && kuWin.classList.contains('open')) shuaXin();
-        });
-        // 应用选择完成（应用全局 / 仅用于插件 / 连接失败）→ 刷新卡片上的状态小字
-        document.addEventListener('wdjg-api-zhuangtai', () => {
-            if (kuWin && kuWin.classList.contains('open')) shuaXin();
-        });
+    // 「保存方案」存完档案 / 应用选择改完状态 → 库开着就当场刷新
+    document.addEventListener('wdjg-api-changed', onApiChanged);
+    document.addEventListener('wdjg-api-zhuangtai', onApiChanged);
+
+    // 主窗口关闭时统一销毁本面板
+    zhuCeQingLi(xiaoHuiYuYanAPIKu);
+}
+
+function onApiChanged() {
+    if (kuWin && kuWin.classList.contains('open')) shuaXin();
+}
+
+/** 销毁方案库面板：移除 DOM、解绑监听、卸载样式、清空状态 */
+export function xiaoHuiYuYanAPIKu() {
+    document.removeEventListener('wdjg-api-changed', onApiChanged);
+    document.removeEventListener('wdjg-api-zhuangtai', onApiChanged);
+    kuCtrl?.destroy();
+    kuCtrl = null;
+    kuWin?.remove();
+    kuWin = null;
+    kuEls = {};
+    shanChuMoShi = false;
+    dangQianLieBiao = [];
+    xuanZhongXuHao = null;
+    xieZaiCss(CSS_URL);
+}
+
+/** 按需加载「语言 API 设置」面板并打开 */
+async function daKaiSheZhi() {
+    try {
+        const m = await jiaZaiMoKuai(SHE_ZHI_JS);
+        m.openYuYanAPISheZhi(ctxRef);
+    } catch (err) {
+        ctxRef.toast?.('语言 API 设置加载失败：' + (err?.message || err));
     }
 }
 
@@ -138,6 +177,8 @@ async function shuaXin() {
         kuEls.grid.innerHTML = `<div class="wdjg-api-ku-tip err">扫描档案失败：${err?.message || err}</div>`;
         return;
     }
+    // 扫描期间面板可能已被关闭
+    if (!kuEls.grid) return;
 
     dangQianLieBiao = lieBiao;
 
@@ -222,31 +263,42 @@ async function dianFangAn(tiao) {
 }
 
 /** 双击：打开「语言 API 设置」回填，方便改完再保存 */
-function bianJiFangAn(tiao) {
-    openYuYanAPISheZhi(ctxRef);
-    tianChongPeiZhi(tiao);
-    ctxRef.toast?.(`已回填方案「${tiao.mingCheng || tiao.xuHao}」到设置面板`);
+async function bianJiFangAn(tiao) {
+    try {
+        const m = await jiaZaiMoKuai(SHE_ZHI_JS);
+        m.openYuYanAPISheZhi(ctxRef);
+        m.tianChongPeiZhi(tiao);
+        ctxRef.toast?.(`已回填方案「${tiao.mingCheng || tiao.xuHao}」到设置面板`);
+    } catch (err) {
+        ctxRef.toast?.('语言 API 设置加载失败：' + (err?.message || err));
+    }
 }
 
 /* ---------------- 应用选择 ---------------- */
 
-function dianYingYong() {
+async function dianYingYong() {
     const tiao = dangQianLieBiao.find((t) => t.xuHao === xuanZhongXuHao);
     if (!tiao) {
         ctxRef.toast?.('先在下面点一个方案选中它，再点「应用选择」');
         return;
     }
-    daKaiYingYongXuanZe(
-        kuWin.querySelector('.wdjg-zoom'),
-        {
-            mingCheng: tiao.mingCheng || tiao.xuHao,
-            wangZhi: tiao.wangZhi || '',
-            miYao: tiao.miYao || '',
-            moXing: tiao.moXing || '',
-            fangAnKey: fangAnKey(tiao),
-        },
-        ctxRef
-    );
+    if (!kuWin) return;
+    try {
+        const m = await jiaZaiMoKuai(YING_YONG_JS);
+        m.daKaiYingYongXuanZe(
+            kuWin.querySelector('.wdjg-zoom'),
+            {
+                mingCheng: tiao.mingCheng || tiao.xuHao,
+                wangZhi: tiao.wangZhi || '',
+                miYao: tiao.miYao || '',
+                moXing: tiao.moXing || '',
+                fangAnKey: fangAnKey(tiao),
+            },
+            ctxRef
+        );
+    } catch (err) {
+        ctxRef.toast?.('应用选择加载失败：' + (err?.message || err));
+    }
 }
 
 /* ---------------- 删除模式开关 ---------------- */

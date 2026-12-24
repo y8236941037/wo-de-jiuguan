@@ -5,12 +5,15 @@
  * 对应 Godot：bao_cun_api_xin_xi_gen_jie_dian.tscn
  *
  * 用法：const dlg = mountSaveDialog(host, { onConfirm: async (名称) => {...} });
- *       dlg.open() / dlg.close()
+ *       dlg.open() / dlg.close() / dlg.destroy()
+ * 本模块由「语言 API 设置」在点「保存方案」时才动态 import。
  */
-import { loadCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
+import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
+
+const CSS_URL = new URL('../外观/BaoCunFangAn.css', import.meta.url).href;
 
 export function mountSaveDialog(host, options = {}) {
-    loadCss(new URL('../外观/BaoCunFangAn.css', import.meta.url).href);
+    loadCss(CSS_URL);
 
     const mask = document.createElement('div');
     mask.className = 'wdjg-api-save-mask';
@@ -48,6 +51,12 @@ export function mountSaveDialog(host, options = {}) {
         okBtn.disabled = false;
         cancelBtn.disabled = false;
         okBtn.textContent = '确定';
+    }
+
+    /** 销毁：移除 DOM 并卸载本子面板样式 */
+    function destroy() {
+        mask.remove();
+        xieZaiCss(CSS_URL);
     }
 
     async function confirm() {
@@ -90,5 +99,5 @@ export function mountSaveDialog(host, options = {}) {
         if (e.target === mask) close();
     });
 
-    return { open, close };
+    return { open, close, destroy };
 }

@@ -11,12 +11,21 @@
  *   测试模型     → 向 {网址}/chat/completions 发「你好」，弹窗显示回复
  *   应用选择     → 弹窗选：仅应用到插件 / 替换 SillyTavern 整体 API
  *   保存方案     → 打开「保存为方案」子面板，输入名称后写进 API 档案文件夹
+ * 按需加载：
+ *   本模块在方案库点「添加方案」/ 双击方案时动态 import；
+ *   「保存方案」子面板和「应用选择」弹窗点到时才继续动态 import。
+ * 关闭 / 退出：
+ *   关闭按钮或主窗口关闭 → xiaoHuiYuYanAPISheZhi()：移除 DOM、解绑全局监听、卸载样式。
  */
-import { loadCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
+import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
+import { jiaZaiMoKuai } from '../../../../../公共/脚本/AnXuJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
+import { zhuCeQingLi } from '../../../../../公共/脚本/ZhuTiQingLi.js';
 import { tianJiaTiaoMu } from '../../方案库/脚本/APIDangAn.js';
-import { mountSaveDialog } from '../../保存方案/脚本/BaoCunFangAn.js';
-import { daKaiYingYongXuanZe } from '../../应用选择/脚本/YingYongXuanZe.js';
+
+const CSS_URL = new URL('../外观/YuYanAPISheZhi.css', import.meta.url).href;
+const BAO_CUN_JS = new URL('../../保存方案/脚本/BaoCunFangAn.js', import.meta.url).href;
+const YING_YONG_JS = new URL('../../应用选择/脚本/YingYongXuanZe.js', import.meta.url).href;
 
 let winEl = null;
 let ctrl = null;
@@ -30,7 +39,6 @@ let moXingYiLaQu = false; // 当前网址+密钥是否已经拉取过
 let laQuZhong = false;
 let laQuCuo = '';
 let guoLvCi = '';
-let jianTingYiZhu = false;
 
 /**
  * 打开（或重新显示）语言 API 设置面板
@@ -64,7 +72,7 @@ export function tianChongPeiZhi(tiao) {
 /* ---------------- 构建面板 ---------------- */
 
 function build() {
-    loadCss(new URL('../外观/YuYanAPISheZhi.css', import.meta.url).href);
+    loadCss(CSS_URL);
 
     winEl = document.createElement('div');
     winEl.id = 'wdjg-api-set-win';
@@ -182,30 +190,19 @@ function build() {
     els.key.addEventListener('input', biaoJiGuoQi);
 
     // 点别处 / 滚动 / 窗口动过 → 收起下拉
-    if (!jianTingYiZhu) {
-        jianTingYiZhu = true;
-        document.addEventListener('pointerdown', (e) => {
-            if (!winEl || !winEl.classList.contains('open')) return;
-            const t = e.target;
-            if (t === els.comboInput || els.comboList.contains(t) || els.comboBtn.contains(t)) return;
-            guanBiXiaLa();
-        });
-        document.addEventListener('scroll', () => guanBiXiaLa(), true);
-        window.addEventListener('resize', () => guanBiXiaLa());
-    }
+    document.addEventListener('pointerdown', onDocPointerDown);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     // 窗口拖动 / 缩放时收起，免得飘在原地
     winEl.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.wdjg-header') || e.target.closest('.wdjg-resize')) guanBiXiaLa();
     });
 
     // 按钮排
-    winEl.querySelector('[data-act="close"]').addEventListener('click', () => {
-        guanBiXiaLa();
-        winEl.classList.remove('open');
-    });
+    winEl.querySelector('[data-act="close"]').addEventListener('click', xiaoHuiYuYanAPISheZhi);
     winEl.querySelector('[data-act="test"]').addEventListener('click', (e) => ceShiMoXing(e.currentTarget));
     winEl.querySelector('[data-act="apply"]').addEventListener('click', yingYongXuanZe);
-    winEl.querySelector('[data-act="save"]').addEventListener('click', () => saveDialog?.open());
+    winEl.querySelector('[data-act="save"]').addEventListener('click', () => kaiQiBaoCun());
     winEl.querySelector('[data-act="lib"]').addEventListener('click', () => ctxRef.openApiLib?.());
 
     // 可拖动 / 可等比缩放的浮动小窗
@@ -215,19 +212,83 @@ function build() {
         baseHeight: 490,
     });
 
-    // 「保存为方案」子面板（盖在面板里面）
-    saveDialog = mountSaveDialog(winEl.querySelector('.wdjg-zoom'), {
-        onConfirm: async (mingCheng) => {
-            const wangZhi = els.url.value.trim();
-            const miYao = els.key.value.trim();
-            const moXing = els.model.value.trim();
-            if (!wangZhi) throw new Error('网址不能为空，先把网址填好');
-            const xuHao = await tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing });
-            ctxRef.toast?.(`已保存方案「${mingCheng}」（${xuHao}）`);
-            // 通知方案库刷新（库开着的话新按钮当场出现）
-            document.dispatchEvent(new CustomEvent('wdjg-api-changed'));
-        },
-    });
+    // 主窗口关闭时统一销毁本面板
+    zhuCeQingLi(xiaoHuiYuYanAPISheZhi);
+}
+
+/* ---------------- 全局监听（销毁时解绑） ---------------- */
+
+function onDocPointerDown(e) {
+    if (!winEl || !winEl.classList.contains('open')) return;
+    const t = e.target;
+    if (t === els.comboInput || els.comboList?.contains(t) || els.comboBtn?.contains(t)) return;
+    guanBiXiaLa();
+}
+
+function onScroll() {
+    guanBiXiaLa();
+}
+
+function onResize() {
+    guanBiXiaLa();
+}
+
+/* ---------------- 销毁 ---------------- */
+
+/** 销毁语言 API 设置面板：移除 DOM、解绑全局监听、卸载样式、清空状态 */
+export function xiaoHuiYuYanAPISheZhi() {
+    document.removeEventListener('pointerdown', onDocPointerDown);
+    document.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', onResize);
+
+    saveDialog?.destroy?.();
+    saveDialog = null;
+
+    ctrl?.destroy();
+    ctrl = null;
+
+    winEl?.remove();
+    winEl = null;
+
+    // 模型下拉列表挂在 body 上，要单独移除
+    els.comboList?.remove();
+    els = {};
+
+    moXingLieBiao = [];
+    moXingYiLaQu = false;
+    laQuZhong = false;
+    laQuCuo = '';
+    guoLvCi = '';
+
+    xieZaiCss(CSS_URL);
+}
+
+/* ---------------- 保存方案子面板（按需加载） ---------------- */
+
+async function kaiQiBaoCun() {
+    if (saveDialog) {
+        saveDialog.open();
+        return;
+    }
+    try {
+        const m = await jiaZaiMoKuai(BAO_CUN_JS);
+        if (!winEl) return;
+        saveDialog = m.mountSaveDialog(winEl.querySelector('.wdjg-zoom'), {
+            onConfirm: async (mingCheng) => {
+                const wangZhi = els.url.value.trim();
+                const miYao = els.key.value.trim();
+                const moXing = els.model.value.trim();
+                if (!wangZhi) throw new Error('网址不能为空，先把网址填好');
+                const xuHao = await tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing });
+                ctxRef.toast?.(`已保存方案「${mingCheng}」（${xuHao}）`);
+                // 通知方案库刷新（库开着的话新按钮当场出现）
+                document.dispatchEvent(new CustomEvent('wdjg-api-changed'));
+            },
+        });
+        saveDialog.open();
+    } catch (err) {
+        ctxRef.toast?.('保存方案面板加载失败：' + (err?.message || err));
+    }
 }
 
 /* ---------------- 回填 ---------------- */
@@ -474,7 +535,7 @@ async function ceShiMoXing(btn) {
 
 /* ---------------- 应用选择 ---------------- */
 
-function yingYongXuanZe() {
+async function yingYongXuanZe() {
     const wangZhi = els.url.value.trim();
     const miYao = els.key.value.trim();
     const moXing = els.model.value.trim();
@@ -482,11 +543,17 @@ function yingYongXuanZe() {
     if (!moXing) return ctxRef.toast?.('请先填写模型名称（点「模型列表」选择，或手动输入）');
 
     guanBiXiaLa();
-    daKaiYingYongXuanZe(
-        winEl.querySelector('.wdjg-zoom'),
-        { mingCheng: moXing, wangZhi, miYao, moXing },
-        ctxRef
-    );
+    try {
+        const m = await jiaZaiMoKuai(YING_YONG_JS);
+        if (!winEl) return;
+        m.daKaiYingYongXuanZe(
+            winEl.querySelector('.wdjg-zoom'),
+            { mingCheng: moXing, wangZhi, miYao, moXing },
+            ctxRef
+        );
+    } catch (err) {
+        ctxRef.toast?.('应用选择加载失败：' + (err?.message || err));
+    }
 }
 
 /* ---------------- 小零件 ---------------- */

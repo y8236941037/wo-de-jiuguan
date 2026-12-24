@@ -238,16 +238,17 @@ export function initFloatingWindow(el, options = {}) {
     state = clamp(readStored() || defaultState());
     apply();
 
+    function onResize() {
+        if (!state) return;
+        state = clamp(state);
+        apply();
+    }
+
     el.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('pointermove', onPointerMove);
     document.addEventListener('pointerup', onPointerUp);
     document.addEventListener('pointercancel', onPointerUp);
-
-    window.addEventListener('resize', () => {
-        if (!state) return;
-        state = clamp(state);
-        apply();
-    });
+    window.addEventListener('resize', onResize);
 
     return {
         getState: () => ({ ...state }),
@@ -261,6 +262,16 @@ export function initFloatingWindow(el, options = {}) {
         refresh() {
             state = clamp(state);
             apply();
+        },
+        /** 销毁：解绑所有全局监听（窗口 DOM 由调用方移除） */
+        destroy() {
+            drag = null;
+            el.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('pointermove', onPointerMove);
+            document.removeEventListener('pointerup', onPointerUp);
+            document.removeEventListener('pointercancel', onPointerUp);
+            window.removeEventListener('resize', onResize);
+            document.body.classList.remove('wdjg-dragging', 'wdjg-resizing');
         },
     };
 }

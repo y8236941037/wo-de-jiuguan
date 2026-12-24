@@ -6,6 +6,18 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0005 · v0.3.0 按需加载（哪里使用哪里启动）
+
+- **酒馆加载时只挂顶栏按钮**：入口 `ZhuRuKou.js` 只加载 `QiDongAnNiu.js` + 按钮样式，不建窗口、不加载任何面板模块和面板样式
+- **点按钮才启动面板**：`公共/脚本/ZhuTi.js` 动态 `import`，建主窗口 + 主面板
+- **后续面板也是用到才加载**：
+  - 点齿轮 → 才加载设置面板（`SheZhi-ChuangKou.js` + 样式）
+  - 点「语言 API 设置 → 打开」→ 才加载方案库（`YuYanAPIKu.js` + 样式）
+  - 点「添加方案」/ 双击方案 → 才加载语言 API 设置面板
+  - 点「保存方案」/「应用选择」→ 才加载对应子面板和样式
+- **关闭 = 退出**：关闭主窗口（或再点顶栏按钮）时，子面板、主窗口、document / window 全局监听、面板样式、提示条全部销毁，只留顶栏按钮；下次点按钮重新启动
+- 公共层新增：`公共/脚本/AnXuJiaZai.js`（动态 import 缓存）、`公共/脚本/ZhuTiQingLi.js`（面板清理登记表）、`公共/脚本/ZhuTi.js`（面板运行时）；`YangShiJiaZai.js` 加了 `xieZaiCss()` 卸载样式；`ChuangKou.js` 加了 `destroy()`
+
 ### 0004 · 应用全局改为「新建连接档案」
 
 - **应用全局不再改写原有设置**：在酒馆「API 连接配置」（connection-manager 扩展）里**新建一份连接档案并启用**
@@ -120,11 +132,14 @@ wo-de-jiuguan/
 ├── manifest.json                       扩展清单（酒馆固定要这个文件名，不能改）
 ├── README.md                           本说明（GitHub 固定要这个名）
 └── 插件本体/
-    ├── ZhuRuKou.js                     总入口：装配按钮 + 窗口壳 + 视图切换
+    ├── ZhuRuKou.js                     总入口：酒馆加载时只挂顶栏按钮；点按钮才动态加载面板
     ├── 公共/
     │   ├── 脚本/
-    │   │   ├── ChuangKou.js            浮动窗口：拖动 / 等比缩放 / 位置记忆
-    │   │   ├── YangShiJiaZai.js        样式按需加载
+    │   │   ├── ZhuTi.js                面板运行时：主窗口 / 视图切换 / 关闭时整体销毁（点按钮才加载）
+    │   │   ├── AnXuJiaZai.js           按需加载模块（动态 import + 缓存）
+    │   │   ├── ZhuTiQingLi.js          面板清理登记表（主窗口关闭时统一销毁子面板）
+    │   │   ├── ChuangKou.js            浮动窗口：拖动 / 等比缩放 / 位置记忆 / destroy
+    │   │   ├── YangShiJiaZai.js        样式按需加载与卸载（loadCss / xieZaiCss）
     │   │   └── JiuGuanJieKou.js        酒馆文件接口（扫描 / 读 / 写 / 删 API 档案）
     │   ├── 外观/GongGongYangShi.css    公共样式（窗口壳 / 头部 / 底栏 / 缩放手柄 / 提示）
     │   └── 资源/TuBiao.png             图标
@@ -162,9 +177,12 @@ wo-de-jiuguan/
 
 | 拼音 | 中文 |
 | --- | --- |
-| ZhuRuKou | 主入口 |
+| ZhuRuKou | 主入口（只挂启动按钮） |
+| ZhuTi | 面板运行时（主窗口） |
+| AnXuJiaZai | 按需加载模块 |
+| ZhuTiQingLi | 面板清理登记 |
 | ChuangKou | 窗口（拖动 / 缩放逻辑） |
-| YangShiJiaZai | 样式加载 |
+| YangShiJiaZai | 样式加载 / 卸载 |
 | JiuGuanJieKou | 酒馆接口 |
 | GongGongYangShi | 公共样式 |
 | QiDongAnNiu | 启动按钮 |
@@ -181,7 +199,7 @@ wo-de-jiuguan/
 
 ## 加新界面 / 新功能
 
-- **加界面**：在 `插件本体/` 下新建文件夹（如 `Xxx/脚本/Xxx.js` + `Xxx/外观/Xxx.css`），在 `ZhuRuKou.js` 的 `buildWindow()` 里加一个 `<div class="wdjg-view" id="wdjg-view-xxx">` 并 `mount` 即可
+- **加界面**：在 `插件本体/` 下新建文件夹（如 `Xxx/脚本/Xxx.js` + `Xxx/外观/Xxx.css`），在 `ZhuTi.js` 的 `buildWindow()` 里加一个 `<div class="wdjg-view" id="wdjg-view-xxx">`，再在用到它的地方用 `jiaZaiMoKuai(new URL('./xxx.js', import.meta.url).href)` 动态 import 后 `mount`；面板模块构建时用 `zhuCeQingLi(fn)` 登记销毁函数（移除 DOM、解绑监听、`xieZaiCss`），这样关主窗口时会自动清干净
 - **加卡片**：改 `主面板/脚本/Zhu-ChuangKou.js` 里的 `SECTIONS` 数组，加一项就多一张卡片
 - **加设置项**：改 `主面板/设置面板/脚本/SheZhi-ChuangKou.js` 的模板 + `ZhuRuKou.js` 的 `getSettings()`
 - **改启动按钮**：`按钮样式/脚本/QiDongAnNiu.js` + `按钮样式/外观/QiDongAnNiu.css`

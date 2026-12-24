@@ -21,7 +21,7 @@
  * 每次应用完会把结果记到 settings.yingYongZhuangTai[方案key]，
  * 方案库卡片据此显示小字：应用全局 / 仅用于插件 / 连接失败。
  */
-import { loadCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
+import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
 
 const CSS_URL = new URL('../外观/YingYongXuanZe.css', import.meta.url).href;
 
@@ -68,7 +68,11 @@ export function daKaiYingYongXuanZe(host, api = {}, ctx = {}) {
     host.appendChild(mask);
     requestAnimationFrame(() => mask.classList.add('show'));
 
-    const guanBi = () => mask.remove();
+    // 关闭弹窗：移除 DOM；页面上没有别的应用选择弹窗了就把它的样式也卸掉
+    const guanBi = () => {
+        mask.remove();
+        if (!document.querySelector('.wdjg-apply-mask')) xieZaiCss(CSS_URL);
+    };
     mask.addEventListener('click', (e) => {
         if (e.target === mask) guanBi();
     });

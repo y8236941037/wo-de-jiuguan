@@ -1,36 +1,36 @@
 /**
- * 我的酒馆 (wo-de-jiuguan) — SillyTavern 扩展
- * 0001 · v0.2.0
+ * 我的酒馆 (wo-de-jiuguan) — SillyTavern 扩展 · 入口
+ * 0005 · v0.3.0
  *
- * 目录结构（每个界面「外观 / 脚本」分开）：
- *   公共/脚本/ChuangKou.js                 浮动窗口（拖动 / 等比缩放）
- *   公共/脚本/YangShiJiaZai.js             按需加载样式
- *   公共/外观/GongGongYangShi.css          窗口壳 / 头部 / 底部 / 缩放手柄
- *   公共/资源/TuBiao.png                   图标
- *   按钮样式/脚本/QiDongAnNiu.js           顶栏启动按钮
- *   按钮样式/外观/QiDongAnNiu.css          顶栏启动按钮样式
- *   主面板/脚本/Zhu-ChuangKou.js           主面板（开始面板）+ 设置按钮
- *   主面板/外观/Zhu-ChuangKou.css          主面板外观（卡片 + 设置/关闭按钮）
- *   主面板/设置面板/脚本/SheZhi-ChuangKou.js 设置面板
- *   主面板/设置面板/外观/SheZhi-ChuangKou.css 设置面板外观
- *   主面板/设置面板/API设置面板/             API 系统（语言API设置 / 方案库 / 保存方案）
- *   公共/脚本/JiuGuanJieKou.js              酒馆文件接口（读写 API 档案文件夹）
+ * 加载策略「哪里使用哪里启动」：
+ *   酒馆加载时只做两件事（其余代码一律不加载）：
+ *     1) 在顶栏挂一个圆形启动按钮（按钮样式/脚本/QiDongAnNiu.js + 外观/QiDongAnNiu.css）
+ *     2) 监听酒馆事件，顶栏重绘后把按钮补回去
+ *
+ *   点按钮才启动面板，各面板再用到才加载：
+ *     点按钮        → 动态 import 公共/脚本/ZhuTi.js（主窗口 + 主面板）
+ *     点齿轮        → 动态 import 设置面板（主面板/设置面板/）
+ *     点「语言 API 设置」→ 动态 import 方案库（API设置面板/方案库/）
+ *     点添加/双击方案 → 动态 import 语言 API 设置
+ *     点应用选择/保存方案 → 动态 import 对应子面板
+ *
+ *   关闭主窗口 = 退出：子面板、主窗口、全局监听、面板样式全部清掉，只留顶栏按钮；
+ *   下次再点按钮重新启动。
  */
 import { getContext, extension_settings } from '../../../../extensions.js';
 import { saveSettingsDebounced } from '../../../../../script.js';
-import { loadCss } from './公共/脚本/YangShiJiaZai.js';
-import { initFloatingWindow } from './公共/脚本/ChuangKou.js';
+import { jiaZaiMoKuai } from './公共/脚本/AnXuJiaZai.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
-import { mountMainView, mountSettingsButton, setSettingsButtonActive } from './主面板/脚本/Zhu-ChuangKou.js';
-import { mountSettingsView } from './主面板/设置面板/脚本/SheZhi-ChuangKou.js';
-import { openYuYanAPIKu } from './主面板/设置面板/API设置面板/方案库/脚本/YuYanAPIKu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
+const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 
-/** 浮动窗口控制器（initFloatingWindow 的返回值） */
-let floating = null;
+/** 已启动的面板运行时（关闭后置空，下次点击重新启动） */
+let runtime = null;
+/** 正在启动中，防止连点重复加载 */
+let starting = false;
 
 /* ---------------- 设置 ---------------- */
 
@@ -51,147 +51,43 @@ function persist() {
     }
 }
 
+/* ---------------- 启动 / 关闭面板 ---------------- */
+
+async function daKaiZhuTi() {
+    if (runtime || starting) return;
+    starting = true;
+    try {
+        const m = await jiaZaiMoKuai(ZHU_TI_JS);
+        runtime = m.qiDongZhuTi({
+            iconUrl: ICON_URL,
+            version: VERSION,
+            getSettings,
+            persist,
+            onClose: () => {
+                runtime = null;
+            },
+        });
+    } catch (err) {
+        console.error('[我的酒馆] 面板启动失败:', err);
+        globalThis.toastr?.error?.('启动失败：' + (err?.message || err), '我的酒馆');
+    } finally {
+        starting = false;
+    }
+}
+
+/** 点顶栏按钮：开着 → 关闭并退出；没开 → 加载并启动 */
+function dianJiQiDong() {
+    if (runtime) runtime.guanBi();
+    else daKaiZhuTi();
+}
+
 /* ---------------- 顶栏按钮 ---------------- */
 
 function ensureTopButton() {
-    createTopButton({ iconUrl: ICON_URL, onClick: toggleWindow });
+    createTopButton({ iconUrl: ICON_URL, onClick: dianJiQiDong });
 }
 
-/* ---------------- 窗口 ---------------- */
-
-function buildWindow() {
-    if (document.getElementById('wdjg-window')) return;
-
-    loadCss(new URL('./公共/外观/GongGongYangShi.css', import.meta.url).href);
-
-    const win = document.createElement('div');
-    win.id = 'wdjg-window';
-    win.className = 'wdjg-window';
-    win.setAttribute('role', 'dialog');
-    win.setAttribute('aria-label', '我的酒馆');
-    win.innerHTML = `
-        <div class="wdjg-zoom" id="wdjg-zoom">
-            <header class="wdjg-header" data-window-drag>
-                <div class="wdjg-header-left">
-                    <div class="wdjg-logo"><img src="${ICON_URL}" alt="" draggable="false"></div>
-                    <div class="wdjg-title-wrap">
-                        <div class="wdjg-title">我的酒馆</div>
-                        <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
-                    </div>
-                </div>
-                <div class="wdjg-header-actions" id="wdjg-header-actions">
-                    <button type="button" class="wdjg-icon-btn" id="wdjg-btn-close" title="关闭">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-            </header>
-            <div class="wdjg-view" id="wdjg-view-main"></div>
-            <div class="wdjg-view" id="wdjg-view-settings"></div>
-            <footer class="wdjg-footer">
-                <span class="wdjg-ver">v${VERSION}</span>
-                <span class="wdjg-dot"></span>
-                <span>我的酒馆</span>
-            </footer>
-        </div>
-    `;
-    document.body.appendChild(win);
-
-    // 各界面自己渲染自己的内容
-    mountMainView(win.querySelector('#wdjg-view-main'), { toast });
-
-    // API 系统共用上下文：方案库 ↔ 语言API设置 互相打开、回填都靠它
-    const apiCtx = {
-        iconUrl: ICON_URL,
-        getSettings,
-        persist,
-        toast,
-    };
-    apiCtx.openApiLib = () => openYuYanAPIKu(apiCtx);
-
-    mountSettingsView(win.querySelector('#wdjg-view-settings'), {
-        version: VERSION,
-        getSettings,
-        persist,
-        resetWindow: () => floating?.reset(),
-        toast,
-        openApiLib: apiCtx.openApiLib,
-    });
-
-    // 可拖动 / 可调整大小的浮动窗口
-    floating = initFloatingWindow(win, {
-        storageKey: 'main',
-        baseWidth: 560,
-        baseHeight: 540,
-        shouldSave: () => getSettings().rememberRect !== false,
-    });
-
-    // 设置按钮（齿轮）由主面板脚本创建，插到关闭按钮前面
-    const actionsEl = win.querySelector('#wdjg-header-actions');
-    const settingsBtn = mountSettingsButton(actionsEl, {
-        onToggle: () => showView(currentView === 'settings' ? 'main' : 'settings'),
-    });
-    if (settingsBtn) actionsEl.insertBefore(settingsBtn, win.querySelector('#wdjg-btn-close'));
-
-    win.querySelector('#wdjg-btn-close').addEventListener('click', closeWindow);
-
-    showView('main');
-}
-
-/* ---------------- 视图切换 ---------------- */
-
-let currentView = 'main';
-
-function showView(name) {
-    const win = document.getElementById('wdjg-window');
-    if (!win) return;
-    currentView = name;
-
-    win.querySelector('#wdjg-view-main').classList.toggle('active', name === 'main');
-    win.querySelector('#wdjg-view-settings').classList.toggle('active', name === 'settings');
-
-    setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
-}
-
-/* ---------------- 开关 ---------------- */
-
-function openWindow() {
-    const win = document.getElementById('wdjg-window');
-    if (!win) return;
-    win.classList.add('open');
-    floating?.refresh();
-}
-
-function closeWindow() {
-    const win = document.getElementById('wdjg-window');
-    if (!win) return;
-    win.classList.remove('open');
-    showView('main');
-}
-
-function toggleWindow() {
-    const win = document.getElementById('wdjg-window');
-    if (!win) return;
-    win.classList.contains('open') ? closeWindow() : openWindow();
-}
-
-/* ---------------- 小提示 ---------------- */
-
-let toastTimer = null;
-function toast(text) {
-    let el = document.getElementById('wdjg-toast');
-    if (!el) {
-        el = document.createElement('div');
-        el.id = 'wdjg-toast';
-        el.className = 'wdjg-toast';
-        document.body.appendChild(el);
-    }
-    el.textContent = text;
-    el.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
-}
-
-/* ---------------- 初始化 ---------------- */
+/* ---------------- 初始化（只挂按钮） ---------------- */
 
 jQuery(async () => {
     getSettings();
@@ -200,18 +96,9 @@ jQuery(async () => {
         if (!document.getElementById('top-settings-holder')) {
             return setTimeout(tryInit, 300);
         }
-        loadCss(new URL('./公共/外观/GongGongYangShi.css', import.meta.url).href);
         ensureTopButton();
-        buildWindow();
     };
     tryInit();
-
-    // Esc 关闭
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && document.getElementById('wdjg-window')?.classList.contains('open')) {
-            closeWindow();
-        }
-    });
 
     // 酒馆切换聊天 / 重绘时，确保按钮还在
     try {
@@ -226,5 +113,5 @@ jQuery(async () => {
     }
 
     persist();
-    console.log('[我的酒馆] 扩展已加载 v' + VERSION);
+    console.log('[我的酒馆] 已加载 v' + VERSION + '（只挂顶栏按钮，点开才加载面板）');
 });
