@@ -51,6 +51,32 @@
     transform: translateY(0) scale(0.98);
 }
 
+/* 选中态：金色描边 + 发光 */
+.wdjg-api-plan-btn.selected {
+    border-color: rgba(255, 210, 130, 0.9);
+    background: linear-gradient(135deg, rgba(255, 200, 100, 0.28), rgba(255, 180, 80, 0.1));
+    box-shadow: 0 0 0 1px rgba(255, 210, 130, 0.45), 0 0 18px rgba(240, 160, 50, 0.28);
+}
+
+.wdjg-api-plan-btn.selected .wdjg-api-plan-name {
+    color: #fff3da;
+}
+
+.wdjg-api-plan-btn.selected .wdjg-api-plan-sub {
+    color: rgba(243, 226, 198, 0.65);
+}
+
+/* 删除模式：按钮变红提示 */
+.wdjg-api-ku-grid.deleting .wdjg-api-plan-btn {
+    border-color: rgba(255, 120, 110, 0.35);
+    background: linear-gradient(135deg, rgba(255, 90, 80, 0.12), rgba(255, 90, 80, 0.03));
+}
+
+.wdjg-api-ku-grid.deleting .wdjg-api-plan-btn:hover {
+    border-color: rgba(255, 120, 110, 0.85);
+    background: linear-gradient(135deg, rgba(255, 90, 80, 0.26), rgba(255, 90, 80, 0.08));
+}
+
 .wdjg-api-plan-name {
     font-size: 13px;
     font-weight: 600;
@@ -94,34 +120,15 @@
 .wdjg-api-ku-foot .wdjg-api-btn {
     flex: 1 1 0;
     min-width: 0;
+    padding-left: 6px;
+    padding-right: 6px;
 }
 
-/* ---------- 头部「删除」按钮 ---------- */
-.wdjg-api-del-btn {
-    height: 32px;
-    padding: 0 11px;
-    border-radius: 9px;
-    border: 1px solid rgba(226, 170, 74, 0.25);
-    background: rgba(255, 190, 90, 0.05);
-    color: #e8c79a;
-    font-size: 12px;
-    font-family: inherit;
-    cursor: pointer;
-    outline: none;
-    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.wdjg-api-del-btn:hover {
-    background: rgba(255, 190, 90, 0.18);
-    border-color: rgba(255, 200, 110, 0.6);
-    color: #ffe6bd;
-}
-
-.wdjg-api-del-btn.active {
+/* 删除模式下的「取消删除」 */
+.wdjg-api-ku-foot .wdjg-api-btn.active {
     color: #ff8a7a;
     border-color: rgba(255, 120, 110, 0.65);
-    background: rgba(255, 90, 80, 0.14);
+    background: rgba(255, 90, 80, 0.16);
 }
 
 /* ---------- 按钮 / 图标按钮（与语言API设置面板同一套） ---------- */

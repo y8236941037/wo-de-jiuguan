@@ -6,14 +6,17 @@
  *
  * 方案按钮不是记在配置里，而是扫酒馆用户文件目录里的 YuYanAPI001.md … 生成：
  *   - 文件在 → 按钮在；文件被删 / 条目被删 → 重新扫描后按钮就没了
- *   - 点「删除」进入删除模式（按钮变红变「取消」），再点方案按钮 → 连档案一起删掉
- *   - 点方案按钮（普通模式）→ 回填到「语言 API 设置」面板
- *   - 「＋ 添加方案」→ 打开「语言 API 设置」面板去填网址/密钥/模型并保存
+ *   - 单击方案 → 选中（高亮），再点「应用选择」决定去向
+ *   - 双击方案 → 打开「语言 API 设置」回填，方便改完再保存
+ *   - 「删除方案」→ 进入删除模式（按钮变红变「取消删除」），再点方案 → 连档案一起删掉
+ *   - 「添加方案」→ 打开「语言 API 设置」面板去填网址/密钥/模型并保存
+ *   - 「应用选择」→ 弹窗选：仅应用到插件 / 替换 SillyTavern 整体 API
  */
 import { loadCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
 import { saoTiaoMu, shanChuTiaoMu } from './APIDangAn.js';
 import { openYuYanAPISheZhi, tianChongPeiZhi } from '../../语言API设置/脚本/YuYanAPISheZhi.js';
+import { daKaiYingYongXuanZe } from '../../应用选择/脚本/YingYongXuanZe.js';
 
 let kuWin = null;
 let kuCtrl = null;
@@ -21,6 +24,8 @@ let ctxRef = {};
 let kuEls = {};
 let shanChuMoShi = false;
 let yiJianTing = false;
+let dangQianLieBiao = [];
+let xuanZhongXuHao = null;
 
 /**
  * 打开（或重新显示）方案库面板
@@ -55,11 +60,10 @@ function build() {
                     <div class="wdjg-logo"><img src="${ctxRef.iconUrl || ''}" alt="" draggable="false"></div>
                     <div class="wdjg-title-wrap">
                         <div class="wdjg-title">方案库</div>
-                        <div class="wdjg-subtitle">点方案回填配置</div>
+                        <div class="wdjg-subtitle" id="wdjg-api-ku-sub">点方案选中 · 双击编辑</div>
                     </div>
                 </div>
                 <div class="wdjg-header-actions">
-                    <button type="button" class="wdjg-api-del-btn" id="wdjg-api-del">删除</button>
                     <button type="button" class="wdjg-api-icon-btn" data-act="close" title="关闭">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
@@ -72,8 +76,11 @@ function build() {
                 <button type="button" class="wdjg-api-btn wdjg-api-btn-gold" data-act="add">
                     <i class="fa-solid fa-plus"></i>&nbsp;添加方案
                 </button>
-                <button type="button" class="wdjg-api-btn" data-act="set">
-                    <i class="fa-solid fa-sliders"></i>&nbsp;语言 API 设置
+                <button type="button" class="wdjg-api-btn" data-act="del" id="wdjg-api-del">
+                    删除方案
+                </button>
+                <button type="button" class="wdjg-api-btn" data-act="apply" id="wdjg-api-apply">
+                    应用选择
                 </button>
             </footer>
         </div>
@@ -83,6 +90,7 @@ function build() {
     kuEls = {
         grid: kuWin.querySelector('#wdjg-api-ku-grid'),
         del: kuWin.querySelector('#wdjg-api-del'),
+        sub: kuWin.querySelector('#wdjg-api-ku-sub'),
     };
 
     kuEls.del.addEventListener('click', () => sheZhiShanChuMoShi(!shanChuMoShi));
@@ -90,7 +98,7 @@ function build() {
         kuWin.classList.remove('open');
     });
     kuWin.querySelector('[data-act="add"]').addEventListener('click', () => openYuYanAPISheZhi(ctxRef));
-    kuWin.querySelector('[data-act="set"]').addEventListener('click', () => openYuYanAPISheZhi(ctxRef));
+    kuWin.querySelector('[data-act="apply"]').addEventListener('click', dianYingYong);
 
     // 可拖动 / 可等比缩放的浮动小窗
     kuCtrl = initFloatingWindow(kuWin, {
@@ -122,6 +130,14 @@ async function shuaXin() {
         return;
     }
 
+    dangQianLieBiao = lieBiao;
+
+    // 选中的方案没了（被删 / 文件被删）→ 清掉选中
+    if (xuanZhongXuHao && !lieBiao.some((t) => t.xuHao === xuanZhongXuHao)) {
+        xuanZhongXuHao = null;
+    }
+    gengXinFuBiaoTi();
+
     kuEls.grid.innerHTML = '';
     if (lieBiao.length === 0) {
         kuEls.grid.innerHTML =
@@ -133,9 +149,9 @@ async function shuaXin() {
         const name = tiao.mingCheng || tiao.xuHao;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'wdjg-api-plan-btn';
+        btn.className = 'wdjg-api-plan-btn' + (tiao.xuHao === xuanZhongXuHao ? ' selected' : '');
         btn.dataset.xuhao = tiao.xuHao;
-        btn.title = `${tiao.xuHao}｜模型：${tiao.moXing || ''}\n网址：${tiao.wangZhi || ''}\n点击把这份配置调回到「语言 API 设置」面板`;
+        btn.title = `${tiao.xuHao}｜模型：${tiao.moXing || ''}\n网址：${tiao.wangZhi || ''}\n单击选中 · 双击编辑`;
 
         const nameEl = document.createElement('span');
         nameEl.className = 'wdjg-api-plan-name';
@@ -147,6 +163,11 @@ async function shuaXin() {
         btn.appendChild(nameEl);
         btn.appendChild(subEl);
         btn.addEventListener('click', () => dianFangAn(tiao));
+        btn.addEventListener('dblclick', (e) => {
+            e.preventDefault();
+            if (shanChuMoShi) return;
+            bianJiFangAn(tiao);
+        });
         kuEls.grid.appendChild(btn);
     }
 }
@@ -166,10 +187,39 @@ async function dianFangAn(tiao) {
         return;
     }
 
-    // 普通模式：回填到「语言 API 设置」面板
+    // 普通模式：选中 / 取消选中
+    xuanZhongXuHao = xuanZhongXuHao === tiao.xuHao ? null : tiao.xuHao;
+    kuEls.grid.querySelectorAll('.wdjg-api-plan-btn').forEach((btn) => {
+        btn.classList.toggle('selected', btn.dataset.xuhao === xuanZhongXuHao);
+    });
+    gengXinFuBiaoTi();
+}
+
+/** 双击：打开「语言 API 设置」回填，方便改完再保存 */
+function bianJiFangAn(tiao) {
     openYuYanAPISheZhi(ctxRef);
     tianChongPeiZhi(tiao);
-    ctxRef.toast?.(`已回填方案「${tiao.mingCheng || tiao.xuHao}」`);
+    ctxRef.toast?.(`已回填方案「${tiao.mingCheng || tiao.xuHao}」到设置面板`);
+}
+
+/* ---------------- 应用选择 ---------------- */
+
+function dianYingYong() {
+    const tiao = dangQianLieBiao.find((t) => t.xuHao === xuanZhongXuHao);
+    if (!tiao) {
+        ctxRef.toast?.('先在下面点一个方案选中它，再点「应用选择」');
+        return;
+    }
+    daKaiYingYongXuanZe(
+        kuWin.querySelector('.wdjg-zoom'),
+        {
+            mingCheng: tiao.mingCheng || tiao.xuHao,
+            wangZhi: tiao.wangZhi || '',
+            miYao: tiao.miYao || '',
+            moXing: tiao.moXing || '',
+        },
+        ctxRef
+    );
 }
 
 /* ---------------- 删除模式开关 ---------------- */
@@ -178,8 +228,24 @@ function sheZhiShanChuMoShi(kai) {
     shanChuMoShi = kai;
     if (!kuEls.del) return;
     kuEls.del.classList.toggle('active', kai);
-    kuEls.del.textContent = kai ? '取消' : '删除';
+    kuEls.del.textContent = kai ? '取消删除' : '删除方案';
     kuEls.del.title = kai
         ? '删除模式：点要删除的方案按钮即可删除；再点本按钮退出'
         : '点我进入删除模式，然后点库里不要的方案按钮即可删除';
+    kuEls.grid?.classList.toggle('deleting', kai);
+    gengXinFuBiaoTi();
+}
+
+/* ---------------- 副标题（显示当前选中） ---------------- */
+
+function gengXinFuBiaoTi() {
+    if (!kuEls.sub) return;
+    if (shanChuMoShi) {
+        kuEls.sub.textContent = '删除模式：点方案即删除';
+        return;
+    }
+    const tiao = dangQianLieBiao.find((t) => t.xuHao === xuanZhongXuHao);
+    kuEls.sub.textContent = tiao
+        ? `已选中：${tiao.mingCheng || tiao.xuHao}`
+        : '点方案选中 · 双击编辑';
 }

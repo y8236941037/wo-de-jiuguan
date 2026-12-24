@@ -2,26 +2,35 @@
  * YuYanAPISheZhi.js — 「语言 API 设置」面板
  * 位置：插件本体/主面板/设置面板/API设置面板/语言API设置/脚本/
  * 样式：语言API设置/外观/YuYanAPISheZhi.css
- * 对应 Godot：yu_yan_api_she_zhi.tscn（+ 获取模型 / 测试模型 / 应用模型 / 保存方案 按钮）
+ * 对应 Godot：yu_yan_api_she_zhi.tscn（+ 测试模型 / 应用选择 / 保存方案）
  *
- * 字段：网址 / 密钥 / 模型列表（下拉）/ 模型名称
- * 按钮：获取模型信息 / 测试模型 / 应用模型 / 保存方案 / 方案库
+ * 字段：网址 / 密钥 / 模型列表（点开自动拉取 + 可筛选）/ 模型名称
+ * 按钮：测试模型 / 应用选择 / 保存方案 / 方案库
  * 流程：
- *   获取模型信息 → 请求 {网址}/models 拉列表填下拉框，选中的写进模型名称
+ *   模型列表     → 点一下自动请求 {网址}/models 拉列表，选中的写进「模型名称」
  *   测试模型     → 向 {网址}/chat/completions 发「你好」，弹窗显示回复
- *   应用模型     → 把当前配置存进 extension_settings，下次打开自动回填
+ *   应用选择     → 弹窗选：仅应用到插件 / 替换 SillyTavern 整体 API
  *   保存方案     → 打开「保存为方案」子面板，输入名称后写进 API 档案文件夹
  */
 import { loadCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
 import { tianJiaTiaoMu } from '../../方案库/脚本/APIDangAn.js';
 import { mountSaveDialog } from '../../保存方案/脚本/BaoCunFangAn.js';
+import { daKaiYingYongXuanZe } from '../../应用选择/脚本/YingYongXuanZe.js';
 
 let winEl = null;
 let ctrl = null;
 let saveDialog = null;
 let ctxRef = {};
 let els = {};
+
+/** 模型列表状态 */
+let moXingLieBiao = [];
+let moXingYiLaQu = false; // 当前网址+密钥是否已经拉取过
+let laQuZhong = false;
+let laQuCuo = '';
+let guoLvCi = '';
+let jianTingYiZhu = false;
 
 /**
  * 打开（或重新显示）语言 API 设置面板
@@ -34,7 +43,7 @@ export function openYuYanAPISheZhi(ctx = {}) {
     winEl.classList.add('open');
     ctrl?.refresh();
 
-    // 首次打开时回填上次「应用模型」保存的配置
+    // 首次打开时回填上次「应用」保存的配置
     const api = ctxRef.getSettings?.()?.api;
     if (api && !els.url.value && !els.key.value && !els.model.value) {
         huiTian(api);
@@ -89,18 +98,22 @@ function build() {
                 </div>
                 <div class="wdjg-api-field">
                     <label class="wdjg-api-label" for="wdjg-api-model-select">模型列表</label>
-                    <select class="wdjg-api-select" id="wdjg-api-model-select">
-                        <option value="">（点「获取模型信息」拉取，或手动填写）</option>
-                    </select>
+                    <div class="wdjg-api-combo">
+                        <input type="text" class="wdjg-api-input wdjg-api-combo-input" id="wdjg-api-model-select"
+                            placeholder="点击拉取模型列表" spellcheck="false" autocomplete="off">
+                        <button type="button" class="wdjg-api-combo-btn" data-act="fetch" title="重新拉取模型列表">
+                            <i class="fa-solid fa-rotate"></i>
+                        </button>
+                    </div>
+                    <div class="wdjg-api-hint" id="wdjg-api-hint">点「模型列表」会自动拉取该网址下的模型</div>
                 </div>
                 <div class="wdjg-api-field">
                     <label class="wdjg-api-label" for="wdjg-api-model">模型名称</label>
                     <input type="text" class="wdjg-api-input" id="wdjg-api-model" placeholder="模型名称输入" spellcheck="false" autocomplete="off">
                 </div>
-                <div class="wdjg-api-btns">
-                    <button type="button" class="wdjg-api-btn" data-act="fetch">获取模型信息</button>
+                <div class="wdjg-api-btns wdjg-api-btns-2">
                     <button type="button" class="wdjg-api-btn" data-act="test">测试模型</button>
-                    <button type="button" class="wdjg-api-btn" data-act="apply">应用模型</button>
+                    <button type="button" class="wdjg-api-btn" data-act="apply">应用选择</button>
                     <button type="button" class="wdjg-api-btn wdjg-api-btn-gold" data-act="save">保存方案</button>
                     <button type="button" class="wdjg-api-btn" data-act="lib">方案库</button>
                 </div>
@@ -109,25 +122,89 @@ function build() {
     `;
     document.body.appendChild(winEl);
 
+    // 模型下拉列表挂在 body 上（position: fixed），不会被窗口的 overflow 裁掉
+    const comboList = document.createElement('div');
+    comboList.className = 'wdjg-api-combo-list';
+    comboList.id = 'wdjg-api-combo-list';
+    document.body.appendChild(comboList);
+
     els = {
         url: winEl.querySelector('#wdjg-api-url'),
         key: winEl.querySelector('#wdjg-api-key'),
-        select: winEl.querySelector('#wdjg-api-model-select'),
+        comboInput: winEl.querySelector('#wdjg-api-model-select'),
+        comboBtn: winEl.querySelector('[data-act="fetch"]'),
+        comboList,
+        hint: winEl.querySelector('#wdjg-api-hint'),
         model: winEl.querySelector('#wdjg-api-model'),
     };
 
-    // 下拉框选中 → 同步到模型名称输入框
-    els.select.addEventListener('change', () => {
-        if (els.select.value) els.model.value = els.select.value;
+    // ---- 模型列表：点一下自动拉取 / 已拉取就展开 / 输入可筛选 ----
+    els.comboInput.addEventListener('focus', () => {
+        guoLvCi = '';
+        if (moXingYiLaQu) {
+            kaiQiXiaLa();
+        } else if (!laQuZhong) {
+            huoQuMoXing();
+        }
+    });
+    els.comboInput.addEventListener('click', () => {
+        if (moXingYiLaQu || laQuZhong) kaiQiXiaLa();
+        else if (!laQuZhong) huoQuMoXing();
+    });
+    els.comboInput.addEventListener('input', () => {
+        guoLvCi = els.comboInput.value.trim().toLowerCase();
+        kaiQiXiaLa();
+    });
+    els.comboInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            guanBiXiaLa();
+            els.comboInput.blur();
+        } else if (e.key === 'Enter') {
+            const first = els.comboList.querySelector('.wdjg-api-combo-item');
+            if (first) first.click();
+        }
+    });
+    els.comboBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        huoQuMoXing();
+    });
+
+    // 网址 / 密钥改了 → 旧列表作废
+    const biaoJiGuoQi = () => {
+        if (!moXingYiLaQu && !laQuCuo) return;
+        moXingYiLaQu = false;
+        laQuCuo = '';
+        moXingLieBiao = [];
+        guanBiXiaLa();
+        tishi('网址或密钥改过了，点「模型列表」重新拉取', '');
+    };
+    els.url.addEventListener('input', biaoJiGuoQi);
+    els.key.addEventListener('input', biaoJiGuoQi);
+
+    // 点别处 / 滚动 / 窗口动过 → 收起下拉
+    if (!jianTingYiZhu) {
+        jianTingYiZhu = true;
+        document.addEventListener('pointerdown', (e) => {
+            if (!winEl || !winEl.classList.contains('open')) return;
+            const t = e.target;
+            if (t === els.comboInput || els.comboList.contains(t) || els.comboBtn.contains(t)) return;
+            guanBiXiaLa();
+        });
+        document.addEventListener('scroll', () => guanBiXiaLa(), true);
+        window.addEventListener('resize', () => guanBiXiaLa());
+    }
+    // 窗口拖动 / 缩放时收起，免得飘在原地
+    winEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.wdjg-header') || e.target.closest('.wdjg-resize')) guanBiXiaLa();
     });
 
     // 按钮排
     winEl.querySelector('[data-act="close"]').addEventListener('click', () => {
+        guanBiXiaLa();
         winEl.classList.remove('open');
     });
-    winEl.querySelector('[data-act="fetch"]').addEventListener('click', (e) => huoQuMoXing(e.currentTarget));
     winEl.querySelector('[data-act="test"]').addEventListener('click', (e) => ceShiMoXing(e.currentTarget));
-    winEl.querySelector('[data-act="apply"]').addEventListener('click', yingYongMoXing);
+    winEl.querySelector('[data-act="apply"]').addEventListener('click', yingYongXuanZe);
     winEl.querySelector('[data-act="save"]').addEventListener('click', () => saveDialog?.open());
     winEl.querySelector('[data-act="lib"]').addEventListener('click', () => ctxRef.openApiLib?.());
 
@@ -135,7 +212,7 @@ function build() {
     ctrl = initFloatingWindow(winEl, {
         storageKey: 'api-settings',
         baseWidth: 480,
-        baseHeight: 480,
+        baseHeight: 490,
     });
 
     // 「保存为方案」子面板（盖在面板里面）
@@ -162,68 +239,178 @@ function huiTian(api) {
     if (api.moXing) xieRuMoXing(api.moXing);
 }
 
-/** 把模型名写进输入框；下拉框有同名项就选中，没有就补一项 */
+/** 把模型名写进「模型名称」和「模型列表」 */
 function xieRuMoXing(ming) {
     els.model.value = ming;
-    const opts = [...els.select.options];
-    const hit = opts.find((o) => o.value === ming);
-    if (hit) {
-        els.select.value = ming;
-    } else {
-        const opt = document.createElement('option');
-        opt.value = ming;
-        opt.textContent = ming;
-        els.select.appendChild(opt);
-        els.select.value = ming;
+    els.comboInput.value = ming;
+}
+
+/* ---------------- 模型列表下拉 ---------------- */
+
+function tishi(wenBen, zhuangTai) {
+    if (!els.hint) return;
+    els.hint.textContent = wenBen;
+    els.hint.className = 'wdjg-api-hint' + (zhuangTai ? ' ' + zhuangTai : '');
+}
+
+function kaiQiXiaLa() {
+    if (!els.comboList) return;
+    const rect = els.comboInput.getBoundingClientRect();
+    const kongJian = window.innerHeight - rect.bottom - 12;
+    els.comboList.style.left = Math.round(rect.left) + 'px';
+    els.comboList.style.top = Math.round(rect.bottom + 4) + 'px';
+    els.comboList.style.width = Math.round(rect.width) + 'px';
+    els.comboList.style.maxHeight = Math.max(96, Math.min(220, Math.round(kongJian))) + 'px';
+    xuanRanXiaLa();
+    els.comboList.classList.add('show');
+}
+
+function guanBiXiaLa() {
+    els.comboList?.classList.remove('show');
+}
+
+function xuanRanXiaLa() {
+    const list = els.comboList;
+    if (!list) return;
+
+    if (laQuZhong) {
+        list.innerHTML = '<div class="wdjg-api-combo-tip">正在拉取模型…</div>';
+        return;
+    }
+    if (laQuCuo) {
+        list.innerHTML = `
+            <div class="wdjg-api-combo-tip err">${escapeHtml(laQuCuo)}</div>
+            <button type="button" class="wdjg-api-combo-retry">重试</button>
+        `;
+        list.querySelector('.wdjg-api-combo-retry').addEventListener('click', (e) => {
+            e.stopPropagation();
+            huoQuMoXing();
+        });
+        return;
+    }
+    if (!moXingLieBiao.length) {
+        list.innerHTML = '<div class="wdjg-api-combo-tip">没有可选的模型，可直接在「模型名称」手动填写</div>';
+        return;
+    }
+
+    const guo = guoLvCi
+        ? moXingLieBiao.filter((n) => n.toLowerCase().includes(guoLvCi))
+        : moXingLieBiao;
+    if (!guo.length) {
+        list.innerHTML = '<div class="wdjg-api-combo-tip">没有匹配的模型</div>';
+        return;
+    }
+
+    list.innerHTML = '';
+    const dangQian = els.model.value.trim();
+    for (const n of guo) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'wdjg-api-combo-item' + (n === dangQian ? ' active' : '');
+        item.textContent = n;
+        item.title = n;
+        item.addEventListener('click', () => {
+            xieRuMoXing(n);
+            guanBiXiaLa();
+            tishi(`已选择模型：${n}`, 'ok');
+        });
+        list.appendChild(item);
     }
 }
 
-/* ---------------- 获取模型信息 ---------------- */
+/* ---------------- 拉取模型列表 ---------------- */
 
-async function huoQuMoXing(btn) {
+async function huoQuMoXing() {
+    if (laQuZhong) return;
     const wangZhi = els.url.value.trim();
-    if (!wangZhi) return ctxRef.toast?.('网址不能为空');
+    if (!wangZhi) {
+        tishi('请先填写网址', 'err');
+        els.url.focus();
+        return;
+    }
     const miYao = els.key.value.trim();
 
-    const yuanWen = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = '获取中…';
-    try {
-        const tou = { Accept: 'application/json' };
-        if (miYao) tou.Authorization = 'Bearer ' + miYao;
-        const res = await fetch(shengChengModelsLianJie(wangZhi), { headers: tou });
-        if (!res.ok) throw new Error('服务器返回 ' + res.status);
+    laQuZhong = true;
+    laQuCuo = '';
+    moXingLieBiao = [];
+    tishi('正在拉取模型…', 'loading');
+    kaiQiXiaLa();
 
-        const shuJu = await res.json();
-        let data = shuJu?.data;
-        if (!Array.isArray(data)) data = shuJu?.models; // 兼容 Ollama
-        if (!Array.isArray(data) || data.length === 0) throw new Error('没有可用的模型');
+    const lianJieLieBiao = shengChengModelsLianJieLieBiao(wangZhi);
+    let zuihouCuo = null;
 
-        const names = data
-            .map((x) => (x && (x.id ?? x.name ?? x.model)) || '')
-            .filter(Boolean)
-            .map(String);
-        if (names.length === 0) throw new Error('没有解析到模型');
+    for (const lianJie of lianJieLieBiao) {
+        try {
+            const tou = { Accept: 'application/json' };
+            if (miYao) tou.Authorization = 'Bearer ' + miYao;
 
-        els.select.innerHTML = '';
-        for (const n of names) {
-            const opt = document.createElement('option');
-            opt.value = n;
-            opt.textContent = n;
-            els.select.appendChild(opt);
+            const res = await fetch(lianJie, { method: 'GET', headers: tou, cache: 'no-store' });
+            const raw = await res.text();
+            if (!res.ok) {
+                const tiShi =
+                    res.status === 401 || res.status === 403
+                        ? '（密钥无效或没有权限）'
+                        : res.status === 404
+                          ? '（网址路径不对，试试在末尾加 /v1）'
+                          : '';
+                throw new Error(`HTTP ${res.status}${tiShi}：${raw.replace(/\s+/g, ' ').slice(0, 100)}`);
+            }
+
+            let shuJu;
+            try {
+                shuJu = JSON.parse(raw);
+            } catch {
+                throw new Error('返回的不是 JSON（可能是拦截页/错误页）：' + raw.replace(/\s+/g, ' ').slice(0, 80));
+            }
+
+            let data = shuJu?.data;
+            if (!Array.isArray(data)) data = shuJu?.models; // 兼容 Ollama
+            if (!Array.isArray(data)) {
+                if (Array.isArray(shuJu)) data = shuJu;
+                else throw new Error('返回里没有模型列表（缺少 data / models 字段）');
+            }
+
+            const names = data
+                .map((x) => (x && (x.id ?? x.name ?? x.model)) || '')
+                .filter(Boolean)
+                .map(String);
+            if (!names.length) throw new Error('模型列表是空的');
+
+            moXingLieBiao = [...new Set(names)].sort((a, b) => a.localeCompare(b));
+            moXingYiLaQu = true;
+            laQuZhong = false;
+            tishi(`已获取 ${moXingLieBiao.length} 个模型，点列表选择`, 'ok');
+            if (els.comboInput.value.trim() === '') els.comboInput.placeholder = '输入可筛选，点击选择';
+            kaiQiXiaLa();
+            return;
+        } catch (err) {
+            zuihouCuo = err;
         }
-        els.select.value = names[0];
-        els.model.value = names[0];
-        ctxRef.toast?.(`获取到 ${names.length} 个模型`);
-    } catch (err) {
-        const msg = String(err?.message || err);
-        ctxRef.toast?.(
-            '获取失败：' + (/fetch|network/i.test(msg) ? '网络请求失败（可能被跨域拦截）' : msg)
-        );
-    } finally {
-        btn.disabled = false;
-        btn.textContent = yuanWen;
     }
+
+    laQuZhong = false;
+    laQuCuo = cuoWenZi(zuihouCuo);
+    tishi('拉取失败：' + laQuCuo, 'err');
+    kaiQiXiaLa();
+}
+
+/** 把用户填的网址换算成几个可能的 /models 地址，逐个试 */
+function shengChengModelsLianJieLieBiao(wangZhi) {
+    let base = wangZhi.trim().replace(/\/+$/, '');
+    base = base.replace(/\/chat\/completions$/i, '');
+    base = base.replace(/\/models$/i, '');
+    if (/\/v\d+(?:beta\d*)?$/i.test(base) || /\/api$/i.test(base)) {
+        return [base + '/models'];
+    }
+    return [base + '/v1/models', base + '/models'];
+}
+
+function cuoWenZi(err) {
+    const msg = String(err?.message || err || '未知错误');
+    if (/failed to fetch|networkerror|load failed|network request failed|err_/i.test(msg)) {
+        return '网络请求失败（浏览器直连被拦：跨域限制 / 网址不通 / 代理没开）';
+    }
+    return msg;
 }
 
 /* ---------------- 测试模型 ---------------- */
@@ -233,7 +420,7 @@ async function ceShiMoXing(btn) {
     const miYao = els.key.value.trim();
     const moXing = els.model.value.trim();
     if (!wangZhi) return ctxRef.toast?.('网址不能为空');
-    if (!moXing) return ctxRef.toast?.('请先填写模型名称（点「获取模型信息」选择，或手动输入）');
+    if (!moXing) return ctxRef.toast?.('请先填写模型名称（点「模型列表」选择，或手动输入）');
 
     const yuanWen = btn.textContent;
     btn.disabled = true;
@@ -285,35 +472,33 @@ async function ceShiMoXing(btn) {
     }
 }
 
-/* ---------------- 应用模型 ---------------- */
+/* ---------------- 应用选择 ---------------- */
 
-function yingYongMoXing() {
+function yingYongXuanZe() {
     const wangZhi = els.url.value.trim();
     const miYao = els.key.value.trim();
     const moXing = els.model.value.trim();
     if (!wangZhi) return ctxRef.toast?.('网址不能为空');
-    if (!moXing) return ctxRef.toast?.('请先填写模型名称（点「获取模型信息」选择，或手动输入）');
+    if (!moXing) return ctxRef.toast?.('请先填写模型名称（点「模型列表」选择，或手动输入）');
 
-    const s = ctxRef.getSettings?.();
-    if (s) {
-        s.api = { wangZhi, miYao, moXing };
-        ctxRef.persist?.();
-    }
-    ctxRef.toast?.(`已应用模型「${moXing}」`);
+    guanBiXiaLa();
+    daKaiYingYongXuanZe(
+        winEl.querySelector('.wdjg-zoom'),
+        { mingCheng: moXing, wangZhi, miYao, moXing },
+        ctxRef
+    );
 }
 
 /* ---------------- 小零件 ---------------- */
-
-function shengChengModelsLianJie(wangZhi) {
-    let url = wangZhi.trim().replace(/\/+$/, '');
-    if (!url.endsWith('/models')) url += '/models';
-    return url;
-}
 
 function shengChengChatLianJie(wangZhi) {
     let url = wangZhi.trim().replace(/\/+$/, '');
     if (!url.endsWith('/chat/completions')) url += '/chat/completions';
     return url;
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 /** 面板内的结果浮层（对应 Godot 的 AcceptDialog） */
