@@ -1,20 +1,23 @@
 /**
- * YuYanAPIKu.js — 「方案库」面板
+ * YuYanAPIKu.js — 「方案库」面板（语言 API + 绘图 API 共用）
  * 位置：插件本体/主面板/设置面板/API设置面板/方案库/脚本/
  * 样式：方案库/外观/YuYanAPIKu.css
  * 对应 Godot：yu_yan_api_ku_gen_jie_dian.tscn
  *
- * 方案按钮不是记在配置里，而是扫酒馆用户文件目录里的 YuYanAPI001.md … 生成：
+ * 顶部四个标签页：
+ *   语言 API（YuYanAPI*.md）/ 本地绘图 / 中转站 / 官方（HuiTuAPI*.md，按「类型:」字段过滤）
+ *
+ * 方案按钮不是记在配置里，而是扫酒馆用户文件目录里的档案生成的：
  *   - 文件在 → 按钮在；文件被删 / 条目被删 → 重新扫描后按钮就没了
  *   - 单击方案 → 选中（高亮），再点「应用选择」决定去向
- *   - 双击方案 → 打开「语言 API 设置」回填，方便改完再保存
+ *   - 双击方案 → 打开对应设置面板回填（语言 API 设置 / 绘图 API 设置），方便改完再保存
  *   - 「删除方案」→ 进入删除模式（按钮变红变「取消删除」），再点方案 → 连档案一起删掉
- *   - 「添加方案」→ 打开「语言 API 设置」面板去填网址/密钥/模型并保存
- *   - 「应用选择」→ 弹窗选：仅用于插件 / 应用全局（新建连接档案并启用）
+ *   - 「添加方案」→ 打开对应设置面板去填网址/密钥/模型并保存
+ *   - 「应用选择」→ 语言：仅用于插件 / 应用全局；绘图：仅用于插件
  *
  * 按需加载：
- *   本模块在点「语言 API 设置 → 打开」时才被动态 import；
- *   「语言 API 设置」与「应用选择」两个面板点到时才继续动态 import。
+ *   本模块在点「语言 API 设置 / 绘图 API 设置 → 打开」时才被动态 import；
+ *   各设置面板、应用选择弹窗点到时才继续动态 import。
  * 关闭 / 退出：
  *   关闭按钮或主窗口关闭 → xiaoHuiYuYanAPIKu()：移除 DOM、解绑 document 监听、卸载样式。
  */
@@ -22,18 +25,34 @@ import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.j
 import { jiaZaiMoKuai } from '../../../../../公共/脚本/AnXuJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
 import { zhuCeQingLi } from '../../../../../公共/脚本/ZhuTiQingLi.js';
-import { saoTiaoMu, shanChuTiaoMu } from './APIDangAn.js';
+import {
+    saoTiaoMu,
+    shanChuTiaoMu,
+    WEN_JIAN_QIAN_ZHUI,
+    HUI_TU_QIAN_ZHUI,
+} from './APIDangAn.js';
 
 const CSS_URL = new URL('../外观/YuYanAPIKu.css', import.meta.url).href;
 const SHE_ZHI_JS = new URL('../../语言API设置/脚本/YuYanAPISheZhi.js', import.meta.url).href;
 const YING_YONG_JS = new URL('../../应用选择/脚本/YingYongXuanZe.js', import.meta.url).href;
+const HUI_TU_SHE_ZHI_JS = new URL('../../绘图API设置/脚本/HuiTuAPISheZhi.js', import.meta.url).href;
+const HUI_TU_YING_YONG_JS = new URL('../../绘图API设置/脚本/HuiTuYingYong.js', import.meta.url).href;
 
-/** 方案卡片上的状态小字（与 应用选择/脚本/YingYongXuanZe.js 的 ZHUANG_TAI_WEN_ZI 保持一致） */
+/** 方案卡片上的状态小字 */
 const ZHUANG_TAI_WEN_ZI = {
     global: '应用全局',
     plugin: '仅用于插件',
     fail: '连接失败',
+    applied: '已应用',
 };
+
+/** 顶部标签页定义（qianZhui = 扫描哪个档案前缀；leiXing = 按档案里的「类型:」过滤） */
+const BIAO_QIAN = [
+    { id: 'yuyan', wen: '语言 API', qianZhui: WEN_JIAN_QIAN_ZHUI },
+    { id: 'local', wen: '本地绘图', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '本地绘图' },
+    { id: 'relay', wen: '中转站', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '中转站' },
+    { id: 'official', wen: '官方', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '官方' },
+];
 
 let kuWin = null;
 let kuCtrl = null;
@@ -42,17 +61,25 @@ let kuEls = {};
 let shanChuMoShi = false;
 let dangQianLieBiao = [];
 let xuanZhongXuHao = null;
+let dangQianTab = 'yuyan';
+
+function dangQianDingYi() {
+    return BIAO_QIAN.find((t) => t.id === dangQianTab) || BIAO_QIAN[0];
+}
 
 /**
  * 打开（或重新显示）方案库面板
- * ctx: { iconUrl, toast, getSettings, persist, openApiLib }
+ * @param {object} ctx  { iconUrl, toast, getSettings, persist, openApiLib }
+ * @param {string} [tab]  可选：'yuyan' | 'local' | 'relay' | 'official'（设置面板「绘图 API 设置」传 local）
  */
-export function openYuYanAPIKu(ctx = {}) {
+export function openYuYanAPIKu(ctx = {}, tab = '') {
     Object.assign(ctxRef, ctx);
+    if (BIAO_QIAN.some((t) => t.id === tab)) dangQianTab = tab;
     if (!kuWin) build();
 
     // 每次打开自动退出删除模式，避免忘记关
     sheZhiShanChuMoShi(false);
+    gengXinBiaoQianAnNiu();
 
     kuWin.classList.add('open');
     kuCtrl?.refresh();
@@ -85,6 +112,12 @@ function build() {
                     </button>
                 </div>
             </header>
+            <div class="wdjg-api-ku-tabs" id="wdjg-api-ku-tabs" role="tablist">
+                ${BIAO_QIAN.map(
+                    (t) =>
+                        `<button type="button" class="wdjg-api-ku-tab" role="tab" data-tab="${t.id}">${t.wen}</button>`
+                ).join('')}
+            </div>
             <div class="wdjg-body wdjg-api-ku-body">
                 <div class="wdjg-api-ku-grid" id="wdjg-api-ku-grid"></div>
             </div>
@@ -107,19 +140,26 @@ function build() {
         grid: kuWin.querySelector('#wdjg-api-ku-grid'),
         del: kuWin.querySelector('#wdjg-api-del'),
         sub: kuWin.querySelector('#wdjg-api-ku-sub'),
+        tabs: kuWin.querySelector('#wdjg-api-ku-tabs'),
     };
 
     kuEls.del.addEventListener('click', () => sheZhiShanChuMoShi(!shanChuMoShi));
     // 关闭按钮 = 退出：连 DOM / 监听 / 样式一起清掉，下次打开重新建
     kuWin.querySelector('[data-act="close"]').addEventListener('click', xiaoHuiYuYanAPIKu);
-    kuWin.querySelector('[data-act="add"]').addEventListener('click', () => daKaiSheZhi());
+    kuWin.querySelector('[data-act="add"]').addEventListener('click', daKaiTianJia);
     kuWin.querySelector('[data-act="apply"]').addEventListener('click', dianYingYong);
+
+    // 标签页：切换 = 换一个档案库（语言 / 本地绘图 / 中转站 / 官方）
+    kuEls.tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('.wdjg-api-ku-tab');
+        if (btn) qieHuanBiaoQian(btn.dataset.tab);
+    });
 
     // 可拖动 / 可等比缩放的浮动小窗
     kuCtrl = initFloatingWindow(kuWin, {
         storageKey: 'api-lib',
         baseWidth: 460,
-        baseHeight: 360,
+        baseHeight: 384,
     });
 
     // 「保存方案」存完档案 / 应用选择改完状态 → 库开着就当场刷新
@@ -149,13 +189,60 @@ export function xiaoHuiYuYanAPIKu() {
     xieZaiCss(CSS_URL);
 }
 
-/** 按需加载「语言 API 设置」面板并打开 */
-async function daKaiSheZhi() {
+/* ---------------- 标签页 ---------------- */
+
+function gengXinBiaoQianAnNiu() {
+    if (!kuEls.tabs) return;
+    kuEls.tabs.querySelectorAll('.wdjg-api-ku-tab').forEach((btn) => {
+        const active = btn.dataset.tab === dangQianTab;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+}
+
+function qieHuanBiaoQian(id) {
+    if (!BIAO_QIAN.some((t) => t.id === id) || id === dangQianTab) return;
+    dangQianTab = id;
+    xuanZhongXuHao = null;
+    sheZhiShanChuMoShi(false);
+    gengXinBiaoQianAnNiu();
+    shuaXin();
+}
+
+/* ---------------- 按当前标签扫描 ---------------- */
+
+async function saoDangQian() {
+    const tab = dangQianDingYi();
+    const quanBu = await saoTiaoMu(tab.qianZhui);
+    return tab.leiXing ? quanBu.filter((t) => t.leiXing === tab.leiXing) : quanBu;
+}
+
+/** 方案的状态记录（语言 → yingYongZhuangTai；绘图 → huiTuZhuangTai） */
+function quZhuangTai(tiao) {
+    const s = ctxRef.getSettings?.();
+    if (!s) return null;
+    const key = fangAnKey(tiao);
+    if (dangQianTab === 'yuyan') return s.yingYongZhuangTai?.[key] || null;
+    return s.huiTuZhuangTai?.[key] || null;
+}
+
+/** 按需加载对应设置面板并打开 */
+async function daKaiTianJia() {
+    const tab = dangQianDingYi();
+    if (tab.id === 'yuyan') {
+        try {
+            const m = await jiaZaiMoKuai(SHE_ZHI_JS);
+            m.openYuYanAPISheZhi(ctxRef);
+        } catch (err) {
+            ctxRef.toast?.('语言 API 设置加载失败：' + (err?.message || err));
+        }
+        return;
+    }
     try {
-        const m = await jiaZaiMoKuai(SHE_ZHI_JS);
-        m.openYuYanAPISheZhi(ctxRef);
+        const m = await jiaZaiMoKuai(HUI_TU_SHE_ZHI_JS);
+        m.openHuiTuAPISheZhi(ctxRef, tab.id);
     } catch (err) {
-        ctxRef.toast?.('语言 API 设置加载失败：' + (err?.message || err));
+        ctxRef.toast?.('绘图 API 设置加载失败：' + (err?.message || err));
     }
 }
 
@@ -168,17 +255,18 @@ function fangAnKey(tiao) {
 
 async function shuaXin() {
     if (!kuEls.grid) return;
+    const tab = dangQianDingYi();
     kuEls.grid.innerHTML = '<div class="wdjg-api-ku-tip">正在扫描档案…</div>';
 
     let lieBiao = [];
     try {
-        lieBiao = await saoTiaoMu();
+        lieBiao = await saoDangQian();
     } catch (err) {
         kuEls.grid.innerHTML = `<div class="wdjg-api-ku-tip err">扫描档案失败：${err?.message || err}</div>`;
         return;
     }
-    // 扫描期间面板可能已被关闭
-    if (!kuEls.grid) return;
+    // 扫描期间面板可能已被关闭 / 切了标签
+    if (!kuEls.grid || dangQianDingYi().id !== tab.id) return;
 
     dangQianLieBiao = lieBiao;
 
@@ -190,14 +278,14 @@ async function shuaXin() {
 
     kuEls.grid.innerHTML = '';
     if (lieBiao.length === 0) {
-        kuEls.grid.innerHTML =
-            '<div class="wdjg-api-ku-tip">还没有保存的方案<br>点下面「添加方案」新建一个</div>';
+        const shuo = tab.id === 'yuyan' ? '还没有保存的方案' : `还没有${tab.wen}方案`;
+        kuEls.grid.innerHTML = `<div class="wdjg-api-ku-tip">${shuo}<br>点下面「添加方案」新建一个</div>`;
         return;
     }
 
     for (const tiao of lieBiao) {
         const name = tiao.mingCheng || tiao.xuHao;
-        const zt = ctxRef.getSettings?.()?.yingYongZhuangTai?.[fangAnKey(tiao)];
+        const zt = quZhuangTai(tiao);
         const ztWen = zt && ZHUANG_TAI_WEN_ZI[zt.zt] ? ZHUANG_TAI_WEN_ZI[zt.zt] : '';
 
         const btn = document.createElement('button');
@@ -212,7 +300,7 @@ async function shuaXin() {
         nameEl.className = 'wdjg-api-plan-name';
         nameEl.textContent = name;
 
-        // 第一行：方案名 + 状态小字（应用全局 / 仅用于插件 / 连接失败）
+        // 第一行：方案名 + 状态小字（应用全局 / 仅用于插件 / 连接失败 / 已应用）
         const topEl = document.createElement('span');
         topEl.className = 'wdjg-api-plan-top';
         topEl.appendChild(nameEl);
@@ -245,7 +333,7 @@ async function dianFangAn(tiao) {
     // 删除模式：连档案一起删掉
     if (shanChuMoShi) {
         try {
-            await shanChuTiaoMu(tiao.xuHao);
+            await shanChuTiaoMu(tiao.xuHao, dangQianDingYi().qianZhui);
             ctxRef.toast?.(`已删除方案「${tiao.mingCheng || tiao.xuHao}」`);
         } catch (err) {
             ctxRef.toast?.('删除失败：' + (err?.message || err));
@@ -262,15 +350,27 @@ async function dianFangAn(tiao) {
     gengXinFuBiaoTi();
 }
 
-/** 双击：打开「语言 API 设置」回填，方便改完再保存 */
+/** 双击：打开对应设置面板回填，方便改完再保存 */
 async function bianJiFangAn(tiao) {
+    const tab = dangQianDingYi();
+    if (tab.id === 'yuyan') {
+        try {
+            const m = await jiaZaiMoKuai(SHE_ZHI_JS);
+            m.openYuYanAPISheZhi(ctxRef);
+            m.tianChongPeiZhi(tiao);
+            ctxRef.toast?.(`已回填方案「${tiao.mingCheng || tiao.xuHao}」到设置面板`);
+        } catch (err) {
+            ctxRef.toast?.('语言 API 设置加载失败：' + (err?.message || err));
+        }
+        return;
+    }
     try {
-        const m = await jiaZaiMoKuai(SHE_ZHI_JS);
-        m.openYuYanAPISheZhi(ctxRef);
-        m.tianChongPeiZhi(tiao);
-        ctxRef.toast?.(`已回填方案「${tiao.mingCheng || tiao.xuHao}」到设置面板`);
+        const m = await jiaZaiMoKuai(HUI_TU_SHE_ZHI_JS);
+        m.openHuiTuAPISheZhi(ctxRef, tab.id);
+        m.tianChongHuiTuPeiZhi(tiao);
+        ctxRef.toast?.(`已回填方案「${tiao.mingCheng || tiao.xuHao}」到绘图设置面板`);
     } catch (err) {
-        ctxRef.toast?.('语言 API 设置加载失败：' + (err?.message || err));
+        ctxRef.toast?.('绘图 API 设置加载失败：' + (err?.message || err));
     }
 }
 
@@ -283,17 +383,31 @@ async function dianYingYong() {
         return;
     }
     if (!kuWin) return;
+
+    const tab = dangQianDingYi();
+    const gongYong = {
+        mingCheng: tiao.mingCheng || tiao.xuHao,
+        wangZhi: tiao.wangZhi || '',
+        miYao: tiao.miYao || '',
+        moXing: tiao.moXing || '',
+        fangAnKey: fangAnKey(tiao),
+    };
+
+    if (tab.id === 'yuyan') {
+        try {
+            const m = await jiaZaiMoKuai(YING_YONG_JS);
+            m.daKaiYingYongXuanZe(kuWin.querySelector('.wdjg-zoom'), gongYong, ctxRef);
+        } catch (err) {
+            ctxRef.toast?.('应用选择加载失败：' + (err?.message || err));
+        }
+        return;
+    }
+
     try {
-        const m = await jiaZaiMoKuai(YING_YONG_JS);
-        m.daKaiYingYongXuanZe(
+        const m = await jiaZaiMoKuai(HUI_TU_YING_YONG_JS);
+        m.daKaiHuiTuYingYong(
             kuWin.querySelector('.wdjg-zoom'),
-            {
-                mingCheng: tiao.mingCheng || tiao.xuHao,
-                wangZhi: tiao.wangZhi || '',
-                miYao: tiao.miYao || '',
-                moXing: tiao.moXing || '',
-                fangAnKey: fangAnKey(tiao),
-            },
+            { ...gongYong, leiXing: tiao.leiXing || tab.leiXing },
             ctxRef
         );
     } catch (err) {

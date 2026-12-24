@@ -1,28 +1,32 @@
 /**
- * APIDangAn.js — 语言 API 方案档案工具（纯逻辑，不碰界面）
+ * APIDangAn.js — API 方案档案工具（纯逻辑，不碰界面）
  * 位置：插件本体/主面板/设置面板/API设置面板/方案库/脚本/
  *
- * 档案就是酒馆用户文件目录里的 YuYanAPI001.md / YuYanAPI002.md …
+ * 档案就是酒馆用户文件目录里的 md 文件，按前缀分两类：
+ *   · 语言 API：YuYanAPI001.md / YuYanAPI002.md …
+ *   · 绘图 API：HuiTuAPI001.md / HuiTuAPI002.md …（多一行「类型: 本地绘图 / 中转站 / 官方」）
  * 一个文件最多存 100 条，存满自动开下一个文件。
  * 格式（和 Godot 版一致）：
  *   ## 001
  *   名称: xxx
+ *   类型: 本地绘图      ← 只有绘图方案才有这一行
  *   网址: xxx
  *   密钥: xxx
  *   模型: xxx
  *   （下面可以随便写备注行，删除重写时原样保留）
  *
- * 条目编号 001、002 … 全库递增；删中间的条目，其余编号不变。
+ * 条目编号 001、002 … 每个前缀各自全库递增；删中间的条目，其余编号不变。
  */
 import { listFiles, readFile, uploadFile, deleteFile } from '../../../../../公共/脚本/JiuGuanJieKou.js';
 
 export const WEN_JIAN_QIAN_ZHUI = 'YuYanAPI';
+export const HUI_TU_QIAN_ZHUI = 'HuiTuAPI';
 export const MEI_WEN_JIAN_TIAO_SHU = 100; // 每个档案最多存的条数，满了开下一个文件
 
-/** 扫出全部条目：[{ xuHao, mingCheng, wangZhi, miYao, moXing, beiZhu, wenJian }] */
-export async function saoTiaoMu() {
-    const names = (await listFiles(WEN_JIAN_QIAN_ZHUI))
-        .filter((n) => n.startsWith(WEN_JIAN_QIAN_ZHUI) && n.endsWith('.md'))
+/** 扫出指定前缀的全部条目：[{ xuHao, mingCheng, leiXing, wangZhi, miYao, moXing, beiZhu, wenJian }] */
+export async function saoTiaoMu(qianZhui = WEN_JIAN_QIAN_ZHUI) {
+    const names = (await listFiles(qianZhui))
+        .filter((n) => n.startsWith(qianZhui) && n.endsWith('.md'))
         .sort();
 
     const lieBiao = [];
@@ -38,8 +42,8 @@ export async function saoTiaoMu() {
 }
 
 /** 按条目编号找一条（找不到返回 null） */
-export async function zhaoTiaoMu(xuHao) {
-    const quanBu = await saoTiaoMu();
+export async function zhaoTiaoMu(xuHao, qianZhui = WEN_JIAN_QIAN_ZHUI) {
+    const quanBu = await saoTiaoMu(qianZhui);
     return quanBu.find((t) => t.xuHao === xuHao) || null;
 }
 
@@ -47,8 +51,8 @@ export async function zhaoTiaoMu(xuHao) {
  * 加一条：写到最后一个没存满 100 条的档案里；全满了就开下一个编号的文件。
  * 返回新条目编号（失败抛错）。
  */
-export async function tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing }) {
-    const quanBu = await saoTiaoMu();
+export async function tianJiaTiaoMu({ mingCheng, leiXing, wangZhi, miYao, moXing }, qianZhui = WEN_JIAN_QIAN_ZHUI) {
+    const quanBu = await saoTiaoMu(qianZhui);
 
     // 全库递增编号：取现有最大号 + 1（删过中间的也不会撞号）
     const zuiDaHao = quanBu.reduce((max, t) => Math.max(max, parseInt(t.xuHao, 10) || 0), 0);
@@ -57,15 +61,15 @@ export async function tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing }) {
     const wenJianLieBiao = [...new Set(quanBu.map((t) => t.wenJian))].sort();
     let muBiao;
     if (wenJianLieBiao.length === 0) {
-        muBiao = `${WEN_JIAN_QIAN_ZHUI}001.md`;
+        muBiao = `${qianZhui}001.md`;
     } else {
         const zuiHou = wenJianLieBiao[wenJianLieBiao.length - 1];
         const tiaoShu = quanBu.filter((t) => t.wenJian === zuiHou).length;
         if (tiaoShu < MEI_WEN_JIAN_TIAO_SHU) {
             muBiao = zuiHou;
         } else {
-            const hao = parseInt(zuiHou.replace(WEN_JIAN_QIAN_ZHUI, '').replace('.md', ''), 10) || 0;
-            muBiao = `${WEN_JIAN_QIAN_ZHUI}${String(hao + 1).padStart(3, '0')}.md`;
+            const hao = parseInt(zuiHou.replace(qianZhui, '').replace('.md', ''), 10) || 0;
+            muBiao = `${qianZhui}${String(hao + 1).padStart(3, '0')}.md`;
         }
     }
 
@@ -77,7 +81,7 @@ export async function tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing }) {
     }
     if (yuanWen && !yuanWen.endsWith('\n')) yuanWen += '\n';
 
-    const kuai = xuLieHuaTiaoMu({ xuHao, mingCheng, wangZhi, miYao, moXing, beiZhu: '' });
+    const kuai = xuLieHuaTiaoMu({ xuHao, mingCheng, leiXing, wangZhi, miYao, moXing, beiZhu: '' });
     await uploadFile(muBiao, yuanWen + kuai);
     return xuHao;
 }
@@ -86,8 +90,8 @@ export async function tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing }) {
  * 删一条：把它所在的档案重写成「没有这一条」的样子；
  * 如果这个档案删空了，直接把文件删掉（文件没了按钮自然也没了）。
  */
-export async function shanChuTiaoMu(xuHao) {
-    const quanBu = await saoTiaoMu();
+export async function shanChuTiaoMu(xuHao, qianZhui = WEN_JIAN_QIAN_ZHUI) {
+    const quanBu = await saoTiaoMu(qianZhui);
     const muBiao = quanBu.find((t) => t.xuHao === xuHao);
     if (!muBiao) return false; // 文件已经被外部删了，本身就等于删掉了
 
@@ -125,6 +129,8 @@ export function jieXiWenJian(wenBen, wenJianMing) {
             continue;
         } else if (hang.startsWith('名称:') || hang.startsWith('名称：')) {
             dangQian.mingCheng = hang.slice(3).trim();
+        } else if (hang.startsWith('类型:') || hang.startsWith('类型：')) {
+            dangQian.leiXing = hang.slice(3).trim();
         } else if (hang.startsWith('网址:') || hang.startsWith('网址：')) {
             dangQian.wangZhi = hang.slice(3).trim();
         } else if (hang.startsWith('密钥:') || hang.startsWith('密钥：')) {
@@ -143,6 +149,7 @@ export function jieXiWenJian(wenBen, wenJianMing) {
 export function xuLieHuaTiaoMu(tiao) {
     let kuai = `## ${tiao.xuHao || ''}\n`;
     kuai += `名称: ${tiao.mingCheng || ''}\n`;
+    if (tiao.leiXing) kuai += `类型: ${tiao.leiXing}\n`; // 语言 API 方案没有这行，保持旧格式
     kuai += `网址: ${tiao.wangZhi || ''}\n`;
     kuai += `密钥: ${tiao.miYao || ''}\n`;
     kuai += `模型: ${tiao.moXing || ''}\n`;

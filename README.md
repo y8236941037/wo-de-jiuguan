@@ -6,6 +6,23 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0006 · v0.4.0 绘图 API（本地绘图 / 中转站 / 官方）
+
+- **方案库顶部加标签页**：`语言 API` / `本地绘图` / `中转站` / `官方`
+  - 「语言 API」标签还是原来的 `YuYanAPI001.md …` 档案
+  - 三个绘图标签扫 `HuiTuAPI001.md …`，按档案里的 `类型:` 字段分到对应标签
+  - 切标签 = 换一个档案库；添加 / 删除 / 双击编辑 / 应用选择 都作用于当前标签
+- **绘图 API 设置面板**（比照语言 API 设置，放在 `绘图API设置/`）
+  - 字段：网址 / 密钥 / 模型列表（点开自动拉取 + 可筛选）/ 模型名称
+  - 三种类型的占位提示和拉取方式不同（本地：SD WebUI / OpenAI 兼容；中转站：`/v1`；官方：留空网址默认 `api.openai.com`）
+  - 按钮：测试绘图 / 应用选择 / 保存方案 / 方案库
+  - 测试绘图：真发一张测试图，弹窗里显示图片预览
+  - 应用选择：仅用于插件 → 存 `settings.huiTuApi`，卡片显示小字「已应用」
+  - 保存方案：复用「保存方案」弹窗，写进 `HuiTuAPI001.md …`（多一行 `类型: 本地绘图 / 中转站 / 官方`）
+- **绘图请求逻辑单独放** `HuiTuQingQiu.js`（纯逻辑）：`shengTu` / `ceShiHuiTu` / `huoQuHuiTuMoXing`，以后聊天里真正要生图直接调它，不依赖面板界面
+- **设置面板**加「绘图 API」组：「绘图 API 设置 → 打开」直接打开方案库的「本地绘图」标签
+- 绘图方案状态小字：`已应用`（绿）
+
 ### 0005 · v0.3.0 按需加载（哪里使用哪里启动）
 
 - **酒馆加载时只挂顶栏按钮**：入口 `ZhuRuKou.js` 只加载 `QiDongAnNiu.js` + 按钮样式，不建窗口、不加载任何面板模块和面板样式
@@ -106,11 +123,14 @@ SillyTavern/public/scripts/extensions/third-party/wo-de-jiuguan
 ```
 SillyTavern/data/<用户名>/files/YuYanAPI001.md
 SillyTavern/data/<用户名>/files/YuYanAPI002.md
+SillyTavern/data/<用户名>/files/HuiTuAPI001.md
+SillyTavern/data/<用户名>/files/HuiTuAPI002.md
 ...
 ```
 
+- `YuYanAPI*` = 语言 API 方案；`HuiTuAPI*` = 绘图 API 方案（多一行 `类型: 本地绘图 / 中转站 / 官方`）
 - 网页上通过 `/user/files/YuYanAPI001.md` 访问
-- 每个文件最多 100 条，存满自动开下一个文件；条目编号全库递增
+- 每个文件最多 100 条，存满自动开下一个文件；条目编号按前缀各自全库递增
 - 格式（和 Godot 版一致）：
 
 ```
@@ -119,6 +139,17 @@ SillyTavern/data/<用户名>/files/YuYanAPI002.md
 网址: https://api.deepseek.com/v1
 密钥: sk-xxx
 模型: deepseek-v4-pro
+```
+
+绘图方案多一行 `类型:`：
+
+```
+## 001
+名称: 我的中转站
+类型: 中转站
+网址: https://az.aizlapi.com/v1
+密钥: sk-xxx
+模型: [0.02]逆/gpt-image-2.6
 ```
 
 - 方案库的按钮 = 扫描这个文件夹生成的；在方案库删除 / 手动删文件 → 按钮自动消失
@@ -156,9 +187,15 @@ wo-de-jiuguan/
     │           ├── 语言API设置/
     │           │   ├── 脚本/YuYanAPISheZhi.js
     │           │   └── 外观/YuYanAPISheZhi.css
+    │           ├── 绘图API设置/
+    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图 API 设置面板（本地绘图 / 中转站 / 官方）
+    │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 生图 / 测试（纯逻辑）
+    │           │   ├── 脚本/HuiTuYingYong.js    绘图「应用选择」弹窗 + 应用到插件
+    │           │   ├── 外观/HuiTuAPISheZhi.css
+    │           │   └── 外观/HuiTuYingYong.css
     │           ├── 方案库/
     │           │   ├── 脚本/YuYanAPIKu.js
-    │           │   ├── 脚本/APIDangAn.js     档案扫描 / 解析 / 增删（纯逻辑）
+    │           │   ├── 脚本/APIDangAn.js     档案扫描 / 解析 / 增删（语言 + 绘图，纯逻辑）
     │           │   ├── 外观/YuYanAPIKu.css
     │           │   └── ChuCunDeAPI/说明.txt  档案存放位置说明
     │           ├── 应用选择/
@@ -189,7 +226,10 @@ wo-de-jiuguan/
 | Zhu-ChuangKou | 主面板（开始面板） |
 | SheZhi-ChuangKou | 设置面板 |
 | YuYanAPISheZhi | 语言 API 设置 |
-| YuYanAPIKu | 语言 API 库（方案库） |
+| HuiTuAPISheZhi | 绘图 API 设置 |
+| HuiTuQingQiu | 绘图请求（拉模型 / 生图 / 测试） |
+| HuiTuYingYong | 绘图应用选择 |
+| YuYanAPIKu | 方案库（语言 API + 绘图 API 四个标签页） |
 | APIDangAn | API 档案 |
 | BaoCunFangAn | 保存方案 |
 | YingYongXuanZe | 应用选择 |
@@ -203,10 +243,10 @@ wo-de-jiuguan/
 - **加卡片**：改 `主面板/脚本/Zhu-ChuangKou.js` 里的 `SECTIONS` 数组，加一项就多一张卡片
 - **加设置项**：改 `主面板/设置面板/脚本/SheZhi-ChuangKou.js` 的模板 + `ZhuRuKou.js` 的 `getSettings()`
 - **改启动按钮**：`按钮样式/脚本/QiDongAnNiu.js` + `按钮样式/外观/QiDongAnNiu.css`
-- **改 API 面板**：`主面板/设置面板/API设置面板/` 下四个文件夹（语言API设置 / 方案库 / 应用选择 / 保存方案），各自 `脚本/` + `外观/`
+- **改 API 面板**：`主面板/设置面板/API设置面板/` 下五个文件夹（语言API设置 / 绘图API设置 / 方案库 / 应用选择 / 保存方案），各自 `脚本/` + `外观/`
 
 ## 开发说明
 
 - 纯原生 JS + CSS，无需打包构建，改完刷新酒馆即可看到
 - 图标由 `插件本体/工具/ShengTu.py` 调用生图 API 生成（key 走环境变量 `IMG_API_KEY`，不要提交进仓库）
-- 窗口位置存在浏览器 localStorage（`wdjg.window.main` / `wdjg.window.api-settings` / `wdjg.window.api-lib`），设置存在 `extension_settings['wo-de-jiuguan']`
+- 窗口位置存在浏览器 localStorage（`wdjg.window.main` / `wdjg.window.api-settings` / `wdjg.window.huitu-settings` / `wdjg.window.api-lib`），设置存在 `extension_settings['wo-de-jiuguan']`

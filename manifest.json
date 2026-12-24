@@ -5,7 +5,7 @@
   "optional": [],
   "js": "插件本体/ZhuRuKou.js",
   "author": "y8236941037",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "homePage": "https://github.com/y8236941037/wo-de-jiuguan",
   "auto_update": false,
   "minimum_client_version": "1.12.0"

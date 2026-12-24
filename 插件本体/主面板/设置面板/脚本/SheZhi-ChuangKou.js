@@ -43,6 +43,16 @@ export function mountSettingsView(container, ctx = {}) {
                 </div>
             </div>
             <div class="wdjg-set-group">
+                <div class="wdjg-set-group-title">绘 图 API</div>
+                <div class="wdjg-set-row">
+                    <div class="wdjg-set-row-text">
+                        <div class="wdjg-set-row-title">绘图 API 设置</div>
+                        <div class="wdjg-set-row-desc">本地绘图 / 中转站 / 官方 · 管理绘图方案</div>
+                    </div>
+                    <button type="button" class="wdjg-btn" id="wdjg-set-huitu">打开</button>
+                </div>
+            </div>
+            <div class="wdjg-set-group">
                 <div class="wdjg-set-group-title">关 于</div>
                 <div class="wdjg-set-row">
                     <div class="wdjg-set-row-text">
@@ -60,9 +70,14 @@ export function mountSettingsView(container, ctx = {}) {
         ctx.toast?.('已重置窗口位置和大小');
     });
 
-    // 语言 API 设置 → 打开方案库面板
+    // 语言 API 设置 → 打开方案库面板（语言 API 标签页）
     container.querySelector('#wdjg-set-api').addEventListener('click', () => {
-        ctx.openApiLib?.();
+        ctx.openApiLib?.('yuyan');
+    });
+
+    // 绘图 API 设置 → 打开方案库面板（本地绘图标签页）
+    container.querySelector('#wdjg-set-huitu').addEventListener('click', () => {
+        ctx.openApiLib?.('local');
     });
 
     const remember = container.querySelector('#wdjg-set-remember');

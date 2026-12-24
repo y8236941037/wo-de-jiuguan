@@ -203,7 +203,7 @@ function build() {
     winEl.querySelector('[data-act="test"]').addEventListener('click', (e) => ceShiMoXing(e.currentTarget));
     winEl.querySelector('[data-act="apply"]').addEventListener('click', yingYongXuanZe);
     winEl.querySelector('[data-act="save"]').addEventListener('click', () => kaiQiBaoCun());
-    winEl.querySelector('[data-act="lib"]').addEventListener('click', () => ctxRef.openApiLib?.());
+    winEl.querySelector('[data-act="lib"]').addEventListener('click', () => ctxRef.openApiLib?.('yuyan'));
 
     // 可拖动 / 可等比缩放的浮动小窗
     ctrl = initFloatingWindow(winEl, {

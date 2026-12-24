@@ -94,10 +94,10 @@ export function qiDongZhuTi(options = {}) {
 
         // API 系统共用上下文：方案库 ↔ 语言API设置 互相打开、回填都靠它
         apiCtx = { iconUrl, getSettings, persist, toast };
-        apiCtx.openApiLib = async () => {
+        apiCtx.openApiLib = async (tab) => {
             try {
                 const m = await jiaZaiMoKuai(API_KU_JS);
-                m.openYuYanAPIKu(apiCtx);
+                m.openYuYanAPIKu(apiCtx, tab);
             } catch (err) {
                 toast('方案库加载失败：' + (err?.message || err));
             }
