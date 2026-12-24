@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>我的酒馆 - 面板预览</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+    html, body { margin: 0; height: 100%; }
+    body {
+        background: radial-gradient(1200px 600px at 50% 0%, #1d242e 0%, #11151b 55%, #0a0d11 100%);
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #dfe6ee;
+    }
+    .fake-topbar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 52px;
+        padding: 0 12px;
+        background: rgba(10, 13, 17, 0.9);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .fake-topbar .fake-icon {
+        width: 34px; height: 34px; border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        color: #b9c4d0; font-size: 16px; background: rgba(255,255,255,.06);
+    }
+    .fake-topbar .spacer { flex: 1; }
+    .fake-topbar .hint { font-size: 12px; color: rgba(255,255,255,.35); margin-right: 8px; }
+    .fake-chat { padding: 24px; font-size: 14px; color: rgba(255,255,255,.25); }
+    /* 预览时直接打开面板 */
+    .wdjg-overlay { opacity: 1; pointer-events: auto; background: rgba(8, 5, 2, 0.58); backdrop-filter: blur(4px); }
+    .wdjg-overlay .wdjg-panel { transform: none; opacity: 1; }
+</style>
+</head>
+<body>
+    <div class="fake-topbar">
+        <div class="fake-icon">☰</div>
+        <div class="fake-icon">⚙</div>
+        <div class="fake-icon">✦</div>
+        <div class="spacer"></div>
+        <span class="hint">← 这个就是新按钮</span>
+        <div id="wdjg-top-btn" class="wdjg-top-btn">
+            <button type="button" class="wdjg-top-button"><img src="../assets/icon.png" alt=""></button>
+        </div>
+    </div>
+    <div class="fake-chat">（酒馆聊天区示意）</div>
+
+    <div id="wdjg-overlay" class="wdjg-overlay open">
+        <div class="wdjg-panel">
+            <header class="wdjg-header">
+                <div class="wdjg-header-left">
+                    <div class="wdjg-logo"><img src="../assets/icon.png" alt=""></div>
+                    <div class="wdjg-title-wrap">
+                        <div class="wdjg-title">我的酒馆</div>
+                        <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
+                    </div>
+                </div>
+                <button type="button" class="wdjg-close"><i>✕</i></button>
+            </header>
+            <div class="wdjg-body">
+                <div class="wdjg-grid">
+                    <button class="wdjg-card"><div class="wdjg-card-icon">👥</div><div class="wdjg-card-text"><div class="wdjg-card-title">角色收藏</div><div class="wdjg-card-desc">收藏常用角色，一键切换</div></div><i class="wdjg-card-arrow">›</i></button>
+                    <button class="wdjg-card"><div class="wdjg-card-icon">📖</div><div class="wdjg-card-text"><div class="wdjg-card-title">世界书</div><div class="wdjg-card-desc">快速查看与开关条目</div></div><i class="wdjg-card-arrow">›</i></button>
+                    <button class="wdjg-card"><div class="wdjg-card-icon">⚡</div><div class="wdjg-card-text"><div class="wdjg-card-title">快捷指令</div><div class="wdjg-card-desc">常用提示词一键发送</div></div><i class="wdjg-card-arrow">›</i></button>
+                    <button class="wdjg-card"><div class="wdjg-card-icon">🎨</div><div class="wdjg-card-text"><div class="wdjg-card-title">外观设置</div><div class="wdjg-card-desc">面板主题与显示选项</div></div><i class="wdjg-card-arrow">›</i></button>
+                </div>
+            </div>
+            <footer class="wdjg-footer">
+                <span class="wdjg-ver">v0.1.0</span>
+                <span class="wdjg-dot"></span>
+                <span>我的酒馆</span>
+            </footer>
+        </div>
+    </div>
+</body>
+</html>
