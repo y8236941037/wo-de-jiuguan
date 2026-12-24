@@ -4,13 +4,14 @@
  * 样式：绘图API设置/外观/HuiTuYingYong.css
  *
  * 绘图 API 只有一个去向：仅用于插件
- *   → 存进 extension_settings.wo-de-jiuguan.huiTuApi = { leiXing, mingCheng, wangZhi, miYao, moXing }
+ *   → 存进 extension_settings.wo-de-jiuguan.huiTuApi =
+ *       { leiXing, houDuan, wangZhi, miYao, moXing, gongZuoLiu, mingCheng }
  *   → 状态记到 settings.huiTuZhuangTai[方案key] = { zt: 'applied' }，方案库卡片显示小字「已应用」
  *   → 只给「我的酒馆」用，不动酒馆本身的任何设置
  *
  * 用法：daKaiHuiTuYingYong(host, api, ctx)
  *   host: 调用方窗口的 .wdjg-zoom
- *   api : { leiXing, mingCheng, wangZhi, miYao, moXing, fangAnKey }
+ *   api : { leiXing, houDuan, mingCheng, wangZhi, miYao, moXing, gongZuoLiu, fangAnKey }
  */
 import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
 
@@ -34,12 +35,13 @@ export function daKaiHuiTuYingYong(host, api = {}, ctx = {}) {
     host.querySelectorAll('.wdjg-ht-apply-mask').forEach((el) => el.remove());
 
     const ming = api.mingCheng || api.moXing || '当前配置';
+    const leiXingWen = [api.leiXing, api.houDuan].filter(Boolean).join(' · ');
     const mask = document.createElement('div');
     mask.className = 'wdjg-ht-apply-mask';
     mask.innerHTML = `
         <div class="wdjg-ht-apply-panel" role="dialog" aria-label="应用选择">
             <div class="wdjg-ht-apply-title">应用「${escapeHtml(ming)}」</div>
-            <div class="wdjg-ht-apply-sub">${escapeHtml(api.wangZhi || '')} · ${escapeHtml(api.moXing || '')}</div>
+            <div class="wdjg-ht-apply-sub">${escapeHtml(leiXingWen)}${leiXingWen ? ' · ' : ''}${escapeHtml(api.wangZhi || '')} · ${escapeHtml(api.moXing || '（未填模型）')}</div>
             <button type="button" class="wdjg-ht-apply-item" data-act="plugin">
                 <span class="wdjg-ht-apply-item-title">仅用于插件</span>
                 <span class="wdjg-ht-apply-item-desc">存给「我的酒馆」绘图用，不改酒馆本身的任何设置</span>
@@ -74,9 +76,11 @@ export function yingYongHuiTuDaoChaJian(api = {}, ctx = {}) {
     if (s) {
         s.huiTuApi = {
             leiXing: String(api.leiXing || '').trim(),
+            houDuan: String(api.houDuan || '').trim(),
             wangZhi: String(api.wangZhi || '').trim(),
             miYao: String(api.miYao || '').trim(),
             moXing: String(api.moXing || '').trim(),
+            gongZuoLiu: String(api.gongZuoLiu || '').trim(),
             mingCheng: api.mingCheng || '',
         };
         ctx.persist?.();

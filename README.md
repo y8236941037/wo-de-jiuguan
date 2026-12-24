@@ -6,6 +6,21 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0008 · v0.4.2 本地绘图重做（ComfyUI / SD WebUI / 其他）
+
+- **窗口标题随类型变**：本地绘图显示「本地绘图」、中转站「中转站」、官方「官方」（不再统一叫「绘图 API 设置」）
+- **本地绘图顶部三个标签页**：`ComfyUI` ｜ `SD WebUI` ｜ `其他`
+  - 本地不再需要密钥：本地绘图的密钥输入框直接隐藏（保存 / 应用时密钥为空）
+  - **ComfyUI**：多一行「工作流」——点「导入工作流」选 ComfyUI「Save (API Format)」导出的 JSON；
+    不导入也能用内置默认工作流；生图走 `/prompt` → 轮询 `/history/{id}` → `/view` 取图；
+    自动把「模型名称」填进 CheckpointLoader 节点、把提示词填进 `{{prompt}}` 占位符（没有占位符就填第一个 CLIPTextEncode）、尺寸填进 EmptyLatentImage
+  - **SD WebUI**：走 `/sdapi/v1/txt2img`；选了模型时先 POST `/sdapi/v1/options` 切 checkpoint
+  - **其他**：本地 OpenAI 兼容网关，只走 `/v1/images/generations`
+  - 模型列表按后端分别拉取：ComfyUI 读 `/object_info/CheckpointLoaderSimple`、SD WebUI 读 `/sdapi/v1/sd-models`、其他读 `/v1/models`
+- **新增 `GongZuoLiu.js`**（纯逻辑）：工作流解析 / 校验（界面格式会提示改用 API Format）/ 填充 / 压缩单行
+- **档案格式**：绘图方案多两行可选字段 `后端: ComfyUI / SD WebUI / 其他` 与 `工作流: {单行 JSON}`；旧方案没有后端字段时回填归到 SD WebUI
+- 应用选择写入 `settings.huiTuApi` 也带上 `houDuan`、`gongZuoLiu`；窗口基准高度 480×560
+
 ### 0007 · v0.4.1 界面纠正（API 库拆分）
 
 - **设置面板**：原来「语言 API」「绘图 API」两栏合并成一栏「API 设置」，里面放「语言 API 设置」「绘图 API 设置」两行
@@ -197,8 +212,9 @@ wo-de-jiuguan/
     │           │   ├── 脚本/YuYanAPISheZhi.js
     │           │   └── 外观/YuYanAPISheZhi.css
     │           ├── 绘图API设置/
-    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图 API 设置面板（本地绘图 / 中转站 / 官方）
-    │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 生图 / 测试（纯逻辑）
+    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方）
+    │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 生图 / 测试（纯逻辑，含 ComfyUI）
+    │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 填充（纯逻辑）
     │           │   ├── 脚本/HuiTuYingYong.js    绘图「应用选择」弹窗 + 应用到插件
     │           │   ├── 外观/HuiTuAPISheZhi.css
     │           │   └── 外观/HuiTuYingYong.css
@@ -235,8 +251,9 @@ wo-de-jiuguan/
 | Zhu-ChuangKou | 主面板（开始面板） |
 | SheZhi-ChuangKou | 设置面板 |
 | YuYanAPISheZhi | 语言 API 设置 |
-| HuiTuAPISheZhi | 绘图 API 设置 |
-| HuiTuQingQiu | 绘图请求（拉模型 / 生图 / 测试） |
+| HuiTuAPISheZhi | 绘图设置（本地绘图三标签 / 中转站 / 官方） |
+| HuiTuQingQiu | 绘图请求（拉模型 / 生图 / 测试，含 ComfyUI） |
+| GongZuoLiu | ComfyUI 工作流（解析 / 填充 / 默认工作流） |
 | HuiTuYingYong | 绘图应用选择 |
 | YuYanAPIKu | API 库（语言 API 库 1 个标签页 / 绘图 API 库 3 个标签页） |
 | APIDangAn | API 档案 |

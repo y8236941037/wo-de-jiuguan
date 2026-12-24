@@ -359,7 +359,7 @@ async function shuaXin() {
 
         const subEl = document.createElement('span');
         subEl.className = 'wdjg-api-plan-sub';
-        subEl.textContent = tiao.moXing || tiao.xuHao;
+        subEl.textContent = tiao.moXing || tiao.houDuan || tiao.xuHao;
 
         btn.appendChild(topEl);
         btn.appendChild(subEl);
@@ -453,7 +453,12 @@ async function dianYingYong() {
         const m = await jiaZaiMoKuai(HUI_TU_YING_YONG_JS);
         m.daKaiHuiTuYingYong(
             kuWin.querySelector('.wdjg-zoom'),
-            { ...gongYong, leiXing: tiao.leiXing || tab.leiXing },
+            {
+                ...gongYong,
+                leiXing: tiao.leiXing || tab.leiXing,
+                houDuan: tiao.houDuan || '',
+                gongZuoLiu: tiao.gongZuoLiu || '',
+            },
             ctxRef
         );
     } catch (err) {
