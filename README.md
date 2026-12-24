@@ -6,6 +6,21 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0012 · v0.4.6 API 方案改存插件目录里的 JSON 文件（一个方案一个文件）
+
+- **方案存储改版**：不再用酒馆用户文件目录里的 md 档案（`YuYanAPI001.md` / `HuiTuAPI001.md`），改成插件自己文件夹里的 JSON 文件，一个方案一个文件，**文件名（去 `.json）= 方案名 = 方案库按钮名**：
+  - 语言 API → `插件本体/主面板/设置面板/API设置面板/语言API设置/储存的语言API/<名称>.json`
+  - 绘图 API → `插件本体/主面板/设置面板/API设置面板/绘图API设置/储存的绘图API/<名称>.json`
+  - 保存方案 → 新建 `<名称>.json`（同名再保存 = 覆盖旧文件，提示「已覆盖同名…」，文件名里不能用的字符 `\/:*?"<>|` 换成 `_`；空名 / 全点拒绝）
+  - 删除方案 → 删掉按钮的同时把文件夹里对应的 `<名称>.json` 同步删掉
+  - 方案库每次打开都重新扫描文件夹：文件在按钮在，手动放进去的合法 JSON 也会变按钮，坏 JSON 跳过不拖垮其它方案
+  - JSON 用中文键：`名称` / `类型` / `后端` / `网址` / `密钥` / `模型` / `工作流`（存成嵌套对象，方便打开看）/ `备注`
+- **新增酒馆服务端插件** `服务端插件/wo-de-jiuguan/index.mjs`（浏览器不能直接写插件目录，靠它）：在 `/api/plugins/wo-de-jiuguan` 下提供 `GET /ping`、`GET /plans?ku=yuyan|huitu`、`POST /plans/save`、`POST /plans/delete`；只读写这两个文件夹，名称做文件名清洗与路径校验（拒绝 `..` / 路径分隔符）
+- **安装 / 卸载脚本**：`安装服务端插件.bat`（`服务端插件/安装.mjs`）在 `<酒馆>/plugins/wo-de-jiuguan` 建目录联接指向本插件的服务端插件，并把 `<酒馆>/config.yaml` 的 `enableServerPlugins` 改成 `true`（改前备份 `config.yaml.bak-wo-de-jiuguan`）；`卸载服务端插件.bat` 还原。改完要**重启酒馆**才生效
+- **`APIDangAn.js` 重写**：不再读 md、不再依赖 `JiuGuanJieKou.js`（该文件删除）；导出 `saoTiaoMu(ku)` / `tianJiaTiaoMu(tiao, ku)`（返回 `{ xuHao, wenJian, fuGai }`）/ `shanChuTiaoMu(xuHao, ku)` / `daoFangAn` / `zuFangAnNeiRong` / `quMuLuMing`；请求带酒馆 CSRF 头；没装服务端插件时提示「请先运行 安装服务端插件.bat 并重启酒馆」
+- 方案库按钮提示里显示对应文件（`文件：储存的绘图API/ComfyD.json`）；保存成功提示带文件名；状态记录 key 的首段由编号改成文件名（旧状态小字不沿用）
+- 旧的 `YuYanAPI*.md` / `HuiTuAPI*.md` 档案不再读取（`方案库/ChuCunDeAPI/说明.txt` 改成指向新位置）
+
 ### 0011 · v0.4.5 节点卡片合并 + ComfyUI 网址「检测」
 
 - **工作流参数按节点合并成一张卡片**：同一个节点的多个参数（如 `UNetLoader` 的 `unet_name` 模型 + `weight_dtype` 权重类型、`CLIPLoader` 的 `clip_name` + `type`）放进同一个卡片框，标题显示「#节点id 节点名 类型」，卡片内每个参数一行、标签在上输入框在下；分组按「提示词 > 采样参数 > 模型 > 尺寸/批量 > 其他」整卡归类，不再把同一节点的参数拆到不同组里找半天
@@ -178,46 +193,59 @@ https://github.com/y8236941037/wo-de-jiuguan
 SillyTavern/public/scripts/extensions/third-party/wo-de-jiuguan
 ```
 
+### 装服务端插件（方案库要用）
+
+API 方案存在插件自己的文件夹里，浏览器不能直接写插件目录，要靠自带的服务端插件：
+
+1. 双击插件目录里的 `安装服务端插件.bat`（也可以 `node 服务端插件/安装.mjs "酒馆目录"`）
+   - 在 `<酒馆>/plugins/wo-de-jiuguan` 建目录联接，指向本插件的 `服务端插件/wo-de-jiuguan`
+   - 把 `<酒馆>/config.yaml` 的 `enableServerPlugins` 改成 `true`（改前自动备份 `config.yaml.bak-wo-de-jiuguan`）
+2. **重启酒馆**（关掉再重新启动）
+
+不想用了双击 `卸载服务端插件.bat`（去掉目录联接、关掉开关，方案 JSON 不动）。
+
 然后刷新酒馆页面（Ctrl + F5）。
 
 ## API 方案存在哪
 
-在 SillyTavern 里扩展运行在浏览器中，不能直接往插件自己的文件夹写文件。
-所以 API 档案放在酒馆的**用户文件目录**（`/api/files/*` 接口）：
+方案就是插件自己文件夹里的 JSON 文件，**一个方案一个文件，文件名（去 `.json`）= 方案库按钮名**：
 
 ```
-SillyTavern/data/<用户名>/files/YuYanAPI001.md
-SillyTavern/data/<用户名>/files/YuYanAPI002.md
-SillyTavern/data/<用户名>/files/HuiTuAPI001.md
-SillyTavern/data/<用户名>/files/HuiTuAPI002.md
-...
+插件本体/主面板/设置面板/API设置面板/语言API设置/储存的语言API/<名称>.json
+插件本体/主面板/设置面板/API设置面板/绘图API设置/储存的绘图API/<名称>.json
 ```
 
-- `YuYanAPI*` = 语言 API 方案；`HuiTuAPI*` = 绘图 API 方案（多一行 `类型: 本地绘图 / 中转站 / 官方`）
-- 网页上通过 `/user/files/YuYanAPI001.md` 访问
-- 每个文件最多 100 条，存满自动开下一个文件；条目编号按前缀各自全库递增
-- 格式（和 Godot 版一致）：
+- 语言 API 方案、绘图 API 方案分开两个文件夹；绘图方案按 JSON 里的 `类型` 归到「本地绘图 / 中转站 / 官方」标签页
+- 在方案库保存方案 → 新建 `<名称>.json`；同名再保存 = 覆盖；文件名里不能用的字符换成 `_`
+- 在方案库删除方案 → 点按钮 → 对应 `<名称>.json` 同步删掉
+- 方案库每次打开都重新扫这个文件夹：文件在 → 按钮在；手动放进来的合法 JSON 也会变按钮
+- 语言方案 JSON（中文键，缺的字段当空）：
 
-```
-## 001
-名称: deepseek-v4-pro
-网址: https://api.deepseek.com/v1
-密钥: sk-xxx
-模型: deepseek-v4-pro
-```
-
-绘图方案多一行 `类型:`：
-
-```
-## 001
-名称: 我的中转站
-类型: 中转站
-网址: https://az.aizlapi.com/v1
-密钥: sk-xxx
-模型: [0.02]逆/gpt-image-2.6
+```json
+{
+  "名称": "deepseek-v4-pro",
+  "网址": "https://api.deepseek.com/v1",
+  "密钥": "sk-xxx",
+  "模型": "deepseek-v4-pro"
+}
 ```
 
-- 方案库的按钮 = 扫描这个文件夹生成的；在方案库删除 / 手动删文件 → 按钮自动消失
+绘图方案多 `类型` / `后端` / `工作流`（`工作流` 就是 API 格式工作流对象）：
+
+```json
+{
+  "名称": "本地Comfy",
+  "类型": "本地绘图",
+  "后端": "ComfyUI",
+  "网址": "http://127.0.0.1:8188",
+  "密钥": "",
+  "模型": "sd15.ckpt",
+  "工作流": { "1": { "class_type": "CLIPTextEncode", "inputs": { "text": "{{prompt}}" } } }
+}
+```
+
+- 读写由自带的**服务端插件** `服务端插件/wo-de-jiuguan/index.mjs` 负责（酒馆接口 `/api/plugins/wo-de-jiuguan/*`）；没装时方案库会提示先运行 `安装服务端插件.bat` 并重启酒馆
+- 0011 及更早版本存在酒馆用户文件目录（`data/<用户名>/files/YuYanAPI*.md`、`HuiTuAPI*.md`），0012 起不再读取旧 md 档案
 
 ## 文件结构
 
@@ -227,6 +255,11 @@ SillyTavern/data/<用户名>/files/HuiTuAPI002.md
 wo-de-jiuguan/
 ├── manifest.json                       扩展清单（酒馆固定要这个文件名，不能改）
 ├── README.md                           本说明（GitHub 固定要这个名）
+├── 安装服务端插件.bat                  建插件联接 + 打开 enableServerPlugins（装完重启酒馆）
+├── 卸载服务端插件.bat
+├── 服务端插件/
+│   ├── 安装.mjs                        安装 / 卸载逻辑（node 跑，bat 只是双击入口）
+│   └── wo-de-jiuguan/index.mjs         酒馆服务端插件：读写 储存的语言API / 储存的绘图API
 └── 插件本体/
     ├── ZhuRuKou.js                     总入口：酒馆加载时只挂顶栏按钮；点按钮才动态加载面板
     ├── 公共/
@@ -235,8 +268,7 @@ wo-de-jiuguan/
     │   │   ├── AnXuJiaZai.js           按需加载模块（动态 import + 缓存）
     │   │   ├── ZhuTiQingLi.js          面板清理登记表（主窗口关闭时统一销毁子面板）
     │   │   ├── ChuangKou.js            浮动窗口：拖动 / 等比缩放 / 位置记忆 / destroy
-    │   │   ├── YangShiJiaZai.js        样式按需加载与卸载（loadCss / xieZaiCss）
-    │   │   └── JiuGuanJieKou.js        酒馆文件接口（扫描 / 读 / 写 / 删 API 档案）
+    │   │   └── YangShiJiaZai.js        样式按需加载与卸载（loadCss / xieZaiCss）
     │   ├── 外观/GongGongYangShi.css    公共样式（窗口壳 / 头部 / 底栏 / 缩放手柄 / 提示）
     │   └── 资源/TuBiao.png             图标
     ├── 按钮样式/                        酒馆顶栏的圆形启动按钮
@@ -251,19 +283,21 @@ wo-de-jiuguan/
     │       └── API设置面板/
     │           ├── 语言API设置/
     │           │   ├── 脚本/YuYanAPISheZhi.js
-    │           │   └── 外观/YuYanAPISheZhi.css
+    │           │   ├── 外观/YuYanAPISheZhi.css
+    │           │   └── 储存的语言API/     方案 JSON（<名称>.json = 语言 API 库按钮）
     │           ├── 绘图API设置/
     │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方；ComfyUI 检测 + 尺寸 + 工作流参数）
     │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 拉节点可选模型 / 检测 ComfyUI 与工作流 / 生图 / 测试（纯逻辑）
     │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 界面格式转换 / 全参数识别 / 尺寸读取 / 填充（纯逻辑）
     │           │   ├── 脚本/HuiTuYingYong.js    绘图「应用选择」弹窗 + 应用到插件
     │           │   ├── 外观/HuiTuAPISheZhi.css
-    │           │   └── 外观/HuiTuYingYong.css
+    │           │   ├── 外观/HuiTuYingYong.css
+    │           │   └── 储存的绘图API/     方案 JSON（<名称>.json = 绘图 API 库按钮）
     │           ├── 方案库/
     │           │   ├── 脚本/YuYanAPIKu.js
-    │           │   ├── 脚本/APIDangAn.js     档案扫描 / 解析 / 增删（语言 + 绘图，纯逻辑）
+    │           │   ├── 脚本/APIDangAn.js     方案 JSON 扫描 / 保存 / 删除（调服务端插件）
     │           │   ├── 外观/YuYanAPIKu.css
-    │           │   └── ChuCunDeAPI/说明.txt  档案存放位置说明
+    │           │   └── ChuCunDeAPI/说明.txt  旧版说明（指到新的储存位置）
     │           ├── 应用选择/
     │           │   ├── 脚本/YingYongXuanZe.js  仅用于插件 / 应用全局（新建连接档案并启用）
     │           │   └── 外观/YingYongXuanZe.css
@@ -286,7 +320,6 @@ wo-de-jiuguan/
 | ZhuTiQingLi | 面板清理登记 |
 | ChuangKou | 窗口（拖动 / 缩放逻辑） |
 | YangShiJiaZai | 样式加载 / 卸载 |
-| JiuGuanJieKou | 酒馆接口 |
 | GongGongYangShi | 公共样式 |
 | QiDongAnNiu | 启动按钮 |
 | Zhu-ChuangKou | 主面板（开始面板） |
@@ -297,7 +330,8 @@ wo-de-jiuguan/
 | GongZuoLiu | ComfyUI 工作流（解析 / 界面格式转换 / 全参数识别 / 尺寸读取 / 填充 / 默认工作流） |
 | HuiTuYingYong | 绘图应用选择 |
 | YuYanAPIKu | API 库（语言 API 库 1 个标签页 / 绘图 API 库 3 个标签页） |
-| APIDangAn | API 档案 |
+| APIDangAn | API 方案存档（JSON 文件，走服务端插件） |
+| 服务端插件 | 酒馆服务端插件（读写插件目录里的方案 JSON）+ 安装脚本 |
 | BaoCunFangAn | 保存方案 |
 | YingYongXuanZe | 应用选择 |
 | TuBiao | 图标 |

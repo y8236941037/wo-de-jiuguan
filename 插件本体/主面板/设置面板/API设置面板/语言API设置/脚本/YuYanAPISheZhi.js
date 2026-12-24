@@ -10,7 +10,7 @@
  *   模型列表     → 点一下自动请求 {网址}/models 拉列表，选中的写进「模型名称」
  *   测试模型     → 向 {网址}/chat/completions 发「你好」，弹窗显示回复
  *   应用选择     → 弹窗选：仅应用到插件 / 替换 SillyTavern 整体 API
- *   保存方案     → 打开「保存为方案」子面板，输入名称后写进 API 档案文件夹
+ *   保存方案     → 打开「保存为方案」子面板，输入名称后在 储存的语言API 里写 <名称>.json
  * 按需加载：
  *   本模块在方案库点「添加方案」/ 双击方案时动态 import；
  *   「保存方案」子面板和「应用选择」弹窗点到时才继续动态 import。
@@ -21,7 +21,7 @@ import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.j
 import { jiaZaiMoKuai } from '../../../../../公共/脚本/AnXuJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
 import { zhuCeQingLi } from '../../../../../公共/脚本/ZhuTiQingLi.js';
-import { tianJiaTiaoMu } from '../../方案库/脚本/APIDangAn.js';
+import { tianJiaTiaoMu, KU_YU_YAN } from '../../方案库/脚本/APIDangAn.js';
 
 const CSS_URL = new URL('../外观/YuYanAPISheZhi.css', import.meta.url).href;
 const BAO_CUN_JS = new URL('../../保存方案/脚本/BaoCunFangAn.js', import.meta.url).href;
@@ -279,8 +279,12 @@ async function kaiQiBaoCun() {
                 const miYao = els.key.value.trim();
                 const moXing = els.model.value.trim();
                 if (!wangZhi) throw new Error('网址不能为空，先把网址填好');
-                const xuHao = await tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing });
-                ctxRef.toast?.(`已保存方案「${mingCheng}」（${xuHao}）`);
+                const cunChu = await tianJiaTiaoMu({ mingCheng, wangZhi, miYao, moXing }, KU_YU_YAN);
+                ctxRef.toast?.(
+                    cunChu.fuGai
+                        ? `已覆盖同名方案「${mingCheng}」（${cunChu.wenJian}）`
+                        : `已保存方案「${mingCheng}」（${cunChu.wenJian}）`
+                );
                 // 通知方案库刷新（库开着的话新按钮当场出现）
                 document.dispatchEvent(new CustomEvent('wdjg-api-changed'));
             },

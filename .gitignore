@@ -6,3 +6,6 @@ node_modules/
 
 # present_files 预览附带的元数据
 *.miora
+
+# 无头浏览器测试用的临时用户目录
+.workbuddy-edge-profile/

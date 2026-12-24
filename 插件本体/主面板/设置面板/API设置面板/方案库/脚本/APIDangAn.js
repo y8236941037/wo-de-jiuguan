@@ -1,173 +1,218 @@
 /**
- * APIDangAn.js — API 方案档案工具（纯逻辑，不碰界面）
+ * APIDangAn.js — API 方案档案（一个方案 = 插件目录里的一个 JSON 文件）
  * 位置：插件本体/主面板/设置面板/API设置面板/方案库/脚本/
  *
- * 档案就是酒馆用户文件目录里的 md 文件，按前缀分两类：
- *   · 语言 API：YuYanAPI001.md / YuYanAPI002.md …
- *   · 绘图 API：HuiTuAPI001.md / HuiTuAPI002.md …（多「类型:」「后端:」「工作流:」等行）
- * 一个文件最多存 100 条，存满自动开下一个文件。
- * 格式（和 Godot 版一致）：
- *   ## 001
- *   名称: xxx
- *   类型: 本地绘图        ← 只有绘图方案才有这一行（本地绘图 / 中转站 / 官方）
- *   后端: ComfyUI         ← 仅本地绘图才有（ComfyUI / SD WebUI / 其他）
- *   网址: xxx
- *   密钥: xxx
- *   模型: xxx
- *   工作流: {"3":{...}}   ← 仅 ComfyUI 且导入了工作流才有（单行 JSON）
- *   （下面可以随便写备注行，删除重写时原样保留）
+ * 档案位置（都在插件自己的文件夹里）：
+ *   语言 API → 插件本体/主面板/设置面板/API设置面板/语言API设置/储存的语言API/<名称>.json
+ *   绘图 API → 插件本体/主面板/设置面板/API设置面板/绘图API设置/储存的绘图API/<名称>.json
+ * 文件名（去 .json）= 方案名称 = 方案库按钮上的名字：
+ *   · 保存方案 → 新建 <名称>.json（同名就覆盖），文件名里不能用的字符（\/:*?"<>|）换成 _
+ *   · 删除按钮 → 同步删掉 <名称>.json
+ *   · 每次打开方案库 → 扫一遍这个文件夹，按 JSON 生成按钮
  *
- * 条目编号 001、002 … 每个前缀各自全库递增；删中间的条目，其余编号不变。
+ * 浏览器不能直接写插件目录，读写删都走「我的酒馆」服务端插件（服务端插件/wo-de-jiuguan/index.mjs）：
+ *   GET  /api/plugins/wo-de-jiuguan/plans?ku=yuyan|huitu
+ *   POST /api/plugins/wo-de-jiuguan/plans/save    { ku, mingCheng, neiRong }
+ *   POST /api/plugins/wo-de-jiuguan/plans/delete  { ku, xuHao }
+ *
+ * 档案 JSON（中文键，和旧版 md 的字段名一致，缺的字段当空）：
+ *   { "名称": "…", "类型": "本地绘图|中转站|官方", "后端": "ComfyUI|SD WebUI|其他",
+ *     "网址": "…", "密钥": "…", "模型": "…", "工作流": { …API 格式工作流… }, "备注": "…" }
  */
-import { listFiles, readFile, uploadFile, deleteFile } from '../../../../../公共/脚本/JiuGuanJieKou.js';
+export const KU_YU_YAN = 'yuyan';
+export const KU_HUI_TU = 'huitu';
 
-export const WEN_JIAN_QIAN_ZHUI = 'YuYanAPI';
-export const HUI_TU_QIAN_ZHUI = 'HuiTuAPI';
-export const MEI_WEN_JIAN_TIAO_SHU = 100; // 每个档案最多存的条数，满了开下一个文件
+const JIE_KOU = '/api/plugins/wo-de-jiuguan';
 
-/** 扫出指定前缀的全部条目：[{ xuHao, mingCheng, leiXing, wangZhi, miYao, moXing, beiZhu, wenJian }] */
-export async function saoTiaoMu(qianZhui = WEN_JIAN_QIAN_ZHUI) {
-    const names = (await listFiles(qianZhui))
-        .filter((n) => n.startsWith(qianZhui) && n.endsWith('.md'))
-        .sort();
+/** 给出错提示用：这两个库的文件夹叫啥 */
+const KU_MU_LU_MING = {
+    yuyan: '语言API设置/储存的语言API',
+    huitu: '绘图API设置/储存的绘图API',
+};
 
-    const lieBiao = [];
-    for (const wenJian of names) {
-        try {
-            const wenBen = await readFile(wenJian);
-            lieBiao.push(...jieXiWenJian(wenBen, wenJian));
-        } catch (err) {
-            console.warn('[我的酒馆] 读取 API 档案失败:', wenJian, err);
-        }
-    }
-    return lieBiao;
-}
+/* ---------------- 请求服务端插件 ---------------- */
 
-/** 按条目编号找一条（找不到返回 null） */
-export async function zhaoTiaoMu(xuHao, qianZhui = WEN_JIAN_QIAN_ZHUI) {
-    const quanBu = await saoTiaoMu(qianZhui);
-    return quanBu.find((t) => t.xuHao === xuHao) || null;
-}
+let huanCunDeTou = null;
 
-/**
- * 加一条：写到最后一个没存满 100 条的档案里；全满了就开下一个编号的文件。
- * 返回新条目编号（失败抛错）。
- * 可选字段：leiXing 类型 / houDuan 本地后端 / gongZuoLiu ComfyUI 工作流（对象或单行 JSON 字符串）
- */
-export async function tianJiaTiaoMu(
-    { mingCheng, leiXing, houDuan, wangZhi, miYao, moXing, gongZuoLiu },
-    qianZhui = WEN_JIAN_QIAN_ZHUI
-) {
-    const quanBu = await saoTiaoMu(qianZhui);
-
-    // 全库递增编号：取现有最大号 + 1（删过中间的也不会撞号）
-    const zuiDaHao = quanBu.reduce((max, t) => Math.max(max, parseInt(t.xuHao, 10) || 0), 0);
-    const xuHao = String(zuiDaHao + 1).padStart(3, '0');
-
-    const wenJianLieBiao = [...new Set(quanBu.map((t) => t.wenJian))].sort();
-    let muBiao;
-    if (wenJianLieBiao.length === 0) {
-        muBiao = `${qianZhui}001.md`;
-    } else {
-        const zuiHou = wenJianLieBiao[wenJianLieBiao.length - 1];
-        const tiaoShu = quanBu.filter((t) => t.wenJian === zuiHou).length;
-        if (tiaoShu < MEI_WEN_JIAN_TIAO_SHU) {
-            muBiao = zuiHou;
-        } else {
-            const hao = parseInt(zuiHou.replace(qianZhui, '').replace('.md', ''), 10) || 0;
-            muBiao = `${qianZhui}${String(hao + 1).padStart(3, '0')}.md`;
-        }
-    }
-
-    let yuanWen = '';
+/** 酒馆的请求头（带 CSRF 令牌）；拿不到就返回空对象 */
+async function jiuGuanTou() {
+    if (huanCunDeTou) return huanCunDeTou;
     try {
-        yuanWen = await readFile(muBiao);
+        const url = new URL('../../../../../../../../../../script.js', import.meta.url).href;
+        const m = await import(url);
+        huanCunDeTou = typeof m.getRequestHeaders === 'function' ? m.getRequestHeaders() || {} : {};
     } catch {
-        yuanWen = ''; // 文件还不存在
+        huanCunDeTou = {};
     }
-    if (yuanWen && !yuanWen.endsWith('\n')) yuanWen += '\n';
+    return huanCunDeTou;
+}
 
-    const kuai = xuLieHuaTiaoMu({ xuHao, mingCheng, leiXing, houDuan, wangZhi, miYao, moXing, gongZuoLiu, beiZhu: '' });
-    await uploadFile(muBiao, yuanWen + kuai);
-    return xuHao;
+/** 请求服务端插件；没装插件 / 没重启酒馆时给出中文提示 */
+async function qingQiu(luJing, fangFa = 'GET', shuJu) {
+    const tou = { Accept: 'application/json' };
+    if (shuJu !== undefined) {
+        Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
+    }
+    let res;
+    try {
+        res = await fetch(JIE_KOU + luJing, {
+            method: fangFa,
+            headers: tou,
+            body: shuJu === undefined ? undefined : JSON.stringify(shuJu),
+            cache: 'no-store',
+        });
+    } catch {
+        throw new Error('连不上酒馆服务，请确认酒馆还在运行');
+    }
+
+    const leiXing = res.headers.get('content-type') || '';
+    if (!leiXing.includes('application/json')) {
+        if (res.status === 401 || res.status === 403) {
+            throw new Error('读取方案失败：酒馆拒绝了请求（请刷新页面重新登录后再试）');
+        }
+        throw new Error(
+            '未检测到「我的酒馆」服务端插件（/api/plugins/wo-de-jiuguan）：请先双击插件目录里的「安装服务端插件.bat」并重启酒馆'
+        );
+    }
+
+    let shuJuJie = null;
+    try {
+        shuJuJie = await res.json();
+    } catch {
+        throw new Error('服务端插件返回的内容看不懂，可能版本不匹配（重新运行一次「安装服务端插件.bat」）');
+    }
+    if (!res.ok || shuJuJie?.ok === false) {
+        throw new Error(shuJuJie?.cuo || `服务端插件请求失败（${res.status}）`);
+    }
+    return shuJuJie || {};
+}
+
+/* ---------------- 档案 JSON ⇄ 面板对象 ---------------- */
+
+/** 工作流字段：档案里存对象；运行时统一压成单行 JSON 字符串（下游都按字符串用） */
+function yongZiFuChuanGongZuoLiu(zhi) {
+    if (!zhi) return '';
+    if (typeof zhi === 'string') return zhi.replace(/\s*\r?\n\s*/g, ' ').trim();
+    if (typeof zhi === 'object') {
+        try {
+            return JSON.stringify(zhi);
+        } catch {
+            return '';
+        }
+    }
+    return '';
+}
+
+/** 工作流字段：写档案时尽量存成对象（方便打开 JSON 文件看结构） */
+function yongDuiXiangGongZuoLiu(zhi) {
+    if (!zhi) return null;
+    if (typeof zhi === 'string') {
+        const wen = zhi.trim();
+        if (!wen) return null;
+        try {
+            const jie = JSON.parse(wen);
+            return jie && typeof jie === 'object' && !Array.isArray(jie) ? jie : null;
+        } catch {
+            return null;
+        }
+    }
+    if (typeof zhi === 'object' && !Array.isArray(zhi)) return zhi;
+    return null;
+}
+
+/** 服务端返回的一条 → 面板用的方案对象（字段和旧版 md 档案一致，另加 wenJian） */
+export function daoFangAn(it) {
+    const nei = it?.neiRong && typeof it.neiRong === 'object' ? it.neiRong : {};
+    const ming = String(it?.mingCheng ?? it?.xuHao ?? '').trim();
+    const qu = (...keys) => {
+        for (const k of keys) {
+            if (nei[k] !== undefined && nei[k] !== null) return String(nei[k]).trim();
+        }
+        return '';
+    };
+    return {
+        xuHao: String(it?.xuHao ?? ming),
+        mingCheng: ming,
+        wenJian: String(it?.wenJian ?? (ming ? ming + '.json' : '')),
+        leiXing: qu('类型', 'leiXing'),
+        houDuan: qu('后端', 'houDuan'),
+        wangZhi: qu('网址', 'wangZhi'),
+        miYao: qu('密钥', 'miYao'),
+        moXing: qu('模型', 'moXing'),
+        gongZuoLiu: yongZiFuChuanGongZuoLiu(nei['工作流'] ?? nei.gongZuoLiu),
+        beiZhu: qu('备注', 'beiZhu'),
+    };
+}
+
+/** 面板方案对象 → 档案 JSON 内容（中文键） */
+export function zuFangAnNeiRong(tiao, ku = KU_YU_YAN) {
+    const mingCheng = String(tiao?.mingCheng || '').trim();
+    const nei = { 名称: mingCheng };
+    const leiXing = String(tiao?.leiXing || '').trim();
+    if (leiXing) nei['类型'] = leiXing;
+    const houDuan = String(tiao?.houDuan || '').trim();
+    if (houDuan) nei['后端'] = houDuan;
+    nei['网址'] = String(tiao?.wangZhi || '').trim();
+    nei['密钥'] = String(tiao?.miYao || '').trim();
+    nei['模型'] = String(tiao?.moXing || '').trim();
+    const gzl = yongDuiXiangGongZuoLiu(tiao?.gongZuoLiu);
+    if (gzl) nei['工作流'] = gzl;
+    const beiZhu = String(tiao?.beiZhu || '').trim();
+    if (beiZhu) nei['备注'] = beiZhu;
+    return nei;
+}
+
+/* ---------------- 对外接口 ---------------- */
+
+/**
+ * 扫描某个库的文件夹 → 方案列表（每次打开库时调用；顺序按文件修改时间从早到晚）
+ * @param {'yuyan'|'huitu'} ku
+ * @returns {Promise<Array<object>>} 每项：{ xuHao, mingCheng, wenJian, leiXing, houDuan, wangZhi, miYao, moXing, gongZuoLiu, beiZhu }
+ */
+export async function saoTiaoMu(ku = KU_YU_YAN) {
+    const r = await qingQiu('/plans?ku=' + encodeURIComponent(ku));
+    const lie = Array.isArray(r.items) ? r.items : [];
+    if (Array.isArray(r.cuo) && r.cuo.length) {
+        console.warn('[我的酒馆] 这些方案 JSON 读不了，已跳过：', r.cuo);
+    }
+    return lie.map(daoFangAn).filter((t) => t.mingCheng);
 }
 
 /**
- * 删一条：把它所在的档案重写成「没有这一条」的样子；
- * 如果这个档案删空了，直接把文件删掉（文件没了按钮自然也没了）。
+ * 保存一条方案：在 储存的语言API / 储存的绘图API 里写 <名称>.json（同名覆盖）
+ * @param {object} tiao  { mingCheng, leiXing, houDuan, wangZhi, miYao, moXing, gongZuoLiu, beiZhu }
+ * @param {'yuyan'|'huitu'} ku
+ * @returns {Promise<{ xuHao: string, mingCheng: string, wenJian: string, fuGai: boolean }>}
+ *   xuHao = 文件名（去 .json）；fuGai = 是否覆盖了同名旧方案
  */
-export async function shanChuTiaoMu(xuHao, qianZhui = WEN_JIAN_QIAN_ZHUI) {
-    const quanBu = await saoTiaoMu(qianZhui);
-    const muBiao = quanBu.find((t) => t.xuHao === xuHao);
-    if (!muBiao) return false; // 文件已经被外部删了，本身就等于删掉了
-
-    const shengYu = quanBu.filter((t) => t.wenJian === muBiao.wenJian && t.xuHao !== xuHao);
-    if (shengYu.length === 0) {
-        await deleteFile(muBiao.wenJian);
-    } else {
-        const wenBen = shengYu.map(xuLieHuaTiaoMu).join('');
-        await uploadFile(muBiao.wenJian, wenBen);
-    }
-    return true;
-}
-
-/* ---------------- 内部零件 ---------------- */
-
-/** 解析一份档案文本 → 条目列表 */
-export function jieXiWenJian(wenBen, wenJianMing) {
-    const lieBiao = [];
-    let dangQian = null;
-    let beiZhuHang = [];
-
-    const shouCun = () => {
-        if (!dangQian) return;
-        dangQian.beiZhu = beiZhuHang.join('\n');
-        lieBiao.push(dangQian);
+export async function tianJiaTiaoMu(tiao, ku = KU_YU_YAN) {
+    const mingCheng = String(tiao?.mingCheng || '').trim();
+    if (!mingCheng) throw new Error('方案名称不能为空');
+    const r = await qingQiu('/plans/save', 'POST', {
+        ku,
+        mingCheng,
+        neiRong: zuFangAnNeiRong({ ...tiao, mingCheng }, ku),
+    });
+    return {
+        xuHao: String(r.xuHao ?? mingCheng),
+        mingCheng: String(r.mingCheng ?? mingCheng),
+        wenJian: String(r.wenJian ?? ''),
+        fuGai: !!r.fuGai,
     };
-
-    for (const raw of wenBen.split(/\r?\n/)) {
-        const hang = raw.trim();
-        if (hang.startsWith('## ')) {
-            shouCun();
-            dangQian = { xuHao: hang.slice(3).trim(), wenJian: wenJianMing };
-            beiZhuHang = [];
-        } else if (!dangQian) {
-            continue;
-        } else if (hang.startsWith('名称:') || hang.startsWith('名称：')) {
-            dangQian.mingCheng = hang.slice(3).trim();
-        } else if (hang.startsWith('类型:') || hang.startsWith('类型：')) {
-            dangQian.leiXing = hang.slice(3).trim();
-        } else if (hang.startsWith('后端:') || hang.startsWith('后端：')) {
-            dangQian.houDuan = hang.slice(3).trim();
-        } else if (hang.startsWith('网址:') || hang.startsWith('网址：')) {
-            dangQian.wangZhi = hang.slice(3).trim();
-        } else if (hang.startsWith('密钥:') || hang.startsWith('密钥：')) {
-            dangQian.miYao = hang.slice(3).trim();
-        } else if (hang.startsWith('模型:') || hang.startsWith('模型：')) {
-            dangQian.moXing = hang.slice(3).trim();
-        } else if (hang.startsWith('工作流:') || hang.startsWith('工作流：')) {
-            dangQian.gongZuoLiu = hang.slice(4).trim();
-        } else if (hang !== '') {
-            beiZhuHang.push(hang); // 其余行当备注存着，删除重写时不丢内容
-        }
-    }
-    shouCun();
-    return lieBiao;
 }
 
-/** 条目 → md 文本块（新增追加、删除重写共用，保证格式永远一致） */
-export function xuLieHuaTiaoMu(tiao) {
-    let kuai = `## ${tiao.xuHao || ''}\n`;
-    kuai += `名称: ${tiao.mingCheng || ''}\n`;
-    if (tiao.leiXing) kuai += `类型: ${tiao.leiXing}\n`; // 语言 API 方案没有这行，保持旧格式
-    if (tiao.houDuan) kuai += `后端: ${tiao.houDuan}\n`; // 只有本地绘图才写后端
-    kuai += `网址: ${tiao.wangZhi || ''}\n`;
-    kuai += `密钥: ${tiao.miYao || ''}\n`;
-    kuai += `模型: ${tiao.moXing || ''}\n`;
-    if (tiao.gongZuoLiu) {
-        const gzl = typeof tiao.gongZuoLiu === 'string' ? tiao.gongZuoLiu.replace(/\s*\r?\n\s*/g, ' ') : JSON.stringify(tiao.gongZuoLiu);
-        kuai += `工作流: ${gzl}\n`; // 单行 JSON
-    }
-    if (tiao.beiZhu) kuai += tiao.beiZhu + '\n';
-    return kuai;
+/**
+ * 删除一条方案：删掉 储存的语言API / 储存的绘图API 里对应的 <文件名>
+ * @param {string} xuHao 文件名（去 .json）
+ * @param {'yuyan'|'huitu'} ku
+ * @returns {Promise<boolean>} 删掉了返回 true（文件本来就不在返回 false）
+ */
+export async function shanChuTiaoMu(xuHao, ku = KU_YU_YAN) {
+    const r = await qingQiu('/plans/delete', 'POST', { ku, xuHao: String(xuHao || '') });
+    return !!r.yiShan;
+}
+
+/** 方案存在哪个文件夹（出错提示 / 副标题用） */
+export function quMuLuMing(ku = KU_YU_YAN) {
+    return KU_MU_LU_MING[ku] || KU_MU_LU_MING[KU_YU_YAN];
 }

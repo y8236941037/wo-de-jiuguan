@@ -5,14 +5,16 @@
  * 对应 Godot：yu_yan_api_ku_gen_jie_dian.tscn
  *
  * 两种库，各看各的标签页：
- *   · 语言 API 库 → 标题「语言 API 库」，只有「语言 API」页（YuYanAPI*.md）
+ *   · 语言 API 库 → 标题「语言 API 库」，只有「语言 API」页
+ *     （扫 语言API设置/储存的语言API 里的 <名称>.json）
  *   · 绘图 API 库 → 标题「绘图 API 库」，只有「本地绘图 / 中转站 / 官方」三页
- *     （HuiTuAPI*.md，按档案里的「类型:」字段过滤）
+ *     （扫 绘图API设置/储存的绘图API 里的 <名称>.json，按 JSON 里的「类型」过滤）
  *   从设置面板「语言 API 设置」打开语言库；「绘图 API 设置」打开绘图库；
  *   各设置面板里的「方案库」按钮也回到各自对应的库。
  *
- * 方案按钮不是记在配置里，而是扫酒馆用户文件目录里的档案生成的：
- *   - 文件在 → 按钮在；文件被删 / 条目被删 → 重新扫描后按钮就没了
+ * 方案按钮不是记在配置里，而是扫插件文件夹里的方案 JSON 生成的（文件 = 按钮）：
+ *   - 文件在 → 按钮在（文件名就是按钮名）；删按钮 → 对应 JSON 文件同步删掉
+ *   - 每次打开库都重新扫一遍文件夹，手动加 / 删 JSON 文件，刷新后按钮跟着变
  *   - 单击方案 → 选中（高亮），再点「应用选择」决定去向
  *   - 双击方案 → 打开对应设置面板回填（语言 API 设置 / 绘图 API 设置），方便改完再保存
  *   - 「删除方案」→ 进入删除模式（按钮变红变「取消删除」），再点方案 → 连档案一起删掉
@@ -29,12 +31,7 @@ import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.j
 import { jiaZaiMoKuai } from '../../../../../公共/脚本/AnXuJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
 import { zhuCeQingLi } from '../../../../../公共/脚本/ZhuTiQingLi.js';
-import {
-    saoTiaoMu,
-    shanChuTiaoMu,
-    WEN_JIAN_QIAN_ZHUI,
-    HUI_TU_QIAN_ZHUI,
-} from './APIDangAn.js';
+import { saoTiaoMu, shanChuTiaoMu, quMuLuMing } from './APIDangAn.js';
 
 const CSS_URL = new URL('../外观/YuYanAPIKu.css', import.meta.url).href;
 const SHE_ZHI_JS = new URL('../../语言API设置/脚本/YuYanAPISheZhi.js', import.meta.url).href;
@@ -50,12 +47,12 @@ const ZHUANG_TAI_WEN_ZI = {
     applied: '已应用',
 };
 
-/** 标签页定义（ku = 属于哪个库；qianZhui = 扫描哪个档案前缀；leiXing = 按档案里的「类型:」过滤） */
+/** 标签页定义（ku = 属于哪个库 / 扫哪个储存文件夹；leiXing = 按 JSON 里的「类型」过滤） */
 const BIAO_QIAN = [
-    { id: 'yuyan', ku: 'yuyan', wen: '语言 API', qianZhui: WEN_JIAN_QIAN_ZHUI },
-    { id: 'local', ku: 'huitu', wen: '本地绘图', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '本地绘图' },
-    { id: 'relay', ku: 'huitu', wen: '中转站', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '中转站' },
-    { id: 'official', ku: 'huitu', wen: '官方', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '官方' },
+    { id: 'yuyan', ku: 'yuyan', wen: '语言 API' },
+    { id: 'local', ku: 'huitu', wen: '本地绘图', leiXing: '本地绘图' },
+    { id: 'relay', ku: 'huitu', wen: '中转站', leiXing: '中转站' },
+    { id: 'official', ku: 'huitu', wen: '官方', leiXing: '官方' },
 ];
 
 /** 各库的窗口标题 */
@@ -259,7 +256,7 @@ function qieHuanBiaoQian(id) {
 
 async function saoDangQian() {
     const tab = dangQianDingYi();
-    const quanBu = await saoTiaoMu(tab.qianZhui);
+    const quanBu = await saoTiaoMu(tab.ku);
     return tab.leiXing ? quanBu.filter((t) => t.leiXing === tab.leiXing) : quanBu;
 }
 
@@ -302,13 +299,13 @@ function fangAnKey(tiao) {
 async function shuaXin() {
     if (!kuEls.grid) return;
     const tab = dangQianDingYi();
-    kuEls.grid.innerHTML = '<div class="wdjg-api-ku-tip">正在扫描档案…</div>';
+    kuEls.grid.innerHTML = '<div class="wdjg-api-ku-tip">正在读取方案…</div>';
 
     let lieBiao = [];
     try {
         lieBiao = await saoDangQian();
     } catch (err) {
-        kuEls.grid.innerHTML = `<div class="wdjg-api-ku-tip err">扫描档案失败：${err?.message || err}</div>`;
+        kuEls.grid.innerHTML = `<div class="wdjg-api-ku-tip err">读取方案失败：${err?.message || err}</div>`;
         return;
     }
     // 扫描期间面板可能已被关闭 / 切了标签
@@ -339,7 +336,7 @@ async function shuaXin() {
         btn.className = 'wdjg-api-plan-btn' + (tiao.xuHao === xuanZhongXuHao ? ' selected' : '');
         btn.dataset.xuhao = tiao.xuHao;
         btn.title =
-            `${tiao.xuHao}｜模型：${tiao.moXing || ''}\n网址：${tiao.wangZhi || ''}\n单击选中 · 双击编辑` +
+            `文件：${quMuLuMing(tab.ku)}/${tiao.wenJian || tiao.xuHao + '.json'}\n模型：${tiao.moXing || ''}\n网址：${tiao.wangZhi || ''}\n单击选中 · 双击编辑` +
             (ztWen ? `\n状态：${ztWen}${zt.msg ? '（' + zt.msg + '）' : ''}` : '');
 
         const nameEl = document.createElement('span');
@@ -359,7 +356,7 @@ async function shuaXin() {
 
         const subEl = document.createElement('span');
         subEl.className = 'wdjg-api-plan-sub';
-        subEl.textContent = tiao.moXing || tiao.houDuan || tiao.xuHao;
+        subEl.textContent = tiao.moXing || tiao.houDuan || tiao.leiXing || '';
 
         btn.appendChild(topEl);
         btn.appendChild(subEl);
@@ -379,8 +376,8 @@ async function dianFangAn(tiao) {
     // 删除模式：连档案一起删掉
     if (shanChuMoShi) {
         try {
-            await shanChuTiaoMu(tiao.xuHao, dangQianDingYi().qianZhui);
-            ctxRef.toast?.(`已删除方案「${tiao.mingCheng || tiao.xuHao}」`);
+            await shanChuTiaoMu(tiao.xuHao, dangQianKu());
+            ctxRef.toast?.(`已删除方案「${tiao.mingCheng || tiao.xuHao}」和对应 JSON 文件`);
         } catch (err) {
             ctxRef.toast?.('删除失败：' + (err?.message || err));
         }

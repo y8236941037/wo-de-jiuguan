@@ -25,7 +25,7 @@
  *   模型列表 → 点一下自动拉取（按类型 / 本地后端）
  *   测试绘图 → 发一张测试图，弹窗显示图片预览
  *   应用选择 → 弹窗：仅用于插件（存 settings.huiTuApi）
- *   保存方案 → 复用「保存方案」子面板，写进 HuiTuAPI001.md …（带「类型:」「后端:」「工作流:」字段）
+ *   保存方案 → 复用「保存方案」子面板，在 储存的绘图API 里写 <名称>.json（带「类型」「后端」「工作流」字段）
  * 关闭 / 退出：
  *   关闭按钮或主窗口关闭 → xiaoHuiHuiTuAPISheZhi()：移除 DOM、解绑全局监听、卸载样式。
  */
@@ -33,7 +33,7 @@ import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.j
 import { jiaZaiMoKuai } from '../../../../../公共/脚本/AnXuJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
 import { zhuCeQingLi } from '../../../../../公共/脚本/ZhuTiQingLi.js';
-import { tianJiaTiaoMu, HUI_TU_QIAN_ZHUI } from '../../方案库/脚本/APIDangAn.js';
+import { tianJiaTiaoMu, KU_HUI_TU } from '../../方案库/脚本/APIDangAn.js';
 import {
     LEI_XING,
     HOU_DUAN,
@@ -1206,7 +1206,7 @@ async function kaiQiBaoCun() {
             onConfirm: async (mingCheng) => {
                 const p = dangQianPeiZhi();
                 if (!p.wangZhi) throw new Error('网址不能为空，先把网址填好');
-                const xuHao = await tianJiaTiaoMu(
+                const cunChu = await tianJiaTiaoMu(
                     {
                         mingCheng,
                         leiXing: LEI_XING[leiXingRef],
@@ -1214,11 +1214,15 @@ async function kaiQiBaoCun() {
                         wangZhi: p.wangZhi,
                         miYao: p.miYao,
                         moXing: p.moXing,
-                        gongZuoLiu: p.gongZuoLiu ? xuLieHuaGongZuoLiu(p.gongZuoLiu) : '',
+                        gongZuoLiu: p.gongZuoLiu || '',
                     },
-                    HUI_TU_QIAN_ZHUI
+                    KU_HUI_TU
                 );
-                ctxRef.toast?.(`已保存绘图方案「${mingCheng}」（${xuHao}）`);
+                ctxRef.toast?.(
+                    cunChu.fuGai
+                        ? `已覆盖同名绘图方案「${mingCheng}」（${cunChu.wenJian}）`
+                        : `已保存绘图方案「${mingCheng}」（${cunChu.wenJian}）`
+                );
                 // 通知方案库刷新（库开着的话新按钮当场出现）
                 document.dispatchEvent(new CustomEvent('wdjg-api-changed'));
             },
