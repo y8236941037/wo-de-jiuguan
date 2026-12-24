@@ -4,7 +4,7 @@
 
 用法:
     set IMG_API_KEY=sk-xxx
-    python tools/genimg.py --model "[0.08]米/gpt-image-2" --prompt "..." --out assets/icon.png --size 1024x1024
+    python 插件本体/ShengTu.py --model "[0.08]米/gpt-image-2" --prompt "..." --out 插件本体/TuBiao.png --size 1024x1024
 """
 import argparse
 import base64

@@ -3,7 +3,7 @@
   "loading_order": 102,
   "requires": [],
   "optional": [],
-  "js": "index.js",
+  "js": "插件本体/ZhuRuKou.js",
   "author": "y8236941037",
   "version": "0.2.0",
   "homePage": "https://github.com/y8236941037/wo-de-jiuguan",

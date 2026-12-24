@@ -1,10 +1,10 @@
 /**
- * ui/settings/settings.js — 设置视图
+ * SheZhi-ChuangKou.js — 设置窗口视图
  */
-import { loadCss } from '../../core/css.js';
+import { loadCss } from './YangShiJiaZai.js';
 
 export function mountSettingsView(container, ctx = {}) {
-    loadCss(new URL('./settings.css', import.meta.url).href);
+    loadCss(new URL('./SheZhi-ChuangKou.css', import.meta.url).href);
 
     const settings = ctx.getSettings ? ctx.getSettings() : { rememberRect: true };
 

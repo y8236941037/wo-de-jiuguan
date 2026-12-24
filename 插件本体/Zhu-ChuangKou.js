@@ -1,7 +1,7 @@
 /**
- * ui/main/main.js — 主面板视图
+ * Zhu-ChuangKou.js — 主窗口视图
  */
-import { loadCss } from '../../core/css.js';
+import { loadCss } from './YangShiJiaZai.js';
 
 const SECTIONS = [
     { id: 'characters', icon: 'fa-solid fa-user-group', title: '角色收藏', desc: '收藏常用角色，一键切换' },
@@ -11,7 +11,7 @@ const SECTIONS = [
 ];
 
 export function mountMainView(container, ctx = {}) {
-    loadCss(new URL('./main.css', import.meta.url).href);
+    loadCss(new URL('./Zhu-ChuangKou.css', import.meta.url).href);
 
     container.innerHTML = `
         <div class="wdjg-body">

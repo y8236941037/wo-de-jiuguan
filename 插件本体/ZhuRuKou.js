@@ -4,21 +4,22 @@
  *
  * 结构：
  *   index.js            入口：顶栏按钮 + 窗口壳 + 视图切换
- *   core/               公共逻辑（样式加载、浮动窗口）
- *   ui/main/            主面板视图
- *   ui/settings/        设置视图
- *   assets/             图标等静态资源
+ *   ChuangKou.js        浮动窗口（拖动 / 缩放）
+ *   YangShiJiaZai.js    样式加载
+ *   Zhu-ChuangKou.js    主窗口视图
+ *   SheZhi-ChuangKou.js 设置窗口视图
+ *   TuBiao.png          图标
  */
-import { getContext, extension_settings } from '../../../extensions.js';
-import { saveSettingsDebounced } from '../../../../script.js';
-import { loadCss } from './core/css.js';
-import { initFloatingWindow } from './core/window.js';
-import { mountMainView } from './ui/main/main.js';
-import { mountSettingsView } from './ui/settings/settings.js';
+import { getContext, extension_settings } from '../../../../extensions.js';
+import { saveSettingsDebounced } from '../../../../../script.js';
+import { loadCss } from './YangShiJiaZai.js';
+import { initFloatingWindow } from './ChuangKou.js';
+import { mountMainView } from './Zhu-ChuangKou.js';
+import { mountSettingsView } from './SheZhi-ChuangKou.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
 const VERSION = '0.2.0';
-const ICON_URL = new URL('./assets/icon.png', import.meta.url).href;
+const ICON_URL = new URL('./TuBiao.png', import.meta.url).href;
 
 /** 浮动窗口控制器（initFloatingWindow 的返回值） */
 let floating = null;
@@ -80,7 +81,7 @@ function createTopButton() {
 function buildWindow() {
     if (document.getElementById('wdjg-window')) return;
 
-    loadCss(new URL('./ui/ui.css', import.meta.url).href);
+    loadCss(new URL('./GongGongYangShi.css', import.meta.url).href);
 
     const win = document.createElement('div');
     win.id = 'wdjg-window';
@@ -213,7 +214,7 @@ jQuery(async () => {
         if (!document.getElementById('top-settings-holder')) {
             return setTimeout(tryInit, 300);
         }
-        loadCss(new URL('./ui/ui.css', import.meta.url).href);
+        loadCss(new URL('./GongGongYangShi.css', import.meta.url).href);
         createTopButton();
         buildWindow();
     };
