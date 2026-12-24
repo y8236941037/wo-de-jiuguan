@@ -77,6 +77,49 @@
     background: linear-gradient(135deg, rgba(255, 90, 80, 0.26), rgba(255, 90, 80, 0.08));
 }
 
+/* 第一行：方案名 + 状态小字 */
+.wdjg-api-plan-top {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+}
+
+.wdjg-api-plan-top .wdjg-api-plan-name {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.wdjg-api-plan-badge {
+    flex: 0 0 auto;
+    font-size: 9px;
+    line-height: 1.35;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    letter-spacing: 0;
+}
+
+.wdjg-api-plan-badge.global {
+    color: #ffd98a;
+    border-color: rgba(255, 200, 110, 0.5);
+    background: rgba(240, 180, 90, 0.16);
+}
+
+.wdjg-api-plan-badge.plugin {
+    color: #a9cdec;
+    border-color: rgba(140, 190, 240, 0.45);
+    background: rgba(100, 160, 220, 0.14);
+}
+
+.wdjg-api-plan-badge.fail {
+    color: #ff9a8a;
+    border-color: rgba(255, 120, 110, 0.55);
+    background: rgba(255, 90, 80, 0.16);
+}
+
 .wdjg-api-plan-name {
     font-size: 13px;
     font-weight: 600;

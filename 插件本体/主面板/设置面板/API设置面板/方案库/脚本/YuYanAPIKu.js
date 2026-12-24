@@ -16,7 +16,7 @@ import { loadCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
 import { saoTiaoMu, shanChuTiaoMu } from './APIDangAn.js';
 import { openYuYanAPISheZhi, tianChongPeiZhi } from '../../语言API设置/脚本/YuYanAPISheZhi.js';
-import { daKaiYingYongXuanZe } from '../../应用选择/脚本/YingYongXuanZe.js';
+import { daKaiYingYongXuanZe, ZHUANG_TAI_WEN_ZI } from '../../应用选择/脚本/YingYongXuanZe.js';
 
 let kuWin = null;
 let kuCtrl = null;
@@ -113,7 +113,16 @@ function build() {
         document.addEventListener('wdjg-api-changed', () => {
             if (kuWin && kuWin.classList.contains('open')) shuaXin();
         });
+        // 应用选择完成（应用全局 / 仅用于插件 / 连接失败）→ 刷新卡片上的状态小字
+        document.addEventListener('wdjg-api-zhuangtai', () => {
+            if (kuWin && kuWin.classList.contains('open')) shuaXin();
+        });
     }
+}
+
+/** 方案的状态记录 key：编号 + 名称 + 网址 + 模型（方案内容变了就不沿用旧状态） */
+function fangAnKey(tiao) {
+    return [tiao.xuHao || '', tiao.mingCheng || '', tiao.wangZhi || '', tiao.moXing || ''].join('|');
 }
 
 /* ---------------- 扫描档案 → 生成按钮 ---------------- */
@@ -147,20 +156,37 @@ async function shuaXin() {
 
     for (const tiao of lieBiao) {
         const name = tiao.mingCheng || tiao.xuHao;
+        const zt = ctxRef.getSettings?.()?.yingYongZhuangTai?.[fangAnKey(tiao)];
+        const ztWen = zt && ZHUANG_TAI_WEN_ZI[zt.zt] ? ZHUANG_TAI_WEN_ZI[zt.zt] : '';
+
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'wdjg-api-plan-btn' + (tiao.xuHao === xuanZhongXuHao ? ' selected' : '');
         btn.dataset.xuhao = tiao.xuHao;
-        btn.title = `${tiao.xuHao}｜模型：${tiao.moXing || ''}\n网址：${tiao.wangZhi || ''}\n单击选中 · 双击编辑`;
+        btn.title =
+            `${tiao.xuHao}｜模型：${tiao.moXing || ''}\n网址：${tiao.wangZhi || ''}\n单击选中 · 双击编辑` +
+            (ztWen ? `\n状态：${ztWen}${zt.msg ? '（' + zt.msg + '）' : ''}` : '');
 
         const nameEl = document.createElement('span');
         nameEl.className = 'wdjg-api-plan-name';
         nameEl.textContent = name;
+
+        // 第一行：方案名 + 状态小字（应用全局 / 仅用于插件 / 连接失败）
+        const topEl = document.createElement('span');
+        topEl.className = 'wdjg-api-plan-top';
+        topEl.appendChild(nameEl);
+        if (ztWen) {
+            const badgeEl = document.createElement('span');
+            badgeEl.className = 'wdjg-api-plan-badge ' + zt.zt;
+            badgeEl.textContent = ztWen;
+            topEl.appendChild(badgeEl);
+        }
+
         const subEl = document.createElement('span');
         subEl.className = 'wdjg-api-plan-sub';
         subEl.textContent = tiao.moXing || tiao.xuHao;
 
-        btn.appendChild(nameEl);
+        btn.appendChild(topEl);
         btn.appendChild(subEl);
         btn.addEventListener('click', () => dianFangAn(tiao));
         btn.addEventListener('dblclick', (e) => {
@@ -217,6 +243,7 @@ function dianYingYong() {
             wangZhi: tiao.wangZhi || '',
             miYao: tiao.miYao || '',
             moXing: tiao.moXing || '',
+            fangAnKey: fangAnKey(tiao),
         },
         ctxRef
     );
