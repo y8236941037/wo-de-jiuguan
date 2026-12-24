@@ -6,6 +6,19 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0010 · v0.4.4 ComfyUI 工作流参数全识别（提示词 / 采样器 / 模型 / 其他）
+
+- **「工作流节点」升级为「工作流参数」**：不再只认模型节点，工作流里所有字面值参数都识别出来，分组显示
+  - **提示词**：`CLIPTextEncode` 等节点的 `text`，多行文本框；按采样器的 `positive` / `negative` 连线反查（隔着 `ControlNetApply` 这类条件节点也能沿 `conditioning` 追溯），自动标出「正向提示词 / 负向提示词」
+  - **采样参数**：`KSampler` / `KSamplerAdvanced` / `SamplerCustom` 的 `seed`、`noise_seed`、`steps`、`cfg`、`denoise`、`start_at_step`、`end_at_step` 等数字框；`sampler_name`、`scheduler`、`add_noise`、`return_with_leftover_noise` 为下拉（内置常见候选 + ComfyUI 读到的选项）
+  - **尺寸 / 批量**：`EmptyLatentImage` 的 `batch_size`（宽高仍由上方尺寸区管，不重复列）
+  - **模型**：`ckpt_name`、`vae_name`、`clip_name`、`lora_name`、`unet_name`、`control_net_name` 等，下拉选择
+  - **其他参数**：其余节点（ControlNet 强度、LoadImage 的 image、CLIPLoader 的 type 等）的字符串 / 数字 / 布尔值，文本或数字框；`SaveImage.filename_prefix` 不列
+- **「读取节点选项」**：一次向 ComfyUI 读取所有模型类 / 枚举类节点的可选值（`/object_info/<节点类型>`，404 退整份），采样器、调度器也能下拉选
+- 节点调整 `jieDianTiaoZheng` 保留值类型（数字 / 布尔 / 字符串），写入工作流时不再强制转字符串；`0` 和 `false` 也是有效调整
+- 参数区吃掉窗口剩余高度并内部滚动，网址 / 工作流 / 尺寸 / 底部按钮固定可见
+- 新增 `GongZuoLiu.js` 导出：`zhaoKeTiaoJieCanShu`（全参数识别）、`CAN_SHU_FEN_ZU`、`CAN_SHU_SHU_RU`、`MEI_JU_SHU_RU`；`zhaoKeTiaoJieDian` 保留为只取模型类的兼容接口
+
 ### 0009 · v0.4.3 ComfyUI 面板重做（尺寸 + 工作流节点）
 
 - **ComfyUI 去掉「模型列表 / 模型名称」**，改成两个区域：
@@ -227,9 +240,9 @@ wo-de-jiuguan/
     │           │   ├── 脚本/YuYanAPISheZhi.js
     │           │   └── 外观/YuYanAPISheZhi.css
     │           ├── 绘图API设置/
-    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 节点调整）
+    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 工作流参数）
     │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 拉节点可选模型 / 生图 / 测试（纯逻辑，含 ComfyUI）
-    │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 节点识别 / 尺寸读取 / 填充（纯逻辑）
+    │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 全参数识别 / 尺寸读取 / 填充（纯逻辑）
     │           │   ├── 脚本/HuiTuYingYong.js    绘图「应用选择」弹窗 + 应用到插件
     │           │   ├── 外观/HuiTuAPISheZhi.css
     │           │   └── 外观/HuiTuYingYong.css
@@ -266,9 +279,9 @@ wo-de-jiuguan/
 | Zhu-ChuangKou | 主面板（开始面板） |
 | SheZhi-ChuangKou | 设置面板 |
 | YuYanAPISheZhi | 语言 API 设置 |
-| HuiTuAPISheZhi | 绘图设置（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 节点调整） |
+| HuiTuAPISheZhi | 绘图设置（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 工作流参数） |
 | HuiTuQingQiu | 绘图请求（拉模型 / 拉节点可选模型 / 生图 / 测试，含 ComfyUI） |
-| GongZuoLiu | ComfyUI 工作流（解析 / 节点识别 / 尺寸读取 / 填充 / 默认工作流） |
+| GongZuoLiu | ComfyUI 工作流（解析 / 全参数识别 / 尺寸读取 / 填充 / 默认工作流） |
 | HuiTuYingYong | 绘图应用选择 |
 | YuYanAPIKu | API 库（语言 API 库 1 个标签页 / 绘图 API 库 3 个标签页） |
 | APIDangAn | API 档案 |

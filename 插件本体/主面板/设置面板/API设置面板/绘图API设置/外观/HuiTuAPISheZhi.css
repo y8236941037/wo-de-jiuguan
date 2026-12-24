@@ -68,6 +68,20 @@
     flex: 0 0 auto;
 }
 
+/* ComfyUI 标签：工作流参数区吃掉剩余高度并内部滚动，网址 / 工作流 / 尺寸 / 按钮固定可见 */
+#wdjg-ht-node-field {
+    flex: 1 1 auto;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+}
+
+#wdjg-ht-node-field .wdjg-ht-node-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+}
+
 /* ---------- 字段 ---------- */
 .wdjg-ht-field {
     display: flex;
@@ -337,7 +351,7 @@
     font-size: 13px;
 }
 
-/* ---------- ComfyUI 工作流节点调整 ---------- */
+/* ---------- ComfyUI 工作流参数调整 ---------- */
 .wdjg-ht-node-bar {
     display: flex;
     align-items: center;
@@ -358,8 +372,8 @@
 .wdjg-ht-node-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    max-height: 205px;
+    gap: 10px;
+    max-height: 260px;
     overflow-y: auto;
     padding-right: 2px;
 }
@@ -371,6 +385,20 @@
 .wdjg-ht-node-list::-webkit-scrollbar-thumb {
     background: rgba(226, 170, 74, 0.3);
     border-radius: 3px;
+}
+
+/* 参数分组：提示词 / 采样参数 / 尺寸批量 / 模型 / 其他参数 */
+.wdjg-ht-node-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wdjg-ht-node-group-title {
+    padding: 0 2px;
+    font-size: 10.5px;
+    letter-spacing: 1px;
+    color: rgba(240, 180, 90, 0.72);
 }
 
 .wdjg-ht-node {
@@ -420,6 +448,29 @@
     white-space: nowrap;
 }
 
+/* 卡片内的参数行：左侧中文标签 + 右侧控件 */
+.wdjg-ht-node-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.wdjg-ht-node-row.single {
+    display: block;
+}
+
+.wdjg-ht-node-sub {
+    flex: 0 0 auto;
+    width: 80px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: rgba(243, 226, 198, 0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .wdjg-ht-node-select {
     width: 100%;
     box-sizing: border-box;
@@ -443,6 +494,46 @@
 .wdjg-ht-node-select:focus {
     border-color: rgba(255, 200, 110, 0.75);
     box-shadow: 0 0 0 2px rgba(240, 180, 90, 0.14);
+}
+
+.wdjg-ht-node-input,
+.wdjg-ht-node-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(226, 170, 74, 0.28);
+    background: rgba(0, 0, 0, 0.4);
+    color: #ffe6bd;
+    font-size: 12px;
+    font-family: inherit;
+    line-height: 1.45;
+    outline: none;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.wdjg-ht-node-textarea {
+    display: block;
+    resize: vertical;
+    min-height: 40px;
+    max-height: 120px;
+}
+
+.wdjg-ht-node-input::placeholder,
+.wdjg-ht-node-textarea::placeholder {
+    color: rgba(243, 226, 198, 0.3);
+}
+
+.wdjg-ht-node-input:focus,
+.wdjg-ht-node-textarea:focus {
+    border-color: rgba(255, 200, 110, 0.75);
+    box-shadow: 0 0 0 2px rgba(240, 180, 90, 0.14);
+}
+
+.wdjg-ht-node-input[type='number']::-webkit-outer-spin-button,
+.wdjg-ht-node-input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 .wdjg-ht-node-empty {

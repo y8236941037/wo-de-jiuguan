@@ -9,9 +9,10 @@
  *                    本地不需要密钥（不显示密钥输入框）
  *                    · ComfyUI：不填「模型列表 / 模型名称」，改成两个区域：
  *                        ① 尺寸设置：宽 × 高（写进工作流的 EmptyLatentImage）
- *                        ② 工作流节点：读取工作流里 Checkpoint / VAE / CLIP / LoRA 等节点，
- *                          显示节点名（#id + 类型 + 中文标签），点「读取节点模型」从 ComfyUI 拉
- *                          各节点可选模型，下拉调整；不导入工作流时按内置默认工作流显示
+ *                        ② 工作流参数：识别工作流里所有可调参数，分组显示——
+ *                           提示词（正向/负向，多行文本）、采样参数（seed/steps/cfg/采样器/调度器…）、
+ *                           尺寸/批量、模型（Checkpoint/VAE/CLIP/LoRA…下拉）、其他参数；
+ *                           点「读取节点选项」从 ComfyUI 拉各节点可选的值；不导入工作流时按内置默认工作流显示
  *                      工作流行仍可导入 ComfyUI「Save (API Format)」导出的 JSON
  *                      生图走 /prompt → /history → /view
  *                    · SD WebUI：走 /sdapi/v1/txt2img（仍用 模型列表 / 模型名称）
@@ -45,7 +46,10 @@ import {
     MO_REN_GONG_ZUO_LIU,
     jieXiGongZuoLiu,
     xuLieHuaGongZuoLiu,
+    zhaoKeTiaoJieCanShu,
     zhaoKeTiaoJieDian,
+    CAN_SHU_FEN_ZU,
+    MEI_JU_SHU_RU,
     quChiCun,
     quMoXing,
     tianChongGongZuoLiu,
@@ -86,7 +90,7 @@ const HOU_DUAN_WEN_AN = {
         sub: 'ComfyUI · 网址 · 工作流 · 尺寸 · 节点',
         urlPh: 'http://127.0.0.1:8188',
         modelPh: '如 v1-5-pruned-emaonly.ckpt',
-        hint: '不导入工作流时用内置默认工作流；工作流节点里可调整 Checkpoint / VAE / CLIP 等模型',
+        hint: '不导入工作流时用内置默认工作流；工作流参数里可调提示词 / 采样参数 / 模型',
     },
     sdwebui: {
         sub: 'SD WebUI · 网址 · 模型',
@@ -114,7 +118,7 @@ let gongZuoLiuRef = null;
 
 /** ComfyUI 尺寸（宽 × 高，写进 EmptyLatentImage） */
 let chiCunRef = { width: 512, height: 512 };
-/** ComfyUI 节点调整：{ 节点id: { 输入名: 选中的模型 } } */
+/** ComfyUI 参数调整：{ 节点id: { 输入名: 值 } }（值保留类型：字符串 / 数字 / 布尔） */
 let jieDianTiaoZheng = {};
 /** ComfyUI 节点可选模型：{ 节点类型: { 输入名: [可选值…] } } */
 let jieDianKeXuan = {};
@@ -241,13 +245,13 @@ function build() {
                 </div>
                 <div class="wdjg-ht-field" id="wdjg-ht-node-field">
                     <div class="wdjg-ht-node-bar">
-                        <div class="wdjg-ht-label">工作流节点</div>
-                        <button type="button" class="wdjg-ht-wf-btn wdjg-ht-node-refresh" data-act="fetch-nodes" title="从 ComfyUI 读取每个节点可选的模型">
-                            <i class="fa-solid fa-rotate"></i>&nbsp;读取节点模型
+                        <div class="wdjg-ht-label">工作流参数</div>
+                        <button type="button" class="wdjg-ht-wf-btn wdjg-ht-node-refresh" data-act="fetch-nodes" title="从 ComfyUI 读取各节点可选的值（模型 / 采样器 / 调度器等）">
+                            <i class="fa-solid fa-rotate"></i>&nbsp;读取节点选项
                         </button>
                     </div>
                     <div class="wdjg-ht-node-list" id="wdjg-ht-node-list"></div>
-                    <div class="wdjg-ht-hint" id="wdjg-ht-node-hint">识别工作流里的 Checkpoint / VAE / CLIP / LoRA 等节点，下拉选对应模型</div>
+                    <div class="wdjg-ht-hint" id="wdjg-ht-node-hint">识别工作流里的提示词 / 采样参数 / 模型等节点参数，直接修改即可</div>
                 </div>
                 <div class="wdjg-ht-field" id="wdjg-ht-model-list-field">
                     <label class="wdjg-ht-label" for="wdjg-ht-model-select">模型列表</label>
@@ -324,13 +328,19 @@ function build() {
     });
     els.wfFile.addEventListener('change', onWenJianXuanZe);
 
-    // ---- ComfyUI 尺寸 / 工作流节点调整 ----
+    // ---- ComfyUI 尺寸 / 工作流参数调整 ----
     const jieXiChiCun = () => {
         chiCunRef = quChiCunShuRu();
     };
     els.width.addEventListener('input', jieXiChiCun);
     els.height.addEventListener('input', jieXiChiCun);
+    // 下拉用 change；数字框 / 文本框用 input 实时生效
     els.nodeList.addEventListener('change', onJieDianGaiBian);
+    els.nodeList.addEventListener('input', (e) => {
+        const t = e.target;
+        if (t?.tagName === 'SELECT') return;
+        onJieDianGaiBian(e);
+    });
     els.nodeRefreshBtn.addEventListener('click', () => huoQuJieDianXuanXiang());
 
     // ---- 模型列表：点一下自动拉取 / 已拉取就展开 / 输入可筛选 ----
@@ -379,7 +389,7 @@ function build() {
             jieDianYiDuQu = false;
             if (els.nodeList) {
                 xuanRanJieDianLieBiao();
-                jieDianTishi('网址改过了，点「读取节点模型」重新读取', '');
+                jieDianTishi('网址改过了，点「读取节点选项」重新读取', '');
             }
         }
     };
@@ -526,7 +536,7 @@ function gengXinGongZuoLiuXianShi() {
     }
     els.wfInfo.textContent = `已导入：${g.mingCheng} · ${g.jieDianShu} 个节点 · ${tishiWen}`;
     els.wfInfo.className = 'wdjg-ht-wf-info ok';
-    els.wfHint.textContent = '下面「工作流节点」会列出 Checkpoint / VAE / CLIP / LoRA 等节点，下拉选对应模型';
+    els.wfHint.textContent = '下面「工作流参数」会列出提示词 / 采样参数 / 模型等节点参数，直接修改即可';
 }
 
 async function onWenJianXuanZe(e) {
@@ -547,7 +557,7 @@ async function onWenJianXuanZe(e) {
         xuanRanJieDianLieBiao();
         gengXinChiCunTishi();
         gengXinGongZuoLiuXianShi();
-        jieDianTishi('已导入工作流，可点「读取节点模型」拉取各节点可选模型', '');
+        jieDianTishi('已导入工作流，可点「读取节点选项」拉取各节点可选模型', '');
         ziDongDuQu();
         ctxRef.toast?.(`已导入工作流「${file.name}」（${jieGuo.jieDianShu} 个节点）`);
     } catch (err) {
@@ -593,104 +603,221 @@ function jieDianTishi(wenBen, zhuangTai) {
     els.nodeHint.className = 'wdjg-ht-hint' + (zhuangTai ? ' ' + zhuangTai : '');
 }
 
-/** 按当前工作流重画「工作流节点」列表：节点名 + 中文标签 + 模型下拉 */
+/** 当前参数的显示值（面板调整优先，没有就用工作流原值；注意 0 / false 是合法值） */
+function dangQianCanShuZhi(j) {
+    const gai = jieDianTiaoZheng[j.id]?.[j.input];
+    return gai !== undefined ? gai : j.zhi;
+}
+
+/** 按当前工作流重画「工作流参数」列表：分组 → 节点卡片 → 对应控件 */
 function xuanRanJieDianLieBiao() {
     if (!els.nodeList) return;
-    const jieDian = zhaoKeTiaoJieDian(dangQianGongZuoLiu());
+    const canShu = zhaoKeTiaoJieCanShu(dangQianGongZuoLiu());
     els.nodeList.innerHTML = '';
 
-    if (!jieDian.length) {
+    if (!canShu.length) {
         const tip = document.createElement('div');
         tip.className = 'wdjg-ht-node-empty';
-        tip.textContent = '这个工作流里没有可调整的模型节点（Checkpoint / VAE / CLIP / LoRA 等）';
+        tip.textContent = '这个工作流里没有可调整的参数';
         els.nodeList.appendChild(tip);
         return;
     }
 
-    for (const j of jieDian) {
-        const gai = jieDianTiaoZheng[j.id]?.[j.input];
-        const dangQian = typeof gai === 'string' && gai ? gai : j.zhi;
+    for (const zu of CAN_SHU_FEN_ZU) {
+        const lie = canShu.filter((x) => x.qun === zu.id);
+        if (!lie.length) continue;
 
-        const row = document.createElement('div');
-        row.className = 'wdjg-ht-node';
-        row.dataset.node = j.id;
-        row.dataset.input = j.input;
+        const group = document.createElement('div');
+        group.className = 'wdjg-ht-node-group';
 
-        const title = document.createElement('div');
-        title.className = 'wdjg-ht-node-title';
+        const gt = document.createElement('div');
+        gt.className = 'wdjg-ht-node-group-title';
+        gt.textContent = zu.wen;
+        group.appendChild(gt);
 
-        const ming = document.createElement('span');
-        ming.className = 'wdjg-ht-node-name';
-        ming.title = `#${j.id} ${j.classType}${j.biaoTi ? '（' + j.biaoTi + '）' : ''} · ${j.input}`;
-        ming.textContent = `#${j.id} ${j.biaoTi || j.classType}`;
-        if (j.biaoTi && j.biaoTi !== j.classType) {
-            const cls = document.createElement('span');
-            cls.className = 'wdjg-ht-node-class';
-            cls.textContent = j.classType;
-            ming.appendChild(cls);
+        // 组内按节点聚合：一个节点一张卡片，卡片里逐行放参数
+        const jieDianMap = new Map();
+        for (const j of lie) {
+            if (!jieDianMap.has(j.id)) jieDianMap.set(j.id, { info: j, items: [] });
+            jieDianMap.get(j.id).items.push(j);
         }
 
-        const tag = document.createElement('span');
-        tag.className = 'wdjg-ht-node-tag';
-        tag.textContent = j.biaoQian;
+        for (const [id, { info, items }] of jieDianMap) {
+            const dan = items.length === 1;
+            const card = document.createElement('div');
+            card.className = 'wdjg-ht-node';
+            card.dataset.node = id;
 
-        title.appendChild(ming);
-        title.appendChild(tag);
+            const title = document.createElement('div');
+            title.className = 'wdjg-ht-node-title';
 
-        const sel = document.createElement('select');
-        sel.className = 'wdjg-ht-node-select';
-        sel.title = `${j.classType} · ${j.input}（${j.biaoQian}）`;
-
-        const keXuan = jieDianKeXuan[j.classType]?.[j.input] || [];
-        const zhiLie = [];
-        if (dangQian) zhiLie.push(dangQian);
-        for (const v of keXuan) if (!zhiLie.includes(v)) zhiLie.push(v);
-
-        if (!zhiLie.length) {
-            const o = document.createElement('option');
-            o.value = '';
-            o.textContent = '（点「读取节点模型」加载可选列表）';
-            sel.appendChild(o);
-        } else {
-            for (const v of zhiLie) {
-                const o = document.createElement('option');
-                o.value = v;
-                o.textContent = v;
-                sel.appendChild(o);
+            const ming = document.createElement('span');
+            ming.className = 'wdjg-ht-node-name';
+            ming.title = `#${id} ${info.classType}${info.biaoTi ? '（' + info.biaoTi + '）' : ''}`;
+            // 卡片标题用节点自带的标题 / 类型名，中文标签（正向提示词 / 检查点 …）放右侧 tag
+            ming.textContent = `#${id} ${info.biaoTi || info.classType}`;
+            if (info.biaoTi && info.biaoTi !== info.classType) {
+                const cls = document.createElement('span');
+                cls.className = 'wdjg-ht-node-class';
+                cls.textContent = info.classType;
+                ming.appendChild(cls);
             }
-            sel.value = dangQian || zhiLie[0];
-        }
+            title.appendChild(ming);
 
-        row.appendChild(title);
-        row.appendChild(sel);
-        els.nodeList.appendChild(row);
+            if (dan) {
+                const tag = document.createElement('span');
+                tag.className = 'wdjg-ht-node-tag';
+                tag.textContent = info.biaoQian;
+                title.appendChild(tag);
+            }
+            card.appendChild(title);
+
+            for (const j of items) {
+                const row = document.createElement('div');
+                row.className = 'wdjg-ht-node-row' + (dan ? ' single' : '');
+                if (!dan) {
+                    const sub = document.createElement('span');
+                    sub.className = 'wdjg-ht-node-sub';
+                    sub.textContent = j.biaoQian;
+                    sub.title = `${j.input}（${j.biaoQian}）`;
+                    row.appendChild(sub);
+                }
+                row.appendChild(chuangJianCanShuKongJian(j));
+                card.appendChild(row);
+            }
+            group.appendChild(card);
+        }
+        els.nodeList.appendChild(group);
     }
 }
 
-function onJieDianGaiBian(e) {
-    const sel = e.target.closest('.wdjg-ht-node-select');
-    if (!sel) return;
-    const row = sel.closest('.wdjg-ht-node');
-    const id = row?.dataset.node;
-    const input = row?.dataset.input;
-    if (!id || !input || !sel.value) return;
-    if (!jieDianTiaoZheng[id]) jieDianTiaoZheng[id] = {};
-    jieDianTiaoZheng[id][input] = sel.value;
-    const j = zhaoKeTiaoJieDian(dangQianGongZuoLiu()).find((x) => x.id === id && x.input === input);
-    jieDianTishi(`已调整 #${id} ${j?.biaoQian || input}：${sel.value}`, 'ok');
+/** 按参数类型创建控件：模型 / 枚举 → 下拉；数字 → 数字框；提示词 → 多行文本；其他 → 单行文本 */
+function chuangJianCanShuKongJian(j) {
+    const zhi = dangQianCanShuZhi(j);
+    const keXuan = jieDianKeXuan[j.classType]?.[j.input] || [];
+
+    if (j.kind === 'model' || j.kind === 'enum' || j.kind === 'bool') {
+        const xuan = [];
+        const tian = (v) => {
+            if (v === undefined || v === null || v === '') return;
+            const s = String(v);
+            if (!xuan.includes(s)) xuan.push(s);
+        };
+        if (j.kind === 'bool') {
+            tian('true');
+            tian('false');
+        } else {
+            tian(zhi);
+            if (j.kind === 'enum') for (const v of MEI_JU_SHU_RU[j.input] || []) tian(v);
+            for (const v of keXuan) tian(v);
+        }
+
+        // 枚举既没有内置候选也没读到选项 → 退成文本框，允许手动输入
+        if (j.kind === 'enum' && xuan.length <= 1 && !MEI_JU_SHU_RU[j.input]) {
+            return chuangJianWenBenKongJian(j, zhi);
+        }
+
+        const sel = document.createElement('select');
+        sel.className = 'wdjg-ht-node-select';
+        sel.dataset.node = j.id;
+        sel.dataset.input = j.input;
+        sel.dataset.kind = j.kind;
+        sel.title = `${j.classType} · ${j.input}（${j.biaoQian}）`;
+        for (const v of xuan) {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = j.kind === 'bool' ? (v === 'true' ? 'true（开）' : 'false（关）') : v;
+            sel.appendChild(o);
+        }
+        sel.value = String(zhi ?? '');
+        return sel;
+    }
+
+    if (j.kind === 'number') {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.step = 'any';
+        inp.className = 'wdjg-ht-node-input';
+        inp.dataset.node = j.id;
+        inp.dataset.input = j.input;
+        inp.dataset.kind = 'number';
+        inp.value = String(zhi ?? '');
+        inp.title = `${j.classType} · ${j.input}（${j.biaoQian}）`;
+        inp.autocomplete = 'off';
+        return inp;
+    }
+
+    return chuangJianWenBenKongJian(j, zhi);
 }
 
-/** 从 ComfyUI 拉各节点可选模型；失败原因写进节点提示行（不弹 toast） */
+function chuangJianWenBenKongJian(j, zhi) {
+    const duo = j.qun === 'tishi';
+    const el = document.createElement(duo ? 'textarea' : 'input');
+    if (!duo) el.type = 'text';
+    el.className = duo ? 'wdjg-ht-node-textarea' : 'wdjg-ht-node-input';
+    if (duo) el.rows = 2;
+    el.dataset.node = j.id;
+    el.dataset.input = j.input;
+    el.dataset.kind = 'text';
+    el.value = String(zhi ?? '');
+    el.placeholder = j.biaoQian;
+    el.title = `${j.classType} · ${j.input}（${j.biaoQian}）`;
+    el.spellcheck = false;
+    el.autocomplete = 'off';
+    return el;
+}
+
+function zhaoCanShuBiaoQian(id, input) {
+    const j = zhaoKeTiaoJieCanShu(dangQianGongZuoLiu()).find((x) => x.id === id && x.input === input);
+    return j?.biaoQian || input;
+}
+
+function onJieDianGaiBian(e) {
+    const el = e.target;
+    const id = el?.dataset?.node;
+    const input = el?.dataset?.input;
+    if (!id || !input) return;
+    const kind = el.dataset.kind || 'text';
+    const raw = el.value;
+
+    // 数字：输到一半 / 非法值先不动
+    if (kind === 'number') {
+        if (raw === '' || !Number.isFinite(Number(raw))) return;
+        const n = Number(raw);
+        if (!jieDianTiaoZheng[id]) jieDianTiaoZheng[id] = {};
+        jieDianTiaoZheng[id][input] = n;
+        jieDianTishi(`已调整 #${id} ${zhaoCanShuBiaoQian(id, input)}：${n}`, 'ok');
+        return;
+    }
+
+    if (kind === 'bool') {
+        const b = raw === 'true';
+        if (!jieDianTiaoZheng[id]) jieDianTiaoZheng[id] = {};
+        jieDianTiaoZheng[id][input] = b;
+        jieDianTishi(`已调整 #${id} ${zhaoCanShuBiaoQian(id, input)}：${b ? '开' : '关'}`, 'ok');
+        return;
+    }
+
+    // 模型 / 枚举 / 文本：字符串
+    if (!jieDianTiaoZheng[id]) jieDianTiaoZheng[id] = {};
+    jieDianTiaoZheng[id][input] = raw;
+    const xian = raw.length > 30 ? raw.slice(0, 30) + '…' : raw;
+    jieDianTishi(`已调整 #${id} ${zhaoCanShuBiaoQian(id, input)}：${xian}`, 'ok');
+}
+
+/** 从 ComfyUI 拉各节点可选的值（模型 / 采样器 / 调度器…）；失败原因写进提示行（不弹 toast） */
 async function huoQuJieDianXuanXiang() {
     if (jieDianJiaZaiZhong) return;
     const wangZhi = els.url?.value.trim() || '';
     if (!wangZhi) {
-        jieDianTishi('请先填写网址，再读取节点模型', 'err');
+        jieDianTishi('请先填写网址，再读取节点选项', 'err');
         return;
     }
-    const jieDian = zhaoKeTiaoJieDian(dangQianGongZuoLiu());
-    if (!jieDian.length) {
-        jieDianTishi('这个工作流里没有可调整的模型节点', '');
+    const quanBu = zhaoKeTiaoJieCanShu(dangQianGongZuoLiu());
+    // 只有模型类 / 枚举类参数需要向 ComfyUI 要可选列表
+    const xuYao = quanBu.filter((j) => j.kind === 'model' || j.kind === 'enum');
+    if (!xuYao.length) {
+        jieDianTishi('这个工作流里没有需要读取选项的参数', '');
         return;
     }
 
@@ -699,7 +826,7 @@ async function huoQuJieDianXuanXiang() {
     if (els.nodeRefreshBtn) els.nodeRefreshBtn.disabled = true;
 
     try {
-        const r = await huoQuComfyUiJieDianKeXuan({ wangZhi, jieDian });
+        const r = await huoQuComfyUiJieDianKeXuan({ wangZhi, jieDian: xuYao });
         if (!els.nodeList) return; // 拉取期间面板被关了
         jieDianJiaZaiZhong = false;
         jieDianKeXuan = r;
@@ -708,7 +835,7 @@ async function huoQuJieDianXuanXiang() {
         xuanRanJieDianLieBiao();
         let n = 0;
         for (const m of Object.values(r)) for (const l of Object.values(m)) n += l.length;
-        jieDianTishi(`已读取节点可选模型（共 ${n} 个候选），下拉选择即可`, 'ok');
+        jieDianTishi(`已读取节点选项（共 ${n} 个候选），下拉选择即可`, 'ok');
     } catch (err) {
         if (!els.nodeList) return;
         jieDianJiaZaiZhong = false;
@@ -717,12 +844,12 @@ async function huoQuJieDianXuanXiang() {
     }
 }
 
-/** 网址已有且还没读过 → 自动读一次节点可选模型（失败只提示，不打扰） */
+/** 网址已有且还没读过 → 自动读一次节点选项（失败只提示，不打扰） */
 function ziDongDuQu() {
     if (leiXingRef !== 'local' || houDuanRef !== 'comfyui') return;
     if (jieDianYiDuQu || jieDianJiaZaiZhong) return;
     if (!els.url?.value.trim()) return;
-    if (!zhaoKeTiaoJieDian(dangQianGongZuoLiu()).length) return;
+    if (!zhaoKeTiaoJieCanShu(dangQianGongZuoLiu()).some((j) => j.kind === 'model' || j.kind === 'enum')) return;
     huoQuJieDianXuanXiang();
 }
 
@@ -832,7 +959,7 @@ function jiaoYan() {
     if (!wangZhi && leiXingRef !== 'official') return '网址不能为空';
     if (leiXingRef === 'official' && !miYao) return '官方接口必须填写密钥';
     if (leiXingRef !== 'local' && !moXing) return '请先填写模型名称（点「模型列表」选择，或手动输入）';
-    // ComfyUI：模型在「工作流节点」里选，工作流可导入可不导入，不强制模型名
+    // ComfyUI：模型在「工作流参数」里选，工作流可导入可不导入，不强制模型名
     return '';
 }
 
