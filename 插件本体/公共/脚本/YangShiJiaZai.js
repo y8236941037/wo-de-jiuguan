@@ -1,5 +1,5 @@
 /**
- * core/css.js — 动态加载样式表
+ * YangShiJiaZai.js — 动态加载样式表（位置：插件本体/公共/脚本/）
  * 各界面自己带自己的 css，加载时按需注入，不用把所有样式堆在一个文件里。
  */
 const loaded = new Set();

@@ -1,10 +1,12 @@
 /**
- * SheZhi-ChuangKou.js — 设置窗口视图
+ * SheZhi-ChuangKou.js — 设置面板视图
+ * 位置：插件本体/主面板/设置面板/脚本/
+ * 样式：主面板/设置面板/外观/SheZhi-ChuangKou.css
  */
-import { loadCss } from './YangShiJiaZai.js';
+import { loadCss } from '../../../公共/脚本/YangShiJiaZai.js';
 
 export function mountSettingsView(container, ctx = {}) {
-    loadCss(new URL('./SheZhi-ChuangKou.css', import.meta.url).href);
+    loadCss(new URL('../外观/SheZhi-ChuangKou.css', import.meta.url).href);
 
     const settings = ctx.getSettings ? ctx.getSettings() : { rememberRect: true };
 

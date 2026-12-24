@@ -1,7 +1,14 @@
 /**
- * Zhu-ChuangKou.js — 主窗口视图
+ * Zhu-ChuangKou.js — 主面板（开始面板）视图 + 头部设置按钮
+ * 位置：插件本体/主面板/脚本/
+ * 样式：主面板/外观/Zhu-ChuangKou.css
+ *
+ * 导出：
+ *   mountMainView(container, ctx)        渲染主面板卡片
+ *   mountSettingsButton(actionsEl, ctx)  创建头部齿轮（设置）按钮，返回按钮元素
+ *   setSettingsButtonActive(btn, active) 切换设置按钮的「设置 / 返回」状态
  */
-import { loadCss } from './YangShiJiaZai.js';
+import { loadCss } from '../../公共/脚本/YangShiJiaZai.js';
 
 const SECTIONS = [
     { id: 'characters', icon: 'fa-solid fa-user-group', title: '角色收藏', desc: '收藏常用角色，一键切换' },
@@ -11,7 +18,7 @@ const SECTIONS = [
 ];
 
 export function mountMainView(container, ctx = {}) {
-    loadCss(new URL('./Zhu-ChuangKou.css', import.meta.url).href);
+    loadCss(new URL('../外观/Zhu-ChuangKou.css', import.meta.url).href);
 
     container.innerHTML = `
         <div class="wdjg-body">
@@ -37,4 +44,30 @@ export function mountMainView(container, ctx = {}) {
             ctx.toast?.(`「${sec ? sec.title : card.dataset.section}」还在装修中，敬请期待`);
         });
     });
+}
+
+/* ---------------- 设置按钮（齿轮，属于主面板头部） ---------------- */
+
+export function mountSettingsButton(actionsEl, ctx = {}) {
+    if (!actionsEl) return null;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wdjg-icon-btn';
+    btn.id = 'wdjg-btn-settings';
+    btn.title = '设置';
+    btn.innerHTML = '<i class="fa-solid fa-gear"></i>';
+    btn.addEventListener('click', () => ctx.onToggle?.());
+
+    actionsEl.appendChild(btn);
+    return btn;
+}
+
+export function setSettingsButtonActive(btn, active) {
+    if (!btn) return;
+    btn.classList.toggle('active', active);
+    btn.title = active ? '返回' : '设置';
+    btn.innerHTML = active
+        ? '<i class="fa-solid fa-chevron-left"></i>'
+        : '<i class="fa-solid fa-gear"></i>';
 }

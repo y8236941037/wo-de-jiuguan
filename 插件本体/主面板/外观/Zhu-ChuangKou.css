@@ -1,5 +1,6 @@
 /* ============================================================
-   我的酒馆 · 主面板视图
+   我的酒馆 · 主面板外观（卡片 + 头部设置/关闭按钮）
+   位置：插件本体/主面板/外观/
    ============================================================ */
 
 /* 卡片网格：拉大窗口自动变多列，靠重排而不是缩放，所以始终清晰 */
@@ -92,4 +93,39 @@
     .wdjg-grid {
         grid-template-columns: 1fr;
     }
+}
+
+/* ---------- 头部图标按钮（设置按钮 / 关闭按钮） ---------- */
+/* 设置按钮（齿轮）属于主面板，由 主面板/脚本/Zhu-ChuangKou.js 创建和切换 */
+/* ---------- 图标按钮 ---------- */
+.wdjg-icon-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(226, 170, 74, 0.25);
+    border-radius: 9px;
+    background: rgba(255, 190, 90, 0.05);
+    color: #e8c79a;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-icon-btn:hover {
+    background: rgba(255, 190, 90, 0.18);
+    border-color: rgba(255, 200, 110, 0.6);
+    color: #ffe6bd;
+}
+
+.wdjg-icon-btn.active {
+    background: rgba(255, 190, 90, 0.22);
+    border-color: rgba(255, 200, 110, 0.7);
+    color: #ffe6bd;
+}
+
+#wdjg-btn-close:hover {
+    transform: rotate(90deg);
 }

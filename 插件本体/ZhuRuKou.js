@@ -2,24 +2,30 @@
  * 我的酒馆 (wo-de-jiuguan) — SillyTavern 扩展
  * 0001 · v0.2.0
  *
- * 结构：
- *   index.js            入口：顶栏按钮 + 窗口壳 + 视图切换
- *   ChuangKou.js        浮动窗口（拖动 / 缩放）
- *   YangShiJiaZai.js    样式加载
- *   Zhu-ChuangKou.js    主窗口视图
- *   SheZhi-ChuangKou.js 设置窗口视图
- *   TuBiao.png          图标
+ * 目录结构（每个界面「外观 / 脚本」分开）：
+ *   公共/脚本/ChuangKou.js                 浮动窗口（拖动 / 等比缩放）
+ *   公共/脚本/YangShiJiaZai.js             按需加载样式
+ *   公共/外观/GongGongYangShi.css          窗口壳 / 头部 / 底部 / 缩放手柄
+ *   公共/资源/TuBiao.png                   图标
+ *   按钮样式/脚本/QiDongAnNiu.js           顶栏启动按钮
+ *   按钮样式/外观/QiDongAnNiu.css          顶栏启动按钮样式
+ *   主面板/脚本/Zhu-ChuangKou.js           主面板（开始面板）+ 设置按钮
+ *   主面板/外观/Zhu-ChuangKou.css          主面板外观（卡片 + 设置/关闭按钮）
+ *   主面板/设置面板/脚本/SheZhi-ChuangKou.js 设置面板
+ *   主面板/设置面板/外观/SheZhi-ChuangKou.css 设置面板外观
+ *   API设置面板/                            预留
  */
 import { getContext, extension_settings } from '../../../../extensions.js';
 import { saveSettingsDebounced } from '../../../../../script.js';
-import { loadCss } from './YangShiJiaZai.js';
-import { initFloatingWindow } from './ChuangKou.js';
-import { mountMainView } from './Zhu-ChuangKou.js';
-import { mountSettingsView } from './SheZhi-ChuangKou.js';
+import { loadCss } from './公共/脚本/YangShiJiaZai.js';
+import { initFloatingWindow } from './公共/脚本/ChuangKou.js';
+import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
+import { mountMainView, mountSettingsButton, setSettingsButtonActive } from './主面板/脚本/Zhu-ChuangKou.js';
+import { mountSettingsView } from './主面板/设置面板/脚本/SheZhi-ChuangKou.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
 const VERSION = '0.2.0';
-const ICON_URL = new URL('./TuBiao.png', import.meta.url).href;
+const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 
 /** 浮动窗口控制器（initFloatingWindow 的返回值） */
 let floating = null;
@@ -45,35 +51,8 @@ function persist() {
 
 /* ---------------- 顶栏按钮 ---------------- */
 
-function createTopButton() {
-    if (document.getElementById('wdjg-top-btn')) return;
-
-    const holder = document.getElementById('top-settings-holder');
-    if (!holder) return;
-
-    const wrap = document.createElement('div');
-    wrap.id = 'wdjg-top-btn';
-    wrap.className = 'wdjg-top-btn';
-    wrap.title = '我的酒馆';
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wdjg-top-button';
-    btn.setAttribute('aria-label', '我的酒馆');
-
-    const img = document.createElement('img');
-    img.src = ICON_URL;
-    img.alt = '我的酒馆';
-    img.draggable = false;
-
-    btn.appendChild(img);
-    wrap.appendChild(btn);
-    holder.appendChild(wrap);
-
-    btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleWindow();
-    });
+function ensureTopButton() {
+    createTopButton({ iconUrl: ICON_URL, onClick: toggleWindow });
 }
 
 /* ---------------- 窗口 ---------------- */
@@ -81,7 +60,7 @@ function createTopButton() {
 function buildWindow() {
     if (document.getElementById('wdjg-window')) return;
 
-    loadCss(new URL('./GongGongYangShi.css', import.meta.url).href);
+    loadCss(new URL('./公共/外观/GongGongYangShi.css', import.meta.url).href);
 
     const win = document.createElement('div');
     win.id = 'wdjg-window';
@@ -98,10 +77,7 @@ function buildWindow() {
                         <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
                     </div>
                 </div>
-                <div class="wdjg-header-actions">
-                    <button type="button" class="wdjg-icon-btn" id="wdjg-btn-settings" title="设置">
-                        <i class="fa-solid fa-gear"></i>
-                    </button>
+                <div class="wdjg-header-actions" id="wdjg-header-actions">
                     <button type="button" class="wdjg-icon-btn" id="wdjg-btn-close" title="关闭">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
@@ -136,10 +112,14 @@ function buildWindow() {
         shouldSave: () => getSettings().rememberRect !== false,
     });
 
-    win.querySelector('#wdjg-btn-close').addEventListener('click', closeWindow);
-    win.querySelector('#wdjg-btn-settings').addEventListener('click', () => {
-        showView(currentView === 'settings' ? 'main' : 'settings');
+    // 设置按钮（齿轮）由主面板脚本创建，插到关闭按钮前面
+    const actionsEl = win.querySelector('#wdjg-header-actions');
+    const settingsBtn = mountSettingsButton(actionsEl, {
+        onToggle: () => showView(currentView === 'settings' ? 'main' : 'settings'),
     });
+    if (settingsBtn) actionsEl.insertBefore(settingsBtn, win.querySelector('#wdjg-btn-close'));
+
+    win.querySelector('#wdjg-btn-close').addEventListener('click', closeWindow);
 
     showView('main');
 }
@@ -156,14 +136,7 @@ function showView(name) {
     win.querySelector('#wdjg-view-main').classList.toggle('active', name === 'main');
     win.querySelector('#wdjg-view-settings').classList.toggle('active', name === 'settings');
 
-    const btn = win.querySelector('#wdjg-btn-settings');
-    if (btn) {
-        btn.classList.toggle('active', name === 'settings');
-        btn.title = name === 'settings' ? '返回' : '设置';
-        btn.innerHTML = name === 'settings'
-            ? '<i class="fa-solid fa-chevron-left"></i>'
-            : '<i class="fa-solid fa-gear"></i>';
-    }
+    setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
 }
 
 /* ---------------- 开关 ---------------- */
@@ -214,8 +187,8 @@ jQuery(async () => {
         if (!document.getElementById('top-settings-holder')) {
             return setTimeout(tryInit, 300);
         }
-        loadCss(new URL('./GongGongYangShi.css', import.meta.url).href);
-        createTopButton();
+        loadCss(new URL('./公共/外观/GongGongYangShi.css', import.meta.url).href);
+        ensureTopButton();
         buildWindow();
     };
     tryInit();
@@ -232,7 +205,7 @@ jQuery(async () => {
         const { eventSource, event_types } = getContext();
         if (eventSource && event_types) {
             [event_types.APP_READY, event_types.CHAT_CHANGED].forEach((t) => {
-                if (t) eventSource.on(t, () => createTopButton());
+                if (t) eventSource.on(t, () => ensureTopButton());
             });
         }
     } catch (err) {
