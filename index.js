@@ -88,30 +88,32 @@ function buildWindow() {
     win.setAttribute('role', 'dialog');
     win.setAttribute('aria-label', '我的酒馆');
     win.innerHTML = `
-        <header class="wdjg-header" data-window-drag>
-            <div class="wdjg-header-left">
-                <div class="wdjg-logo"><img src="${ICON_URL}" alt="" draggable="false"></div>
-                <div class="wdjg-title-wrap">
-                    <div class="wdjg-title">我的酒馆</div>
-                    <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
+        <div class="wdjg-zoom" id="wdjg-zoom">
+            <header class="wdjg-header" data-window-drag>
+                <div class="wdjg-header-left">
+                    <div class="wdjg-logo"><img src="${ICON_URL}" alt="" draggable="false"></div>
+                    <div class="wdjg-title-wrap">
+                        <div class="wdjg-title">我的酒馆</div>
+                        <div class="wdjg-subtitle">WO DE JIU GUAN · 扩展面板</div>
+                    </div>
                 </div>
-            </div>
-            <div class="wdjg-header-actions">
-                <button type="button" class="wdjg-icon-btn" id="wdjg-btn-settings" title="设置">
-                    <i class="fa-solid fa-gear"></i>
-                </button>
-                <button type="button" class="wdjg-icon-btn" id="wdjg-btn-close" title="关闭">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-        </header>
-        <div class="wdjg-view" id="wdjg-view-main"></div>
-        <div class="wdjg-view" id="wdjg-view-settings"></div>
-        <footer class="wdjg-footer">
-            <span class="wdjg-ver">v${VERSION}</span>
-            <span class="wdjg-dot"></span>
-            <span>我的酒馆</span>
-        </footer>
+                <div class="wdjg-header-actions">
+                    <button type="button" class="wdjg-icon-btn" id="wdjg-btn-settings" title="设置">
+                        <i class="fa-solid fa-gear"></i>
+                    </button>
+                    <button type="button" class="wdjg-icon-btn" id="wdjg-btn-close" title="关闭">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </header>
+            <div class="wdjg-view" id="wdjg-view-main"></div>
+            <div class="wdjg-view" id="wdjg-view-settings"></div>
+            <footer class="wdjg-footer">
+                <span class="wdjg-ver">v${VERSION}</span>
+                <span class="wdjg-dot"></span>
+                <span>我的酒馆</span>
+            </footer>
+        </div>
     `;
     document.body.appendChild(win);
 
@@ -128,8 +130,8 @@ function buildWindow() {
     // 可拖动 / 可调整大小的浮动窗口
     floating = initFloatingWindow(win, {
         storageKey: 'main',
-        defaultWidth: 560,
-        defaultHeight: 540,
+        baseWidth: 560,
+        baseHeight: 540,
         shouldSave: () => getSettings().rememberRect !== false,
     });
 

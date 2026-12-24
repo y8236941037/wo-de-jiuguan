@@ -57,8 +57,8 @@
     z-index: 9999;
     display: none;
     flex-direction: column;
-    min-width: 320px;
-    min-height: 200px;
+    box-sizing: border-box;
+    overflow: hidden;
     background: linear-gradient(160deg, #2a1a0e 0%, #1a0f07 60%, #120a05 100%);
     border: 1px solid rgba(226, 170, 74, 0.35);
     border-radius: 18px;
@@ -69,7 +69,17 @@
     text-align: left;
 
     /* ★ 防模糊关键：窗口本身绝不能加 transform / scale / filter。
-       拉大时只改 width / height，浏览器重新排版文字和图标，放大也不会糊。 */
+       缩放靠内层 .wdjg-zoom 的 CSS zoom —— 重新排版、按新字号渲染，放大也不会糊。 */
+}
+
+/* 内容层：固定基准尺寸（JS 会再设一次），缩放时只改 zoom，内容整体等比放大缩小 */
+.wdjg-zoom {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    width: 560px;
+    height: 540px;
+    box-sizing: border-box;
 }
 
 .wdjg-window.open {
@@ -223,7 +233,7 @@
 /* ---------- 主体 ---------- */
 .wdjg-body {
     padding: 16px;
-    margin-right: 4px; /* 给右侧滚动条让出位置，别被缩放手柄盖住 */
+    margin-right: 8px; /* 给右侧滚动条让出位置，别被缩放手柄盖住 */
     overflow-y: auto;
     flex: 1 1 auto;
     min-height: 0;
@@ -259,7 +269,7 @@
     background: rgba(226, 170, 74, 0.55);
 }
 
-/* ---------- 缩放手柄（8 条边 / 角） ---------- */
+/* ---------- 缩放手柄（8 条边 / 角，贴在窗口内侧，不超出边框） ---------- */
 .wdjg-resize {
     position: absolute;
     z-index: 20;
@@ -267,64 +277,64 @@
 }
 
 .wdjg-resize-n {
-    top: -3px;
+    top: 0;
     left: 14px;
     right: 14px;
-    height: 8px;
+    height: 7px;
     cursor: ns-resize;
 }
 
 .wdjg-resize-s {
-    bottom: -3px;
+    bottom: 0;
     left: 14px;
     right: 14px;
-    height: 8px;
+    height: 7px;
     cursor: ns-resize;
 }
 
 .wdjg-resize-e {
-    right: -4px;
+    right: 0;
     top: 14px;
     bottom: 14px;
-    width: 8px;
+    width: 7px;
     cursor: ew-resize;
 }
 
 .wdjg-resize-w {
-    left: -4px;
+    left: 0;
     top: 14px;
     bottom: 14px;
-    width: 8px;
+    width: 7px;
     cursor: ew-resize;
 }
 
 .wdjg-resize-ne {
-    top: -4px;
-    right: -4px;
+    top: 0;
+    right: 0;
     width: 14px;
     height: 14px;
     cursor: nesw-resize;
 }
 
 .wdjg-resize-nw {
-    top: -4px;
-    left: -4px;
+    top: 0;
+    left: 0;
     width: 14px;
     height: 14px;
     cursor: nwse-resize;
 }
 
 .wdjg-resize-se {
-    bottom: -4px;
-    right: -4px;
+    bottom: 0;
+    right: 0;
     width: 14px;
     height: 14px;
     cursor: nwse-resize;
 }
 
 .wdjg-resize-sw {
-    bottom: -4px;
-    left: -4px;
+    bottom: 0;
+    left: 0;
     width: 14px;
     height: 14px;
     cursor: nesw-resize;
