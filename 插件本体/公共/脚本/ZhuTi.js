@@ -99,7 +99,7 @@ export function qiDongZhuTi(options = {}) {
                 const m = await jiaZaiMoKuai(API_KU_JS);
                 m.openYuYanAPIKu(apiCtx, tab);
             } catch (err) {
-                toast('方案库加载失败：' + (err?.message || err));
+                toast('API 库加载失败：' + (err?.message || err));
             }
         };
 

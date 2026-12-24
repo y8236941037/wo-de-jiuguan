@@ -13,13 +13,20 @@
     flex-direction: column;
 }
 
-/* ---------- 顶部标签页（语言 API / 本地绘图 / 中转站 / 官方） ---------- */
+/* ---------- 顶部标签页（绘图库：本地绘图 / 中转站 / 官方；语言库只有「语言 API」一个） ---------- */
 .wdjg-api-ku-tabs {
     display: flex;
     gap: 4px;
     padding: 8px 16px 0;
     border-bottom: 1px solid rgba(226, 170, 74, 0.14);
     flex: 0 0 auto;
+}
+
+/* 只有一个标签时不拉伸，靠左显示 */
+.wdjg-api-ku-tabs.single .wdjg-api-ku-tab {
+    flex: 0 0 auto;
+    padding-left: 14px;
+    padding-right: 14px;
 }
 
 .wdjg-api-ku-tab {

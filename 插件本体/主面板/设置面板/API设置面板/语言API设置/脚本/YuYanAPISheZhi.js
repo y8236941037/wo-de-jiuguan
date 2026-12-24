@@ -123,7 +123,7 @@ function build() {
                     <button type="button" class="wdjg-api-btn" data-act="test">测试模型</button>
                     <button type="button" class="wdjg-api-btn" data-act="apply">应用选择</button>
                     <button type="button" class="wdjg-api-btn wdjg-api-btn-gold" data-act="save">保存方案</button>
-                    <button type="button" class="wdjg-api-btn" data-act="lib">方案库</button>
+                    <button type="button" class="wdjg-api-btn" data-act="lib">语言 API 库</button>
                 </div>
             </div>
         </div>

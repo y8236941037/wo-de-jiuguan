@@ -1,11 +1,15 @@
 /**
- * YuYanAPIKu.js — 「方案库」面板（语言 API + 绘图 API 共用）
+ * YuYanAPIKu.js — API 库面板（语言 API 库 + 绘图 API 库，同一个窗口两种库）
  * 位置：插件本体/主面板/设置面板/API设置面板/方案库/脚本/
  * 样式：方案库/外观/YuYanAPIKu.css
  * 对应 Godot：yu_yan_api_ku_gen_jie_dian.tscn
  *
- * 顶部四个标签页：
- *   语言 API（YuYanAPI*.md）/ 本地绘图 / 中转站 / 官方（HuiTuAPI*.md，按「类型:」字段过滤）
+ * 两种库，各看各的标签页：
+ *   · 语言 API 库 → 标题「语言 API 库」，只有「语言 API」页（YuYanAPI*.md）
+ *   · 绘图 API 库 → 标题「绘图 API 库」，只有「本地绘图 / 中转站 / 官方」三页
+ *     （HuiTuAPI*.md，按档案里的「类型:」字段过滤）
+ *   从设置面板「语言 API 设置」打开语言库；「绘图 API 设置」打开绘图库；
+ *   各设置面板里的「方案库」按钮也回到各自对应的库。
  *
  * 方案按钮不是记在配置里，而是扫酒馆用户文件目录里的档案生成的：
  *   - 文件在 → 按钮在；文件被删 / 条目被删 → 重新扫描后按钮就没了
@@ -46,13 +50,19 @@ const ZHUANG_TAI_WEN_ZI = {
     applied: '已应用',
 };
 
-/** 顶部标签页定义（qianZhui = 扫描哪个档案前缀；leiXing = 按档案里的「类型:」过滤） */
+/** 标签页定义（ku = 属于哪个库；qianZhui = 扫描哪个档案前缀；leiXing = 按档案里的「类型:」过滤） */
 const BIAO_QIAN = [
-    { id: 'yuyan', wen: '语言 API', qianZhui: WEN_JIAN_QIAN_ZHUI },
-    { id: 'local', wen: '本地绘图', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '本地绘图' },
-    { id: 'relay', wen: '中转站', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '中转站' },
-    { id: 'official', wen: '官方', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '官方' },
+    { id: 'yuyan', ku: 'yuyan', wen: '语言 API', qianZhui: WEN_JIAN_QIAN_ZHUI },
+    { id: 'local', ku: 'huitu', wen: '本地绘图', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '本地绘图' },
+    { id: 'relay', ku: 'huitu', wen: '中转站', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '中转站' },
+    { id: 'official', ku: 'huitu', wen: '官方', qianZhui: HUI_TU_QIAN_ZHUI, leiXing: '官方' },
 ];
+
+/** 各库的窗口标题 */
+const KU_BIAO_TI = {
+    yuyan: '语言 API 库',
+    huitu: '绘图 API 库',
+};
 
 let kuWin = null;
 let kuCtrl = null;
@@ -67,19 +77,34 @@ function dangQianDingYi() {
     return BIAO_QIAN.find((t) => t.id === dangQianTab) || BIAO_QIAN[0];
 }
 
+/** 当前是哪个库：'yuyan' | 'huitu' */
+function dangQianKu() {
+    return dangQianDingYi().ku;
+}
+
+/** 当前库该显示的标签页（语言库只有语言 API；绘图库只有本地绘图 / 中转站 / 官方） */
+function dangQianKuBiaoQian() {
+    return BIAO_QIAN.filter((t) => t.ku === dangQianKu());
+}
+
 /**
- * 打开（或重新显示）方案库面板
+ * 打开（或重新显示）API 库面板
  * @param {object} ctx  { iconUrl, toast, getSettings, persist, openApiLib }
- * @param {string} [tab]  可选：'yuyan' | 'local' | 'relay' | 'official'（设置面板「绘图 API 设置」传 local）
+ * @param {string} [tab]  可选：'yuyan' | 'local' | 'relay' | 'official'
+ *                        传 'yuyan' 打开语言 API 库；传绘图三页之一打开绘图 API 库
  */
 export function openYuYanAPIKu(ctx = {}, tab = '') {
     Object.assign(ctxRef, ctx);
+    const kuBianLe = BIAO_QIAN.some((t) => t.id === tab) && BIAO_QIAN.find((t) => t.id === tab).ku !== dangQianKu();
     if (BIAO_QIAN.some((t) => t.id === tab)) dangQianTab = tab;
     if (!kuWin) build();
 
+    // 换库了：清掉上一个库的选中，重画标题和标签页
+    if (kuBianLe) xuanZhongXuHao = null;
+
     // 每次打开自动退出删除模式，避免忘记关
     sheZhiShanChuMoShi(false);
-    gengXinBiaoQianAnNiu();
+    gengXinKuTou();
 
     kuWin.classList.add('open');
     kuCtrl?.refresh();
@@ -95,14 +120,14 @@ function build() {
     kuWin.id = 'wdjg-api-ku-win';
     kuWin.className = 'wdjg-window wdjg-api-ku-win';
     kuWin.setAttribute('role', 'dialog');
-    kuWin.setAttribute('aria-label', '方案库');
+    kuWin.setAttribute('aria-label', KU_BIAO_TI[dangQianKu()]);
     kuWin.innerHTML = `
         <div class="wdjg-zoom">
             <header class="wdjg-header" data-window-drag>
                 <div class="wdjg-header-left">
                     <div class="wdjg-logo"><img src="${ctxRef.iconUrl || ''}" alt="" draggable="false"></div>
                     <div class="wdjg-title-wrap">
-                        <div class="wdjg-title">方案库</div>
+                        <div class="wdjg-title" id="wdjg-api-ku-title">${KU_BIAO_TI[dangQianKu()]}</div>
                         <div class="wdjg-subtitle" id="wdjg-api-ku-sub">点方案选中 · 双击编辑</div>
                     </div>
                 </div>
@@ -112,12 +137,7 @@ function build() {
                     </button>
                 </div>
             </header>
-            <div class="wdjg-api-ku-tabs" id="wdjg-api-ku-tabs" role="tablist">
-                ${BIAO_QIAN.map(
-                    (t) =>
-                        `<button type="button" class="wdjg-api-ku-tab" role="tab" data-tab="${t.id}">${t.wen}</button>`
-                ).join('')}
-            </div>
+            <div class="wdjg-api-ku-tabs" id="wdjg-api-ku-tabs" role="tablist"></div>
             <div class="wdjg-body wdjg-api-ku-body">
                 <div class="wdjg-api-ku-grid" id="wdjg-api-ku-grid"></div>
             </div>
@@ -140,8 +160,11 @@ function build() {
         grid: kuWin.querySelector('#wdjg-api-ku-grid'),
         del: kuWin.querySelector('#wdjg-api-del'),
         sub: kuWin.querySelector('#wdjg-api-ku-sub'),
+        title: kuWin.querySelector('#wdjg-api-ku-title'),
         tabs: kuWin.querySelector('#wdjg-api-ku-tabs'),
     };
+
+    xuanRanBiaoQian();
 
     kuEls.del.addEventListener('click', () => sheZhiShanChuMoShi(!shanChuMoShi));
     // 关闭按钮 = 退出：连 DOM / 监听 / 样式一起清掉，下次打开重新建
@@ -149,7 +172,7 @@ function build() {
     kuWin.querySelector('[data-act="add"]').addEventListener('click', daKaiTianJia);
     kuWin.querySelector('[data-act="apply"]').addEventListener('click', dianYingYong);
 
-    // 标签页：切换 = 换一个档案库（语言 / 本地绘图 / 中转站 / 官方）
+    // 标签页：切换 = 换一个档案库（绘图库内：本地绘图 / 中转站 / 官方）
     kuEls.tabs.addEventListener('click', (e) => {
         const btn = e.target.closest('.wdjg-api-ku-tab');
         if (btn) qieHuanBiaoQian(btn.dataset.tab);
@@ -191,6 +214,28 @@ export function xiaoHuiYuYanAPIKu() {
 
 /* ---------------- 标签页 ---------------- */
 
+/** 只画当前库的标签页（语言库 1 个；绘图库 3 个） */
+function xuanRanBiaoQian() {
+    if (!kuEls.tabs) return;
+    const lie = dangQianKuBiaoQian();
+    kuEls.tabs.classList.toggle('single', lie.length === 1);
+    kuEls.tabs.innerHTML = lie
+        .map(
+            (t) =>
+                `<button type="button" class="wdjg-api-ku-tab" role="tab" data-tab="${t.id}">${t.wen}</button>`
+        )
+        .join('');
+    gengXinBiaoQianAnNiu();
+}
+
+/** 刷新窗口标题 + 标签页（换库后调用） */
+function gengXinKuTou() {
+    const ku = dangQianKu();
+    if (kuEls.title) kuEls.title.textContent = KU_BIAO_TI[ku];
+    kuWin?.setAttribute('aria-label', KU_BIAO_TI[ku]);
+    xuanRanBiaoQian();
+}
+
 function gengXinBiaoQianAnNiu() {
     if (!kuEls.tabs) return;
     kuEls.tabs.querySelectorAll('.wdjg-api-ku-tab').forEach((btn) => {
@@ -201,7 +246,8 @@ function gengXinBiaoQianAnNiu() {
 }
 
 function qieHuanBiaoQian(id) {
-    if (!BIAO_QIAN.some((t) => t.id === id) || id === dangQianTab) return;
+    // 只允许切到当前库里的标签（另一个库的标签不在 DOM 里，也切不过去）
+    if (!dangQianKuBiaoQian().some((t) => t.id === id) || id === dangQianTab) return;
     dangQianTab = id;
     xuanZhongXuHao = null;
     sheZhiShanChuMoShi(false);

@@ -158,7 +158,7 @@ function build() {
                     <button type="button" class="wdjg-ht-btn" data-act="test">测试绘图</button>
                     <button type="button" class="wdjg-ht-btn" data-act="apply">应用选择</button>
                     <button type="button" class="wdjg-ht-btn wdjg-ht-btn-gold" data-act="save">保存方案</button>
-                    <button type="button" class="wdjg-ht-btn" data-act="lib">方案库</button>
+                    <button type="button" class="wdjg-ht-btn" data-act="lib">绘图 API 库</button>
                 </div>
             </div>
         </div>
