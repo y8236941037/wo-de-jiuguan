@@ -404,8 +404,8 @@
 .wdjg-ht-node {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 7px 8px;
+    gap: 7px;
+    padding: 8px 9px;
     border-radius: 9px;
     border: 1px solid rgba(226, 170, 74, 0.18);
     background: rgba(0, 0, 0, 0.24);
@@ -448,11 +448,11 @@
     white-space: nowrap;
 }
 
-/* 卡片内的参数行：左侧中文标签 + 右侧控件 */
+/* 卡片内的参数行：上面小字中文标签，下面控件（一个节点里多个参数纵向排在同一张卡片里） */
 .wdjg-ht-node-row {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    flex-direction: column;
+    gap: 3px;
     min-width: 0;
 }
 
@@ -461,11 +461,10 @@
 }
 
 .wdjg-ht-node-sub {
-    flex: 0 0 auto;
-    width: 80px;
     font-size: 10.5px;
     line-height: 1.35;
-    color: rgba(243, 226, 198, 0.6);
+    padding-left: 1px;
+    color: rgba(243, 226, 198, 0.62);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -543,6 +542,146 @@
     color: rgba(243, 226, 198, 0.45);
     font-size: 11px;
     line-height: 1.5;
+}
+
+/* ---------- 检测按钮（网址标签行右侧） ---------- */
+.wdjg-ht-detect-btn {
+    padding: 3px 9px;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.wdjg-ht-detect-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+    transform: none;
+}
+
+/* ---------- 工作流选择浮层（检测到多个工作流时） ---------- */
+.wdjg-ht-pick-mask {
+    position: absolute;
+    inset: 0;
+    z-index: 46;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: rgba(8, 5, 2, 0.72);
+}
+
+.wdjg-ht-pick-panel {
+    width: 100%;
+    max-width: 400px;
+    max-height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: 14px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #2a1a0e 0%, #1a0f07 70%, #120a05 100%);
+    border: 1px solid rgba(240, 190, 90, 0.55);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), 0 0 30px rgba(240, 150, 40, 0.18);
+    color: #f3e2c6;
+}
+
+.wdjg-ht-pick-head {
+    flex: 0 0 auto;
+    margin-bottom: 8px;
+}
+
+.wdjg-ht-pick-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #ffd9a0;
+}
+
+.wdjg-ht-pick-sub {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: rgba(243, 226, 198, 0.55);
+    word-break: break-word;
+}
+
+.wdjg-ht-pick-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 2px;
+}
+
+.wdjg-ht-pick-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wdjg-ht-pick-list::-webkit-scrollbar-thumb {
+    background: rgba(226, 170, 74, 0.3);
+    border-radius: 3px;
+}
+
+.wdjg-ht-pick-item {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(226, 170, 74, 0.22);
+    background: rgba(0, 0, 0, 0.3);
+    color: #ffe6bd;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.16s ease, border-color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-ht-pick-item:hover {
+    background: rgba(255, 190, 90, 0.16);
+    border-color: rgba(255, 200, 110, 0.6);
+}
+
+.wdjg-ht-pick-item:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.wdjg-ht-pick-item.loading {
+    opacity: 1;
+    border-color: #f0b45a;
+    background: rgba(240, 180, 90, 0.18);
+}
+
+.wdjg-ht-pick-name {
+    max-width: 100%;
+    font-size: 12.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wdjg-ht-pick-meta {
+    max-width: 100%;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: rgba(243, 226, 198, 0.5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wdjg-ht-pick-foot {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
 }
 
 /* ---------- 按钮 ---------- */

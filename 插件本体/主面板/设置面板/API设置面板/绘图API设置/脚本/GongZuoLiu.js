@@ -13,6 +13,7 @@
  *   MEI_JU_SHU_RU                    常见枚举输入的内置候选（sampler_name / scheduler …）
  *   CAN_SHU_FEN_ZU                   参数分组定义（提示词 / 采样参数 / 尺寸批量 / 模型 / 其他）
  *   jieXiGongZuoLiu(文本或对象)       校验并解析 → { gongZuoLiu, jieDianShu, tiShiJieDian, moXingJieDian, youZhanWeiFu }
+ *   zhuanHuanJieMianGongZuoLiu(ui, objectInfo)  界面格式（nodes / links）→ API 格式（自动识别用）
  *   zhaoKeTiaoJieCanShu(工作流)       找工作流里所有可调参数 → [{ id, classType, biaoTi, input, biaoQian, zhi, kind, qun }]
  *   zhaoKeTiaoJieDian(工作流)         只取模型类参数（兼容旧调用）
  *   quChiCun(工作流)                  读 EmptyLatentImage 的宽高 → { width, height }
@@ -99,6 +100,23 @@ export const CAN_SHU_SHU_RU = {
     batch_size: '批量数量',
     width: '宽',
     height: '高',
+    weight_dtype: '权重类型',
+    type: '类型',
+    device: '设备',
+    precision: '精度',
+    dtype: '数据类型',
+    shift: '偏移',
+    sampling: '采样',
+    strength: '强度',
+    strength_model: '模型强度',
+    strength_clip: 'CLIP 强度',
+    upscale_method: '放大方法',
+    crop: '裁剪方式',
+    resize_mode: '缩放方式',
+    interpolation: '插值方式',
+    mode: '模式',
+    image: '图片',
+    vae_name: 'VAE',
 };
 
 /** 常见枚举输入的内置候选（ComfyUI 读不到选项时兜底；当前值总会出现在下拉里） */
@@ -143,6 +161,8 @@ export const MEI_JU_SHU_RU = {
     scheduler: ['normal', 'karras', 'exponential', 'sgm_uniform', 'simple', 'ddim_uniform', 'beta', 'linear_quadratic', 'kl_optimal'],
     add_noise: ['enable', 'disable'],
     return_with_leftover_noise: ['enable', 'disable'],
+    weight_dtype: ['default', 'fp8_e4m3fn', 'fp8_e4m3fn_fast', 'fp8_e5m2'],
+    device: ['default', 'cpu'],
 };
 
 /** 参数分组（界面按这个顺序显示） */
@@ -257,6 +277,172 @@ export function jieXiGongZuoLiu(yuan) {
         moXingJieDian,
         youZhanWeiFu,
     };
+}
+
+/* ---------------- 界面格式 → API 格式（自动识别已保存工作流时用） ---------------- */
+
+/** 界面格式里不需要执行 / 不算节点的类型 */
+const JIE_MIAN_TIAO_GUO = /^(Note|MarkdownNote|Reroute|PrimitiveNode|NotePlus|Label|Group|Frame|SubgraphInput|SubgraphOutput)$/i;
+
+/** 生成后控制（种子后面的 fixed / randomize 等） */
+const KONG_ZHI_ZHI = new Set(['fixed', 'increment', 'decrement', 'randomize']);
+
+/** 是不是界面格式工作流（含 nodes 数组） */
+export function shiJieMianGongZuoLiu(obj) {
+    return !!obj && typeof obj === 'object' && Array.isArray(obj.nodes);
+}
+
+/** 节点定义 → 按定义顺序列出所有输入（哪些是控件值、哪些是连线） */
+function lieChuDingYiShuRu(def) {
+    const req = def?.input?.required || {};
+    const opt = def?.input?.optional || {};
+    const order = def?.input_order || {};
+    const reqNames = Array.isArray(order.required) ? order.required : Object.keys(req);
+    const optNames = Array.isArray(order.optional) ? order.optional : Object.keys(opt);
+    const lie = [];
+    const add = (names, src) => {
+        for (const name of names) {
+            if (!(name in src)) continue;
+            const spec = src[name];
+            const typeRaw = Array.isArray(spec) ? spec[0] : spec;
+            const opts =
+                Array.isArray(spec) && spec[1] && typeof spec[1] === 'object' && !Array.isArray(spec[1]) ? spec[1] : {};
+            const combo = Array.isArray(typeRaw) || typeRaw === 'COMBO';
+            const type = Array.isArray(typeRaw) ? 'COMBO' : String(typeRaw || '');
+            // 控件类输入：常见基础类型 + 新版动态下拉（COMFY_DYNAMICCOMBO_V3 等）
+            const shiKongJian = combo || ['INT', 'FLOAT', 'STRING', 'BOOLEAN'].includes(type) || /^COMFY_/i.test(type);
+            lie.push({
+                name,
+                type,
+                opts,
+                shiKongJian,
+                forceInput: !!opts.forceInput,
+                controlAfter: !!opts.control_after_generate,
+            });
+        }
+    };
+    add(reqNames, req);
+    add(optNames, opt);
+    return lie;
+}
+
+/** 沿 links 找连线的源头节点；穿过 Reroute / PrimitiveNode / 被绕过（mode 4）的节点 */
+function jieXiLianJie(linkId, links, byId, depth = 0) {
+    if (depth > 12) return null;
+    const l = links.get(linkId);
+    if (!l) return null;
+    const origin = byId.get(l.originId);
+    if (!origin) return null;
+
+    if (origin.type === 'Reroute') {
+        const inp = (origin.inputs || []).find((x) => x && x.link !== undefined && x.link !== null);
+        return inp ? jieXiLianJie(inp.link, links, byId, depth + 1) : null;
+    }
+    if (origin.type === 'PrimitiveNode') {
+        const v = Array.isArray(origin.widgets_values) ? origin.widgets_values[0] : origin.widgets_values;
+        return v === undefined ? null : { value: v };
+    }
+    if (origin.mode === 4) {
+        // 被绕过：按输出类型找同类型的输入线继续往上追
+        const outType = (origin.outputs || [])[l.originSlot]?.type;
+        const inp = (origin.inputs || []).find(
+            (x) => x && x.link !== undefined && x.link !== null && (!outType || x.type === outType)
+        );
+        return inp ? jieXiLianJie(inp.link, links, byId, depth + 1) : null;
+    }
+    if (origin.mode === 2) return null; // 静音节点没有输出
+    return { nodeId: origin.id, slot: l.originSlot };
+}
+
+/**
+ * 把 ComfyUI 界面格式（含 nodes / links 数组，ComfyUI 界面里「保存」出来的就是这种）
+ * 转成 API 格式（{ 节点id: { class_type, inputs } }）
+ * @param {object} ui  界面格式工作流对象
+ * @param {object} objectInfo  ComfyUI 的 /object_info（按节点定义顺序把 widgets_values 映射到输入名）
+ * @returns {object} API 格式工作流
+ */
+export function zhuanHuanJieMianGongZuoLiu(ui, objectInfo = {}) {
+    if (!shiJieMianGongZuoLiu(ui)) {
+        throw new Error('不是 ComfyUI 界面格式工作流（缺少 nodes 数组）');
+    }
+
+    const links = new Map();
+    for (const l of ui.links || []) {
+        if (Array.isArray(l) && l.length >= 5) {
+            links.set(l[0], { originId: l[1], originSlot: l[2] });
+        } else if (l && typeof l === 'object' && l.id !== undefined) {
+            links.set(l.id, { originId: l.origin_id ?? l.originId, originSlot: l.origin_slot ?? l.originSlot });
+        }
+    }
+    const byId = new Map();
+    for (const n of ui.nodes) if (n && n.id !== undefined) byId.set(n.id, n);
+
+    const out = {};
+    for (const node of ui.nodes) {
+        if (!node || typeof node.type !== 'string') continue;
+        if (node.mode === 2 || node.mode === 4) continue; // 静音 / 绕过
+        if (JIE_MIAN_TIAO_GUO.test(node.type)) continue;
+        const def = objectInfo?.[node.type];
+        if (!def) continue; // 没安装的节点（自定义节点缺失）跳过，免得整条链报错
+
+        const inputs = {};
+        // ① 连线输入（沿 Reroute / 被绕过的节点追到源头）
+        const linked = new Set();
+        for (const inp of node.inputs || []) {
+            if (!inp || inp.link === undefined || inp.link === null) continue;
+            const r = jieXiLianJie(inp.link, links, byId);
+            if (!r) continue;
+            inputs[inp.name] = r.value !== undefined ? r.value : [String(r.nodeId), r.slot];
+            linked.add(inp.name);
+        }
+
+        // ② 控件值：按控件顺序依次对应 widgets_values
+        // 新版前端的 node.inputs 会把所有控件也列出来（带 widget 标记，含动态子控件如 format.codec），
+        // 这个顺序最准；老数据 inputs 里只有连线输入，就退回节点定义的输入顺序。
+        const dingYi = lieChuDingYiShuRu(def);
+        const dingYiMap = new Map(dingYi.map((d) => [d.name, d]));
+        const daiWidget = (node.inputs || []).filter((x) => x && x.name && x.widget);
+        let kongJianShunXu = [];
+        if (daiWidget.length) {
+            kongJianShunXu = daiWidget.map((x) => x.name);
+        } else {
+            kongJianShunXu = dingYi.filter((d) => d.shiKongJian && !d.forceInput).map((d) => d.name);
+        }
+
+        const values = node.widgets_values;
+        if (values && typeof values === 'object' && !Array.isArray(values)) {
+            // 少数节点把 widgets_values 存成对象：直接按名字取
+            for (const name of kongJianShunXu) {
+                if (linked.has(name)) continue;
+                if (values[name] !== undefined) inputs[name] = values[name];
+            }
+        } else {
+            const arr = Array.isArray(values) ? values : [];
+            let wi = 0;
+            for (const name of kongJianShunXu) {
+                const d = dingYiMap.get(name);
+                if (d?.forceInput) continue;
+                let v;
+                if (wi < arr.length) v = arr[wi++];
+                // 种子类控件后面跟着「生成后控制」（fixed / randomize…），占一个槽位，跳过
+                const next = arr[wi];
+                if ((d?.controlAfter || /seed/i.test(name)) && typeof next === 'string' && KONG_ZHI_ZHI.has(next)) {
+                    wi++;
+                }
+                if (linked.has(name)) continue; // 连线值优先
+                if (v !== undefined) inputs[name] = v;
+            }
+        }
+
+        const apiNode = { class_type: node.type, inputs };
+        if (node.title) apiNode._meta = { title: String(node.title) };
+        out[String(node.id)] = apiNode;
+    }
+
+    if (!Object.keys(out).length) {
+        throw new Error('界面格式工作流转换后没有可用节点（可能缺少节点定义 / 自定义节点未安装）');
+    }
+    return out;
 }
 
 /**

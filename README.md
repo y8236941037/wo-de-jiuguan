@@ -6,6 +6,19 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0011 · v0.4.5 节点卡片合并 + ComfyUI 网址「检测」
+
+- **工作流参数按节点合并成一张卡片**：同一个节点的多个参数（如 `UNetLoader` 的 `unet_name` 模型 + `weight_dtype` 权重类型、`CLIPLoader` 的 `clip_name` + `type`）放进同一个卡片框，标题显示「#节点id 节点名 类型」，卡片内每个参数一行、标签在上输入框在下；分组按「提示词 > 采样参数 > 模型 > 尺寸/批量 > 其他」整卡归类，不再把同一节点的参数拆到不同组里找半天
+- **网址上方新增「检测」按钮**（仅本地绘图 · ComfyUI 标签显示）：
+  - 自动识别正在运行的 ComfyUI：先测输入框里的网址（没写协议自动补 `http://`），没填就并行探测常见本机地址（`127.0.0.1:8188` / `localhost:8188` / `8189`~`8191`），校验 `/system_stats`
+  - 识别成功后自动填网址并读取当前工作流候选：**最近执行**（`/history?max_items=30`，API 格式，跨域可读，按时间倒序去重）+ **已保存工作流**（`/userdata?dir=workflows`，按修改时间倒序，只列 `.json`）
+  - 1 个工作流直接导入；多个时弹出**选择工作流**浮层（场景选择界面）：列出名称、来源（最近执行 / 已保存）、时间、节点数、提示词摘要，点一个即导入
+  - 已保存的界面格式工作流（ComfyUI 里直接「保存」出来的 JSON）会自动拉 `/object_info` 转成 API 格式再导入；手动「导入工作流」选到界面格式文件时同样自动转换
+  - 多用户模式提示：ComfyUI 开 `--multi-user` 时浏览器跨域读不到 `/userdata`，会提示只列出最近执行的工作流
+- 新增 `GongZuoLiu.js` 导出：`shiJieMianGongZuoLiu`（判断界面格式）、`zhuanHuanJieMianGongZuoLiu`（界面格式 → API 格式，按 `/object_info` 控件顺序对齐 `widgets_values`，跳过 Note / Reroute / PrimitiveNode / 静音与绕过节点、种子后的 fixed/randomize 控制值，连线转成 `[节点id, 槽位]`）
+- 新增 `HuiTuQingQiu.js` 导出：`jianCeComfyUi`、`lieChuComfyUiGongZuoLiu`、`duQuComfyUiGongZuoLiuWenJian`、`huoQuComfyUiObjectInfo`、`shiJianWen`
+- 补充中文标签与可选值：`weight_dtype` / `type` / `device` / `precision` / `dtype` / `shift` / `sampling` / `strength` / `upscale_method` / `crop` / `resize_mode` / `interpolation` / `mode` / `image` / `vae_name` 等
+
 ### 0010 · v0.4.4 ComfyUI 工作流参数全识别（提示词 / 采样器 / 模型 / 其他）
 
 - **「工作流节点」升级为「工作流参数」**：不再只认模型节点，工作流里所有字面值参数都识别出来，分组显示
@@ -240,9 +253,9 @@ wo-de-jiuguan/
     │           │   ├── 脚本/YuYanAPISheZhi.js
     │           │   └── 外观/YuYanAPISheZhi.css
     │           ├── 绘图API设置/
-    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 工作流参数）
-    │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 拉节点可选模型 / 生图 / 测试（纯逻辑，含 ComfyUI）
-    │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 全参数识别 / 尺寸读取 / 填充（纯逻辑）
+    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方；ComfyUI 检测 + 尺寸 + 工作流参数）
+    │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 拉节点可选模型 / 检测 ComfyUI 与工作流 / 生图 / 测试（纯逻辑）
+    │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 界面格式转换 / 全参数识别 / 尺寸读取 / 填充（纯逻辑）
     │           │   ├── 脚本/HuiTuYingYong.js    绘图「应用选择」弹窗 + 应用到插件
     │           │   ├── 外观/HuiTuAPISheZhi.css
     │           │   └── 外观/HuiTuYingYong.css
@@ -279,9 +292,9 @@ wo-de-jiuguan/
 | Zhu-ChuangKou | 主面板（开始面板） |
 | SheZhi-ChuangKou | 设置面板 |
 | YuYanAPISheZhi | 语言 API 设置 |
-| HuiTuAPISheZhi | 绘图设置（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 工作流参数） |
-| HuiTuQingQiu | 绘图请求（拉模型 / 拉节点可选模型 / 生图 / 测试，含 ComfyUI） |
-| GongZuoLiu | ComfyUI 工作流（解析 / 全参数识别 / 尺寸读取 / 填充 / 默认工作流） |
+| HuiTuAPISheZhi | 绘图设置（本地绘图三标签 / 中转站 / 官方；ComfyUI 检测 + 尺寸 + 工作流参数） |
+| HuiTuQingQiu | 绘图请求（拉模型 / 拉节点可选模型 / 检测 ComfyUI 与工作流 / 生图 / 测试） |
+| GongZuoLiu | ComfyUI 工作流（解析 / 界面格式转换 / 全参数识别 / 尺寸读取 / 填充 / 默认工作流） |
 | HuiTuYingYong | 绘图应用选择 |
 | YuYanAPIKu | API 库（语言 API 库 1 个标签页 / 绘图 API 库 3 个标签页） |
 | APIDangAn | API 档案 |

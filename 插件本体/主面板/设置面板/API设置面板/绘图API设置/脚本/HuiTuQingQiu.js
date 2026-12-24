@@ -14,6 +14,10 @@
  *   houDuanId(中文名或id)             → 后端 id
  *   huoQuHuiTuMoXing({...})          拉模型列表 → string[]
  *   huoQuComfyUiJieDianKeXuan({...}) 拉 ComfyUI 各节点（Checkpoint/VAE/CLIP…）可选模型
+ *   jianCeComfyUi({...})             检测正在运行的 ComfyUI 网址（/system_stats）
+ *   lieChuComfyUiGongZuoLiu({...})   列出 ComfyUI 最近执行 / 已保存的工作流（检测用）
+ *   duQuComfyUiGongZuoLiuWenJian({...})  读已保存的工作流文件内容
+ *   huoQuComfyUiObjectInfo({...})    拉 ComfyUI 整份节点定义（/object_info）
  *   shengTu({...})                   生成图片 → { tuUrl, moShi, yuanWen }
  *   ceShiHuiTu({...})                测试绘图（发一张小图）
  *
@@ -647,6 +651,220 @@ function b64ToTuUrl(b64) {
     if (s.startsWith('/9j/')) mime = 'image/jpeg';
     else if (s.startsWith('UklGR')) mime = 'image/webp';
     return `data:${mime};base64,${s}`;
+}
+
+/* ---------------- ComfyUI 检测（自动识别网址 / 当前工作流） ---------------- */
+
+/** 常见 ComfyUI 地址（检测时尝试；输入框已有地址会排在最前） */
+const COMFY_MO_REN_DI_ZHI = [
+    'http://127.0.0.1:8188',
+    'http://localhost:8188',
+    'http://127.0.0.1:8189',
+    'http://127.0.0.1:8190',
+    'http://127.0.0.1:8191',
+];
+
+/** 时间戳（毫秒）→ MM-DD HH:mm */
+export function shiJianWen(ts) {
+    const n = Number(ts);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    const d = new Date(n);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** 探测单个地址：GET /system_stats，确认是 ComfyUI 就返回系统信息 */
+async function tanComfyUi(base, chaoShiMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), chaoShiMs);
+    try {
+        const res = await fetch(base + '/system_stats', {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+            signal: ctrl.signal,
+        });
+        if (!res.ok) return null;
+        const shuJu = JSON.parse(await res.text());
+        if (!shuJu || typeof shuJu !== 'object' || !shuJu.system || typeof shuJu.system !== 'object') return null;
+        return { wangZhi: base, xiTong: shuJu.system, sheBei: Array.isArray(shuJu.devices) ? shuJu.devices : [] };
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * 检测正在运行的 ComfyUI：输入框有地址先测它，再并行试常见本机地址
+ * @returns {Promise<{wangZhi:string, xiTong:object, sheBei:object[]}>}
+ */
+export async function jianCeComfyUi({ wangZhi = '', chaoShiMs = 2500 } = {}) {
+    const houXuan = [];
+    const yi = String(wangZhi || '').trim().replace(/\/+$/, '');
+    if (yi) houXuan.push(/^https?:\/\//i.test(yi) ? yi : 'http://' + yi);
+    const moRen = COMFY_MO_REN_DI_ZHI.filter((u) => !houXuan.includes(u));
+
+    if (houXuan.length) {
+        const r = await tanComfyUi(houXuan[0], chaoShiMs);
+        if (r) return r;
+    }
+    const jieGuo = await Promise.all(moRen.map((u) => tanComfyUi(u, chaoShiMs)));
+    const zhong = jieGuo.find(Boolean);
+    if (zhong) return zhong;
+
+    throw new Error('未检测到正在运行的 ComfyUI（试过 ' + [...houXuan, ...moRen].join('、') + '），请确认已启动或手动填写网址');
+}
+
+/** 从 API 格式工作流里摘一段提示词做名称参考 */
+function zhaiTiShiCi(api) {
+    for (const node of Object.values(api || {})) {
+        if (!node || typeof node !== 'object') continue;
+        const t = node.inputs?.text;
+        if (typeof t !== 'string') continue;
+        const s = t.replace(/\{\{prompt\}\}/g, '').replace(/\s+/g, ' ').trim();
+        if (!s || /^(worst quality|low quality|text, watermark|bad anatomy|blurry)/i.test(s)) continue;
+        return s.length > 24 ? s.slice(0, 24) + '…' : s;
+    }
+    return '';
+}
+
+/** 列出 workflows 目录下的已保存工作流文件（单用户模式可直接读；多用户模式会失败） */
+async function lieChuComfyUiWenJian(base) {
+    const lianJie = base + '/userdata?dir=workflows&recurse=true&split=false&full_info=true';
+    const { shuJu } = await qingQiuJson(lianJie, { method: 'GET', headers: { Accept: 'application/json' } }, 8000);
+    const arr = Array.isArray(shuJu) ? shuJu : Array.isArray(shuJu?.files) ? shuJu.files : [];
+    return arr
+        .map((f) =>
+            typeof f === 'string'
+                ? { path: f, modified: 0 }
+                : { path: String(f?.path || f?.name || ''), modified: Number(f?.modified) || 0 }
+        )
+        .filter((f) => f.path);
+}
+
+/** 判断 ComfyUI 是否开了多用户模式（/users 返回用户表且没有 default） */
+async function shiDuoYongHu(base) {
+    try {
+        const res = await fetch(base + '/users', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (!res.ok) return false;
+        const j = JSON.parse(await res.text());
+        const users = j?.users;
+        return !!users && typeof users === 'object' && !Array.isArray(users) && Object.keys(users).length > 0 && !('default' in users);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * 列出 ComfyUI 里能拿到的工作流候选：
+ *   ① 最近执行（/history，API 格式，跨域可读）—— 最接近「当前正在使用的工作流」
+ *   ② 已保存的工作流文件（/userdata?dir=workflows，单用户模式可读；多用户模式浏览器跨域读不到）
+ * @returns {Promise<{houXuan:Array<object>, tiShi:string}>}
+ *   houXuan 项：
+ *     history → { id, laiYuan:'history', ming, tiShiCi, jieDianShu, shiJian, gongZuoLiu }
+ *     file    → { id, laiYuan:'file', ming, luJing, shiJian, jieDianShu:0 }
+ */
+export async function lieChuComfyUiGongZuoLiu({ wangZhi = '', zuiDuo = 12 } = {}) {
+    const base = chongZhengWangZhi('local', wangZhi);
+    if (!base) throw new Error('请先填写网址');
+
+    const houXuan = [];
+    const tiShiLie = [];
+
+    // ① 最近执行
+    try {
+        const { shuJu } = await qingQiuJson(
+            base + '/history?max_items=30',
+            { method: 'GET', headers: { Accept: 'application/json' } },
+            8000
+        );
+        const items = Object.entries(shuJu || {})
+            .map(([pid, it]) => {
+                const p = it?.prompt;
+                const api = Array.isArray(p) ? p[2] : null;
+                const ts = Number(Array.isArray(p) ? p[3]?.create_time : it?.extra_data?.create_time) || 0;
+                return { pid, api, ts, seq: Number(Array.isArray(p) ? p[0] : 0) || 0 };
+            })
+            .filter((x) => x.api && typeof x.api === 'object' && !Array.isArray(x.api))
+            .sort((a, b) => b.ts - a.ts || b.seq - a.seq);
+
+        const yiJian = new Set();
+        let n = 0;
+        for (const it of items) {
+            const jian = JSON.stringify(it.api);
+            if (yiJian.has(jian)) continue;
+            yiJian.add(jian);
+            const jieDianShu = Object.values(it.api).filter((x) => x && typeof x.class_type === 'string').length;
+            if (!jieDianShu) continue;
+            houXuan.push({
+                id: 'history:' + it.pid,
+                laiYuan: 'history',
+                ming: '最近执行 · ' + (shiJianWen(it.ts) || '未知时间'),
+                tiShiCi: zhaiTiShiCi(it.api),
+                jieDianShu,
+                shiJian: it.ts,
+                gongZuoLiu: it.api,
+            });
+            if (++n >= zuiDuo) break;
+        }
+    } catch (err) {
+        tiShiLie.push('读取最近执行记录失败：' + cuoWenZi(err));
+    }
+
+    // ② 已保存的工作流文件
+    try {
+        const wenJian = await lieChuComfyUiWenJian(base);
+        for (const f of wenJian.sort((a, b) => (b.modified || 0) - (a.modified || 0))) {
+            if (!/\.json$/i.test(f.path)) continue;
+            const ming = f.path.replace(/\.json$/i, '');
+            houXuan.push({
+                id: 'file:' + f.path,
+                laiYuan: 'file',
+                ming,
+                luJing: f.path,
+                shiJian: Number(f.modified) || 0,
+                jieDianShu: 0,
+            });
+        }
+    } catch (err) {
+        const msg = String(err?.message || err || '');
+        if (/HTTP (500|403|401)/i.test(msg) && (await shiDuoYongHu(base))) {
+            tiShiLie.push('已保存的工作流读不到（ComfyUI 开了多用户模式，浏览器跨域发不了用户标识），只列出最近执行的工作流');
+        } else {
+            tiShiLie.push('读取已保存的工作流失败：' + cuoWenZi(err));
+        }
+    }
+
+    return { houXuan, tiShi: tiShiLie.join('；') };
+}
+
+/** 读已保存的工作流文件内容（界面格式或 API 格式的 JSON） */
+export async function duQuComfyUiGongZuoLiuWenJian({ wangZhi = '', luJing = '' } = {}) {
+    const base = chongZhengWangZhi('local', wangZhi);
+    if (!base) throw new Error('请先填写网址');
+    const rel = /^workflows\//i.test(luJing) ? luJing : 'workflows/' + String(luJing || '').replace(/^\/+/, '');
+    const { shuJu } = await qingQiuJson(
+        base + '/userdata/' + encodeURIComponent(rel),
+        { method: 'GET', headers: { Accept: 'application/json' } },
+        15000
+    );
+    return shuJu;
+}
+
+/** 拉 ComfyUI 整份节点定义（/object_info），界面格式工作流转 API 格式时要用 */
+export async function huoQuComfyUiObjectInfo({ wangZhi = '' } = {}) {
+    const base = chongZhengWangZhi('local', wangZhi);
+    if (!base) throw new Error('请先填写网址');
+    const { shuJu } = await qingQiuJson(
+        base + '/object_info',
+        { method: 'GET', headers: { Accept: 'application/json' } },
+        15000
+    );
+    if (!shuJu || typeof shuJu !== 'object' || Array.isArray(shuJu)) {
+        throw new Error('ComfyUI 节点定义格式不对（/object_info）');
+    }
+    return shuJu;
 }
 
 /* ---------------- 网址整理 ---------------- */

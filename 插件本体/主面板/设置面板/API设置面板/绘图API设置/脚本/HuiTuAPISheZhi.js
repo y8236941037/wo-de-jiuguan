@@ -9,11 +9,12 @@
  *                    本地不需要密钥（不显示密钥输入框）
  *                    · ComfyUI：不填「模型列表 / 模型名称」，改成两个区域：
  *                        ① 尺寸设置：宽 × 高（写进工作流的 EmptyLatentImage）
- *                        ② 工作流参数：识别工作流里所有可调参数，分组显示——
- *                           提示词（正向/负向，多行文本）、采样参数（seed/steps/cfg/采样器/调度器…）、
- *                           尺寸/批量、模型（Checkpoint/VAE/CLIP/LoRA…下拉）、其他参数；
- *                           点「读取节点选项」从 ComfyUI 拉各节点可选的值；不导入工作流时按内置默认工作流显示
- *                      工作流行仍可导入 ComfyUI「Save (API Format)」导出的 JSON
+ *                        ② 工作流参数：按节点聚合——一个节点一张卡片（同一节点的模型 / 权重类型 /
+ *                           采样参数 / 提示词都放在同一张卡片里），点「读取节点选项」从 ComfyUI 拉
+ *                           各节点可选的值；不导入工作流时按内置默认工作流显示
+ *                      网址上方有「检测」按钮：自动探测正在运行的 ComfyUI 网址，并列出最近执行 /
+ *                      已保存的工作流；有多个时弹出选择浮层让用户挑一个导入
+ *                      工作流行仍可导入工作流 JSON（API 格式直接读；界面格式在填了网址时自动转换）
  *                      生图走 /prompt → /history → /view
  *                    · SD WebUI：走 /sdapi/v1/txt2img（仍用 模型列表 / 模型名称）
  *                    · 其他：本地 OpenAI 兼容网关（/v1/images/generations，仍用 模型列表 / 模型名称）
@@ -40,11 +41,18 @@ import {
     houDuanId,
     huoQuHuiTuMoXing,
     huoQuComfyUiJieDianKeXuan,
+    jianCeComfyUi,
+    lieChuComfyUiGongZuoLiu,
+    duQuComfyUiGongZuoLiuWenJian,
+    huoQuComfyUiObjectInfo,
+    shiJianWen,
     ceShiHuiTu as qingQiuCeShi,
 } from './HuiTuQingQiu.js';
 import {
     MO_REN_GONG_ZUO_LIU,
     jieXiGongZuoLiu,
+    shiJieMianGongZuoLiu,
+    zhuanHuanJieMianGongZuoLiu,
     xuLieHuaGongZuoLiu,
     zhaoKeTiaoJieCanShu,
     zhaoKeTiaoJieDian,
@@ -124,6 +132,9 @@ let jieDianTiaoZheng = {};
 let jieDianKeXuan = {};
 let jieDianYiDuQu = false;
 let jieDianJiaZaiZhong = false;
+
+/** 检测中标记（防止连点） */
+let jianCeZhong = false;
 
 /** 模型列表状态 */
 let moXingLieBiao = [];
@@ -216,9 +227,16 @@ function build() {
                 ).join('')}
             </div>
             <div class="wdjg-body wdjg-ht-body">
-                <div class="wdjg-ht-field">
-                    <label class="wdjg-ht-label" for="wdjg-ht-url">网址</label>
+                <div class="wdjg-ht-field" id="wdjg-ht-url-field">
+                    <div class="wdjg-ht-node-bar">
+                        <label class="wdjg-ht-label" for="wdjg-ht-url">网址</label>
+                        <button type="button" class="wdjg-ht-wf-btn wdjg-ht-detect-btn" data-act="detect" id="wdjg-ht-detect"
+                            title="自动识别正在运行的 ComfyUI 网址和当前使用的工作流">
+                            <i class="fa-solid fa-satellite-dish"></i>&nbsp;检测
+                        </button>
+                    </div>
                     <input type="text" class="wdjg-ht-input" id="wdjg-ht-url" placeholder="网址输入" spellcheck="false" autocomplete="off">
+                    <div class="wdjg-ht-hint wdjg-ht-hidden" id="wdjg-ht-detect-hint"></div>
                 </div>
                 <div class="wdjg-ht-field" id="wdjg-ht-key-field">
                     <label class="wdjg-ht-label" for="wdjg-ht-key">密钥</label>
@@ -291,6 +309,8 @@ function build() {
         sub: winEl.querySelector('#wdjg-ht-sub'),
         tabs: winEl.querySelector('#wdjg-ht-tabs'),
         url: winEl.querySelector('#wdjg-ht-url'),
+        detectBtn: winEl.querySelector('#wdjg-ht-detect'),
+        detectHint: winEl.querySelector('#wdjg-ht-detect-hint'),
         key: winEl.querySelector('#wdjg-ht-key'),
         keyField: winEl.querySelector('#wdjg-ht-key-field'),
         wfField: winEl.querySelector('#wdjg-ht-wf-field'),
@@ -320,6 +340,9 @@ function build() {
         const btn = e.target.closest('.wdjg-ht-tab');
         if (btn) qieHuanHouDuan(btn.dataset.hd);
     });
+
+    // ---- 检测：自动识别 ComfyUI 网址 + 当前工作流 ----
+    els.detectBtn.addEventListener('click', dianJianCe);
 
     // ---- 导入 ComfyUI 工作流 ----
     els.wfBtn.addEventListener('click', () => {
@@ -439,6 +462,10 @@ function yingYongLeiXing() {
     els.tabs.classList.toggle('wdjg-ht-hidden', !isLocal);
     // 密钥：本地绘图不需要，直接不显示
     els.keyField.classList.toggle('wdjg-ht-hidden', isLocal);
+    // 检测按钮：只有 ComfyUI 才有（自动识别 ComfyUI 网址 + 工作流）
+    els.detectBtn?.classList.toggle('wdjg-ht-hidden', !isComfy);
+    if (!isComfy) els.detectHint?.classList.add('wdjg-ht-hidden');
+    else if (els.detectHint?.textContent) els.detectHint.classList.remove('wdjg-ht-hidden');
     // 工作流 / 尺寸 / 工作流节点：只有本地 ComfyUI 才有
     els.wfField.classList.toggle('wdjg-ht-hidden', !isComfy);
     els.sizeField.classList.toggle('wdjg-ht-hidden', !isComfy);
@@ -514,6 +541,181 @@ function qingKongShuRu() {
     gengXinGongZuoLiuXianShi();
 }
 
+/* ---------------- 检测：识别 ComfyUI 网址 + 当前工作流 ---------------- */
+
+function detectTishi(wenBen, zhuangTai) {
+    if (!els.detectHint) return;
+    if (!wenBen) {
+        els.detectHint.textContent = '';
+        els.detectHint.className = 'wdjg-ht-hint wdjg-ht-hidden';
+        return;
+    }
+    els.detectHint.textContent = wenBen;
+    els.detectHint.className = 'wdjg-ht-hint' + (zhuangTai ? ' ' + zhuangTai : '');
+}
+
+/** 把解析好的工作流套进面板（清掉旧调整、回填尺寸、重画参数、自动读节点选项） */
+function yingYongGongZuoLiu(jieGuo, ming) {
+    gongZuoLiuRef = { mingCheng: ming, ...jieGuo };
+    // 换工作流：旧的节点调整 / 可选模型作废，尺寸按新工作流的 EmptyLatentImage 回填
+    jieDianTiaoZheng = {};
+    jieDianKeXuan = {};
+    jieDianYiDuQu = false;
+    jieDianJiaZaiZhong = false;
+    chiCunRef = quChiCun(jieGuo.gongZuoLiu);
+    tongBuChiCunShuRu();
+    xuanRanJieDianLieBiao();
+    gengXinChiCunTishi();
+    gengXinGongZuoLiuXianShi();
+    jieDianTishi('已导入工作流，可点「读取节点选项」拉取各节点可选模型', '');
+    ziDongDuQu();
+}
+
+/** 点「检测」：探测 ComfyUI 网址 → 列出最近执行 / 已保存的工作流 → 单个直接导入，多个弹选择浮层 */
+async function dianJianCe() {
+    if (jianCeZhong) return;
+    jianCeZhong = true;
+    const btn = els.detectBtn;
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '检测中…';
+    }
+    detectTishi('正在探测正在运行的 ComfyUI 网址…', 'loading');
+    try {
+        const jc = await jianCeComfyUi({ wangZhi: els.url?.value.trim() || '' });
+        if (!winEl || !els.url) return;
+        els.url.value = jc.wangZhi;
+        // 网址变了：旧的节点选项作废，等新工作流导入后重读
+        jieDianKeXuan = {};
+        jieDianYiDuQu = false;
+        const ban = jc.xiTong?.comfyui_version ? ' v' + jc.xiTong.comfyui_version : '';
+        detectTishi(`已连接 ComfyUI${ban}：${jc.wangZhi}，正在读取工作流…`, 'loading');
+
+        const { houXuan, tiShi } = await lieChuComfyUiGongZuoLiu({ wangZhi: jc.wangZhi });
+        if (!winEl || !els.url) return;
+        if (!houXuan.length) {
+            detectTishi(tiShi || '已连接 ComfyUI，但没有找到最近执行或已保存的工作流，请手动导入工作流', 'err');
+            ctxRef.toast?.(`已检测到 ComfyUI${ban}，但没有可导入的工作流`);
+            return;
+        }
+        if (houXuan.length === 1) {
+            await xuanZeGongZuoLiu(houXuan[0]);
+            return;
+        }
+        detectTishi(`已连接 ComfyUI${ban}，找到 ${houXuan.length} 个工作流`, 'ok');
+        tanChuGongZuoLiuXuanZe(houXuan, tiShi);
+    } catch (err) {
+        if (els.detectHint) detectTishi(cuoWenZi(err), 'err');
+    } finally {
+        jianCeZhong = false;
+        if (els.detectBtn) {
+            els.detectBtn.disabled = false;
+            els.detectBtn.innerHTML = '<i class="fa-solid fa-satellite-dish"></i>&nbsp;检测';
+        }
+    }
+}
+
+/** 选中一个候选工作流：文件先读内容（界面格式自动转 API 格式），再套进面板 */
+async function xuanZeGongZuoLiu(item) {
+    const wangZhi = els.url?.value.trim() || '';
+    let gongZuoLiu = item.gongZuoLiu || null;
+    const ming = item.ming || '工作流';
+
+    if (item.laiYuan === 'file') {
+        detectTishi(`正在读取工作流「${ming}」…`, 'loading');
+        const yuan = await duQuComfyUiGongZuoLiuWenJian({ wangZhi, luJing: item.luJing });
+        if (shiJieMianGongZuoLiu(yuan)) {
+            detectTishi('界面格式工作流，正在转换成 API 格式…', 'loading');
+            let objectInfo = null;
+            try {
+                objectInfo = await huoQuComfyUiObjectInfo({ wangZhi });
+            } catch {
+                /* 拿不到节点定义就让下面的转换报错 */
+            }
+            gongZuoLiu = zhuanHuanJieMianGongZuoLiu(yuan, objectInfo || {});
+        } else {
+            gongZuoLiu = yuan;
+        }
+    }
+
+    const jieGuo = jieXiGongZuoLiu(gongZuoLiu);
+    if (!winEl) return false;
+    yingYongGongZuoLiu(jieGuo, ming);
+    detectTishi(`已导入：${ming}（${jieGuo.jieDianShu} 个节点）`, 'ok');
+    ctxRef.toast?.(`已导入工作流「${ming}」（${jieGuo.jieDianShu} 个节点）`);
+    return true;
+}
+
+/** 多个工作流时的选择浮层（场景界面） */
+function tanChuGongZuoLiuXuanZe(houXuan, tiShi) {
+    if (!winEl) return;
+    winEl.querySelector('.wdjg-ht-pick-mask')?.remove();
+    const mask = document.createElement('div');
+    mask.className = 'wdjg-ht-pick-mask';
+    mask.innerHTML = `
+        <div class="wdjg-ht-pick-panel" role="dialog" aria-label="选择工作流">
+            <div class="wdjg-ht-pick-head">
+                <div class="wdjg-ht-pick-title">选择工作流（${houXuan.length}）</div>
+                <div class="wdjg-ht-pick-sub">${escapeHtml(tiShi || '检测到多个工作流，选一个导入面板')}</div>
+            </div>
+            <div class="wdjg-ht-pick-list"></div>
+            <div class="wdjg-ht-pick-foot">
+                <button type="button" class="wdjg-ht-btn" data-act="cancel">取消</button>
+            </div>
+        </div>
+    `;
+    const list = mask.querySelector('.wdjg-ht-pick-list');
+
+    const qiTa = (disabled) => list.querySelectorAll('.wdjg-ht-pick-item').forEach((b) => (b.disabled = disabled));
+
+    for (const item of houXuan) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wdjg-ht-pick-item';
+        btn.dataset.id = item.id;
+        btn.dataset.laiYuan = item.laiYuan;
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'wdjg-ht-pick-name';
+        nameEl.textContent = item.ming;
+        nameEl.title = item.ming;
+
+        const metaEl = document.createElement('span');
+        metaEl.className = 'wdjg-ht-pick-meta';
+        const bits = [item.laiYuan === 'history' ? '最近执行' : '已保存'];
+        if (item.shiJian) bits.push(shiJianWen(item.shiJian));
+        if (item.jieDianShu) bits.push(item.jieDianShu + ' 个节点');
+        if (item.tiShiCi) bits.push(item.tiShiCi);
+        metaEl.textContent = bits.filter(Boolean).join(' · ');
+        metaEl.title = metaEl.textContent;
+
+        btn.appendChild(nameEl);
+        btn.appendChild(metaEl);
+        btn.addEventListener('click', async () => {
+            if (btn.disabled) return;
+            qiTa(true);
+            btn.classList.add('loading');
+            try {
+                const ok = await xuanZeGongZuoLiu(item);
+                if (ok !== false) mask.remove();
+                else {
+                    qiTa(false);
+                    btn.classList.remove('loading');
+                }
+            } catch (err) {
+                ctxRef.toast?.('导入失败：' + (err?.message || err));
+                detectTishi('导入失败：' + cuoWenZi(err), 'err');
+                qiTa(false);
+                btn.classList.remove('loading');
+            }
+        });
+        list.appendChild(btn);
+    }
+
+    mask.querySelector('[data-act="cancel"]').addEventListener('click', () => mask.remove());
+    winEl.querySelector('.wdjg-zoom').appendChild(mask);
+}
+
 /* ---------------- ComfyUI 工作流 ---------------- */
 
 /** 当前 ComfyUI 工作流对象（没导入返回 null → 各函数内部按内置默认工作流处理） */
@@ -545,21 +747,36 @@ async function onWenJianXuanZe(e) {
     if (!file) return;
     try {
         const wenBen = await file.text();
-        const jieGuo = jieXiGongZuoLiu(wenBen);
-        gongZuoLiuRef = { mingCheng: file.name, ...jieGuo };
-        // 换工作流：旧的节点调整 / 可选模型作废，尺寸按新工作流的 EmptyLatentImage 回填
-        jieDianTiaoZheng = {};
-        jieDianKeXuan = {};
-        jieDianYiDuQu = false;
-        jieDianJiaZaiZhong = false;
-        chiCunRef = quChiCun(jieGuo.gongZuoLiu);
-        tongBuChiCunShuRu();
-        xuanRanJieDianLieBiao();
-        gengXinChiCunTishi();
-        gengXinGongZuoLiuXianShi();
-        jieDianTishi('已导入工作流，可点「读取节点选项」拉取各节点可选模型', '');
-        ziDongDuQu();
-        ctxRef.toast?.(`已导入工作流「${file.name}」（${jieGuo.jieDianShu} 个节点）`);
+        let jieGuo;
+        let yiZhuanHuan = false;
+        try {
+            jieGuo = jieXiGongZuoLiu(wenBen);
+        } catch (err) {
+            // 界面格式（ComfyUI 里直接「保存」出来的）：填了网址就拉节点定义自动转成 API 格式
+            let yuan = null;
+            try {
+                yuan = JSON.parse(wenBen);
+            } catch {
+                /* 不是 JSON：按原错误提示 */
+            }
+            const wangZhi = els.url?.value.trim() || '';
+            if (!shiJieMianGongZuoLiu(yuan) || !wangZhi) throw err;
+            let objectInfo = null;
+            try {
+                objectInfo = await huoQuComfyUiObjectInfo({ wangZhi });
+            } catch {
+                /* 拿不到节点定义就按原错误提示 */
+            }
+            if (!objectInfo) throw err;
+            const api = zhuanHuanJieMianGongZuoLiu(yuan, objectInfo);
+            jieGuo = jieXiGongZuoLiu(api);
+            yiZhuanHuan = true;
+        }
+        if (!winEl) return;
+        yingYongGongZuoLiu(jieGuo, file.name);
+        ctxRef.toast?.(
+            `已导入工作流「${file.name}」（${jieGuo.jieDianShu} 个节点${yiZhuanHuan ? '，界面格式已自动转换' : ''}）`
+        );
     } catch (err) {
         ctxRef.toast?.('导入失败：' + (err?.message || err));
     }
@@ -609,7 +826,10 @@ function dangQianCanShuZhi(j) {
     return gai !== undefined ? gai : j.zhi;
 }
 
-/** 按当前工作流重画「工作流参数」列表：分组 → 节点卡片 → 对应控件 */
+/** 节点归属哪个分组：按节点里参数的类别优先级决定（整张卡片只放一个组，不拆开） */
+const JIE_DIAN_ZU_YOU_XIAN = ['tishi', 'caiji', 'moxing', 'chicun', 'qita'];
+
+/** 按当前工作流重画「工作流参数」列表：分组 → 节点卡片（一个节点一张卡片，卡片内逐行参数） */
 function xuanRanJieDianLieBiao() {
     if (!els.nodeList) return;
     const canShu = zhaoKeTiaoJieCanShu(dangQianGongZuoLiu());
@@ -623,9 +843,23 @@ function xuanRanJieDianLieBiao() {
         return;
     }
 
+    // 按节点聚合：同一节点的所有参数（例如 UNetLoader 的模型 + 权重类型、CLIPLoader 的 CLIP + 类型）
+    // 都放进同一张卡片，不再按参数类别拆到不同分组里
+    const jieDianMap = new Map();
+    for (const j of canShu) {
+        if (!jieDianMap.has(j.id)) {
+            jieDianMap.set(j.id, { id: j.id, classType: j.classType, biaoTi: j.biaoTi, items: [] });
+        }
+        jieDianMap.get(j.id).items.push(j);
+    }
+    for (const card of jieDianMap.values()) {
+        const qunJi = new Set(card.items.map((x) => x.qun));
+        card.qun = JIE_DIAN_ZU_YOU_XIAN.find((q) => qunJi.has(q)) || 'qita';
+    }
+
     for (const zu of CAN_SHU_FEN_ZU) {
-        const lie = canShu.filter((x) => x.qun === zu.id);
-        if (!lie.length) continue;
+        const cards = [...jieDianMap.values()].filter((c) => c.qun === zu.id);
+        if (!cards.length) continue;
 
         const group = document.createElement('div');
         group.className = 'wdjg-ht-node-group';
@@ -635,14 +869,8 @@ function xuanRanJieDianLieBiao() {
         gt.textContent = zu.wen;
         group.appendChild(gt);
 
-        // 组内按节点聚合：一个节点一张卡片，卡片里逐行放参数
-        const jieDianMap = new Map();
-        for (const j of lie) {
-            if (!jieDianMap.has(j.id)) jieDianMap.set(j.id, { info: j, items: [] });
-            jieDianMap.get(j.id).items.push(j);
-        }
-
-        for (const [id, { info, items }] of jieDianMap) {
+        for (const cardInfo of cards) {
+            const { id, items } = cardInfo;
             const dan = items.length === 1;
             const card = document.createElement('div');
             card.className = 'wdjg-ht-node';
@@ -653,13 +881,12 @@ function xuanRanJieDianLieBiao() {
 
             const ming = document.createElement('span');
             ming.className = 'wdjg-ht-node-name';
-            ming.title = `#${id} ${info.classType}${info.biaoTi ? '（' + info.biaoTi + '）' : ''}`;
-            // 卡片标题用节点自带的标题 / 类型名，中文标签（正向提示词 / 检查点 …）放右侧 tag
-            ming.textContent = `#${id} ${info.biaoTi || info.classType}`;
-            if (info.biaoTi && info.biaoTi !== info.classType) {
+            ming.title = `#${id} ${cardInfo.classType}${cardInfo.biaoTi ? '（' + cardInfo.biaoTi + '）' : ''}`;
+            ming.textContent = `#${id} ${cardInfo.biaoTi || cardInfo.classType}`;
+            if (cardInfo.biaoTi && cardInfo.biaoTi !== cardInfo.classType) {
                 const cls = document.createElement('span');
                 cls.className = 'wdjg-ht-node-class';
-                cls.textContent = info.classType;
+                cls.textContent = cardInfo.classType;
                 ming.appendChild(cls);
             }
             title.appendChild(ming);
@@ -667,7 +894,7 @@ function xuanRanJieDianLieBiao() {
             if (dan) {
                 const tag = document.createElement('span');
                 tag.className = 'wdjg-ht-node-tag';
-                tag.textContent = info.biaoQian;
+                tag.textContent = items[0].biaoQian;
                 title.appendChild(tag);
             }
             card.appendChild(title);
@@ -897,6 +1124,8 @@ export function xiaoHuiHuiTuAPISheZhi() {
     jieDianKeXuan = {};
     jieDianYiDuQu = false;
     jieDianJiaZaiZhong = false;
+    jianCeZhong = false;
+    detectTishi('', '');
     houDuanRef = 'comfyui';
     moXingLieBiao = [];
     moXingYiLaQu = false;
@@ -1014,6 +1243,8 @@ function huiTian(api) {
     jieDianKeXuan = {};
     jieDianYiDuQu = false;
     jieDianJiaZaiZhong = false;
+    jianCeZhong = false;
+    detectTishi('', '');
 
     if (api.gongZuoLiu) {
         try {
