@@ -10,7 +10,7 @@
     position: relative;
 }
 
-/* 按类型 / 后端隐藏的字段（本地绘图：隐藏密钥；非 ComfyUI：隐藏工作流） */
+/* 按类型 / 后端隐藏的字段（本地绘图：隐藏密钥；ComfyUI：隐藏模型列表/模型名称） */
 .wdjg-ht-hidden {
     display: none !important;
 }
@@ -61,6 +61,11 @@
     gap: 8px;
     padding-top: 14px;
     padding-bottom: 14px;
+}
+
+/* 字段一律不压缩：内容多了让 .wdjg-body 自己滚动，避免节点列表 / 按钮叠在一起 */
+.wdjg-ht-body > * {
+    flex: 0 0 auto;
 }
 
 /* ---------- 字段 ---------- */
@@ -305,6 +310,148 @@
 
 .wdjg-ht-wf-btn:active {
     transform: scale(0.96);
+}
+
+/* ---------- ComfyUI 尺寸（宽 × 高） ---------- */
+.wdjg-ht-size-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wdjg-ht-size-input {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+}
+
+.wdjg-ht-size-input::-webkit-outer-spin-button,
+.wdjg-ht-size-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.wdjg-ht-size-x {
+    flex: 0 0 auto;
+    color: rgba(243, 226, 198, 0.5);
+    font-size: 13px;
+}
+
+/* ---------- ComfyUI 工作流节点调整 ---------- */
+.wdjg-ht-node-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wdjg-ht-node-refresh {
+    padding: 4px 9px;
+    font-size: 11.5px;
+}
+
+.wdjg-ht-node-refresh:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.wdjg-ht-node-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 205px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.wdjg-ht-node-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wdjg-ht-node-list::-webkit-scrollbar-thumb {
+    background: rgba(226, 170, 74, 0.3);
+    border-radius: 3px;
+}
+
+.wdjg-ht-node {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(226, 170, 74, 0.18);
+    background: rgba(0, 0, 0, 0.24);
+}
+
+.wdjg-ht-node-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: rgba(243, 226, 198, 0.72);
+}
+
+.wdjg-ht-node-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #ffe6bd;
+}
+
+.wdjg-ht-node-class {
+    margin-left: 5px;
+    color: rgba(243, 226, 198, 0.4);
+    font-size: 10px;
+}
+
+.wdjg-ht-node-tag {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(240, 180, 90, 0.35);
+    background: rgba(240, 180, 90, 0.12);
+    color: #ffd9a0;
+    font-size: 10px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.wdjg-ht-node-select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(226, 170, 74, 0.28);
+    background: rgba(0, 0, 0, 0.4);
+    color: #ffe6bd;
+    font-size: 12px;
+    font-family: inherit;
+    line-height: 1.4;
+    outline: none;
+    cursor: pointer;
+}
+
+.wdjg-ht-node-select option {
+    background: #1a0f07;
+    color: #ffe6bd;
+}
+
+.wdjg-ht-node-select:focus {
+    border-color: rgba(255, 200, 110, 0.75);
+    box-shadow: 0 0 0 2px rgba(240, 180, 90, 0.14);
+}
+
+.wdjg-ht-node-empty {
+    padding: 8px 9px;
+    border-radius: 8px;
+    border: 1px dashed rgba(226, 170, 74, 0.25);
+    color: rgba(243, 226, 198, 0.45);
+    font-size: 11px;
+    line-height: 1.5;
 }
 
 /* ---------- 按钮 ---------- */

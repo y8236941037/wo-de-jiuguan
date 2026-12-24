@@ -6,6 +6,21 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0009 · v0.4.3 ComfyUI 面板重做（尺寸 + 工作流节点）
+
+- **ComfyUI 去掉「模型列表 / 模型名称」**，改成两个区域：
+  - **尺寸**：宽 × 高两个数字输入（默认 512×512，范围 64~4096），生图时写进工作流的 `EmptyLatentImage`；工作流没有该节点时会红字提示尺寸不生效
+  - **工作流节点**：读取当前工作流（没导入就用内置默认工作流），自动识别里面的模型节点并逐行列出
+    - 识别节点名（`#节点id` + 节点类型，有 `_meta.title` 时优先显示标题）与中文标签（检查点 / VAE / CLIP / LoRA / UNet / ControlNet / 模型 / 风格模型 / GLIGEN / 超网络 / IPAdapter）
+    - 只认字符串值的输入（`ckpt_name`、`vae_name`、`clip_name`、`clip_name1/2/3`、`lora_name`、`unet_name`、`control_net_name` 等），像 `VAEDecode.vae` 这种连线不算
+    - 「读取节点模型」从 ComfyUI 拉各节点可选模型（先 `/object_info/<节点类型>`，404 退到整份 `/object_info`，兼容 `[[…]]` 与 `COMBO` 两种格式），下拉选择即可；网址填完离开输入框、导入工作流、打开已保存方案时会自动读一次
+  - 节点调整、尺寸在保存 / 应用时写进工作流 JSON（保留 `{{prompt}}` 占位符），档案格式不变；`settings.huiTuApi` 额外带上 `chiCun`
+  - 旧本地方案只有模型名没有工作流时，双击回填会自动填进默认工作流的 Checkpoint 节点
+- **SD WebUI / 其他**两个标签仍用「模型列表 / 模型名称」
+- 新增 `GongZuoLiu.js` 导出：`MO_XING_SHU_RU`、`zhaoKeTiaoJieDian`、`quChiCun`、`quMoXing`；`tianChongGongZuoLiu` 支持 `jieDianTiaoZheng`，且 `tiShiCi` 为空时不再抹掉 `{{prompt}}`、`chiCun` 为空时不再覆盖原尺寸
+- `HuiTuQingQiu.js` 新增 `huoQuComfyUiJieDianKeXuan`；`shengTu` / `ceShiHuiTu` 支持 `jieDianTiaoZheng` 与 `chiCun`（ComfyUI 留空 = 用工作流原尺寸）
+- 窗口基准 480×720；字段不压缩，内容多了由主体区域滚动
+
 ### 0008 · v0.4.2 本地绘图重做（ComfyUI / SD WebUI / 其他）
 
 - **窗口标题随类型变**：本地绘图显示「本地绘图」、中转站「中转站」、官方「官方」（不再统一叫「绘图 API 设置」）
@@ -212,9 +227,9 @@ wo-de-jiuguan/
     │           │   ├── 脚本/YuYanAPISheZhi.js
     │           │   └── 外观/YuYanAPISheZhi.css
     │           ├── 绘图API设置/
-    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方）
-    │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 生图 / 测试（纯逻辑，含 ComfyUI）
-    │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 填充（纯逻辑）
+    │           │   ├── 脚本/HuiTuAPISheZhi.js   绘图设置面板（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 节点调整）
+    │           │   ├── 脚本/HuiTuQingQiu.js     绘图请求：拉模型 / 拉节点可选模型 / 生图 / 测试（纯逻辑，含 ComfyUI）
+    │           │   ├── 脚本/GongZuoLiu.js       ComfyUI 工作流解析 / 节点识别 / 尺寸读取 / 填充（纯逻辑）
     │           │   ├── 脚本/HuiTuYingYong.js    绘图「应用选择」弹窗 + 应用到插件
     │           │   ├── 外观/HuiTuAPISheZhi.css
     │           │   └── 外观/HuiTuYingYong.css
@@ -251,9 +266,9 @@ wo-de-jiuguan/
 | Zhu-ChuangKou | 主面板（开始面板） |
 | SheZhi-ChuangKou | 设置面板 |
 | YuYanAPISheZhi | 语言 API 设置 |
-| HuiTuAPISheZhi | 绘图设置（本地绘图三标签 / 中转站 / 官方） |
-| HuiTuQingQiu | 绘图请求（拉模型 / 生图 / 测试，含 ComfyUI） |
-| GongZuoLiu | ComfyUI 工作流（解析 / 填充 / 默认工作流） |
+| HuiTuAPISheZhi | 绘图设置（本地绘图三标签 / 中转站 / 官方；ComfyUI 尺寸 + 节点调整） |
+| HuiTuQingQiu | 绘图请求（拉模型 / 拉节点可选模型 / 生图 / 测试，含 ComfyUI） |
+| GongZuoLiu | ComfyUI 工作流（解析 / 节点识别 / 尺寸读取 / 填充 / 默认工作流） |
 | HuiTuYingYong | 绘图应用选择 |
 | YuYanAPIKu | API 库（语言 API 库 1 个标签页 / 绘图 API 库 3 个标签页） |
 | APIDangAn | API 档案 |

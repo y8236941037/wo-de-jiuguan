@@ -13,6 +13,7 @@
  *   HOU_DUAN                         本地绘图后端 id → 中文名（ComfyUI / SD WebUI / 其他）
  *   houDuanId(中文名或id)             → 后端 id
  *   huoQuHuiTuMoXing({...})          拉模型列表 → string[]
+ *   huoQuComfyUiJieDianKeXuan({...}) 拉 ComfyUI 各节点（Checkpoint/VAE/CLIP…）可选模型
  *   shengTu({...})                   生成图片 → { tuUrl, moShi, yuanWen }
  *   ceShiHuiTu({...})                测试绘图（发一张小图）
  *
@@ -177,6 +178,86 @@ function jieXiComfyUiMoXing(shuJu) {
     return lie.filter((x) => typeof x === 'string');
 }
 
+/**
+ * 拉取 ComfyUI 工作流里可调整节点（Checkpoint / VAE / CLIP / LoRA …）的可选模型
+ * 先按节点类型请求 /object_info/<class_type>，拿不到再退到整份 /object_info（只拉一次）
+ * @param {{wangZhi:string, jieDian:Array<{classType:string, input:string}>}} opt
+ * @returns {Promise<Object<string, Object<string, string[]>>>}  { 节点类型: { 输入名: [可选值…] } }
+ */
+export async function huoQuComfyUiJieDianKeXuan({ wangZhi = '', jieDian = [] } = {}) {
+    const base = chongZhengWangZhi('local', wangZhi);
+    if (!base) throw new Error('请先填写网址');
+
+    const jieGuo = {};
+    const leiXingLie = [...new Set(jieDian.map((x) => x?.classType).filter(Boolean))];
+    if (!leiXingLie.length) return jieGuo;
+
+    let quanBu = null;
+    let quanBuCuo = null;
+
+    for (const ct of leiXingLie) {
+        let obj = null;
+        try {
+            const res = await fetch(base + '/object_info/' + encodeURIComponent(ct), {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+            });
+            if (res.ok) {
+                const raw = await res.text();
+                try {
+                    obj = JSON.parse(raw);
+                } catch {
+                    obj = null;
+                }
+            }
+        } catch (err) {
+            // 网络错误（跨域 / 网址不通）直接抛
+            throw err;
+        }
+
+        if (!obj) {
+            // 单个节点类型拿不到（旧版 ComfyUI 没这个接口）→ 退到整份 /object_info
+            if (quanBu === null && !quanBuCuo) {
+                try {
+                    const res = await fetch(base + '/object_info', {
+                        method: 'GET',
+                        headers: { Accept: 'application/json' },
+                        cache: 'no-store',
+                    });
+                    const raw = await res.text();
+                    if (!res.ok) throw new Error(`HTTP ${res.status}：${raw.replace(/\s+/g, ' ').slice(0, 100)}`);
+                    try {
+                        quanBu = JSON.parse(raw);
+                    } catch {
+                        throw new Error('返回的不是 JSON（可能是拦截页/错误页）：' + raw.replace(/\s+/g, ' ').slice(0, 80));
+                    }
+                } catch (err) {
+                    quanBuCuo = err;
+                }
+            }
+            if (quanBuCuo) throw quanBuCuo;
+            obj = quanBu;
+        }
+
+        const info = obj?.[ct];
+        const input = { ...(info?.input?.required || {}), ...(info?.input?.optional || {}) };
+        const map = {};
+        for (const [key, val] of Object.entries(input)) {
+            // 常见格式：[[ "a.safetensors", … ], {…}]；新版 ComfyUI：["COMBO", { options: […] }]
+            let lie = [];
+            if (Array.isArray(val)) {
+                if (Array.isArray(val[0])) lie = val[0];
+                else if (val[0] === 'COMBO' && Array.isArray(val[1]?.options)) lie = val[1].options;
+            }
+            lie = lie.filter((x) => typeof x === 'string');
+            if (lie.length) map[key] = lie;
+        }
+        jieGuo[ct] = map;
+    }
+    return jieGuo;
+}
+
 /** 解析模型列表 JSON（OpenAI / Ollama / SD WebUI 都兼容） */
 function jieXiMoXingLieBiao(shuJu) {
     let data = shuJu?.data;
@@ -196,7 +277,16 @@ function jieXiMoXingLieBiao(shuJu) {
  * 测试绘图：发一张图，确认网址 / 密钥 / 模型 / 工作流能用
  * @returns {Promise<{tuUrl:string, moShi:string, yuanWen:any}>}
  */
-export function ceShiHuiTu({ leiXing = 'relay', houDuan = '', wangZhi = '', miYao = '', moXing = '', gongZuoLiu = null } = {}) {
+export function ceShiHuiTu({
+    leiXing = 'relay',
+    houDuan = '',
+    wangZhi = '',
+    miYao = '',
+    moXing = '',
+    gongZuoLiu = null,
+    jieDianTiaoZheng = null,
+    chiCun = '',
+} = {}) {
     return shengTu({
         leiXing,
         houDuan,
@@ -204,8 +294,10 @@ export function ceShiHuiTu({ leiXing = 'relay', houDuan = '', wangZhi = '', miYa
         miYao,
         moXing,
         gongZuoLiu,
+        jieDianTiaoZheng,
         tiShiCi: '一只坐在窗台上的橘猫，水彩风格',
-        chiCun: leiXing === 'local' ? '512x512' : '1024x1024',
+        // ComfyUI 不传尺寸就用工作流里原来的尺寸
+        chiCun: chiCun || (houDuan === 'comfyui' ? '' : leiXing === 'local' ? '512x512' : '1024x1024'),
         shuLiang: 1,
         chaoShiMs: 120000,
     });
@@ -214,9 +306,12 @@ export function ceShiHuiTu({ leiXing = 'relay', houDuan = '', wangZhi = '', miYa
 /**
  * 生成图片
  * @param {{leiXing?:string, houDuan?:string, wangZhi:string, miYao?:string, moXing?:string,
- *          gongZuoLiu?:object|string, tiShiCi?:string, chiCun?:string, shuLiang?:number, chaoShiMs?:number}} opt
+ *          gongZuoLiu?:object|string, jieDianTiaoZheng?:Object<string, Object<string, string>>,
+ *          tiShiCi?:string, chiCun?:string, shuLiang?:number, chaoShiMs?:number}} opt
  *   houDuan：本地绘图的后端（comfyui / sdwebui / other）；不传按老逻辑（先 OpenAI 兼容再 SD WebUI）
  *   gongZuoLiu：ComfyUI 工作流对象（空则用内置默认工作流）
+ *   jieDianTiaoZheng：ComfyUI 节点模型调整 { 节点id: { 输入名: 值 } }
+ *   chiCun：ComfyUI 留空 = 用工作流原来的尺寸；其他接口默认 512x512（本地）/ 1024x1024
  * @returns {Promise<{tuUrl:string, moShi:string, yuanWen:any}>}
  */
 export async function shengTu({
@@ -226,8 +321,9 @@ export async function shengTu({
     miYao = '',
     moXing = '',
     gongZuoLiu = null,
+    jieDianTiaoZheng = null,
     tiShiCi = '一只坐在窗台上的橘猫，水彩风格',
-    chiCun = '1024x1024',
+    chiCun = '',
     shuLiang = 1,
     chaoShiMs = 120000,
 } = {}) {
@@ -242,6 +338,7 @@ export async function shengTu({
             const jieGuo = await faQiComfyUiShengTu(base, {
                 moXing,
                 gongZuoLiu,
+                jieDianTiaoZheng,
                 tiShiCi,
                 chiCun,
                 shuLiang,
@@ -253,6 +350,8 @@ export async function shengTu({
         }
     }
 
+    const chiCunYong = chiCun || (leiXing === 'local' ? '512x512' : '1024x1024');
+
     // SD WebUI：只走 /sdapi/v1/txt2img
     if (houDuan === 'sdwebui') {
         try {
@@ -260,7 +359,7 @@ export async function shengTu({
                 miYao,
                 moXing,
                 tiShiCi,
-                chiCun,
+                chiCun: chiCunYong,
                 shuLiang,
                 chaoShiMs,
             });
@@ -275,7 +374,14 @@ export async function shengTu({
         const cuoLieBiao = [];
         for (const lianJie of shengChengImagesLianJieLieBiao(base)) {
             try {
-                const jieGuo = await faQiOpenAiShengTu(lianJie, { miYao, moXing, tiShiCi, chiCun, shuLiang, chaoShiMs });
+                const jieGuo = await faQiOpenAiShengTu(lianJie, {
+                    miYao,
+                    moXing,
+                    tiShiCi,
+                    chiCun: chiCunYong,
+                    shuLiang,
+                    chaoShiMs,
+                });
                 return { ...jieGuo, moShi: 'openai' };
             } catch (err) {
                 cuoLieBiao.push(err);
@@ -290,7 +396,14 @@ export async function shengTu({
     // ① OpenAI 兼容：{base}/images/generations
     for (const lianJie of shengChengImagesLianJieLieBiao(base)) {
         try {
-            const jieGuo = await faQiOpenAiShengTu(lianJie, { miYao, moXing, tiShiCi, chiCun, shuLiang, chaoShiMs });
+            const jieGuo = await faQiOpenAiShengTu(lianJie, {
+                miYao,
+                moXing,
+                tiShiCi,
+                chiCun: chiCunYong,
+                shuLiang,
+                chaoShiMs,
+            });
             return { ...jieGuo, moShi: 'openai' };
         } catch (err) {
             cuoLieBiao.push(err);
@@ -306,7 +419,7 @@ export async function shengTu({
                 miYao,
                 moXing,
                 tiShiCi,
-                chiCun,
+                chiCun: chiCunYong,
                 shuLiang,
                 chaoShiMs,
             });
@@ -325,8 +438,8 @@ export async function shengTu({
 /**
  * ComfyUI：POST /prompt 提交工作流 → 轮询 /history/{prompt_id} → 拼 /view 图片地址
  */
-async function faQiComfyUiShengTu(base, { moXing, gongZuoLiu, tiShiCi, chiCun, shuLiang, chaoShiMs }) {
-    const wf = tianChongGongZuoLiu(gongZuoLiu, { moXing, tiShiCi, chiCun, shuLiang });
+async function faQiComfyUiShengTu(base, { moXing, gongZuoLiu, jieDianTiaoZheng, tiShiCi, chiCun, shuLiang, chaoShiMs }) {
+    const wf = tianChongGongZuoLiu(gongZuoLiu, { moXing, tiShiCi, chiCun, shuLiang, jieDianTiaoZheng });
     const clientId = 'wdjg-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
     const tou = { 'Content-Type': 'application/json', Accept: 'application/json' };
 

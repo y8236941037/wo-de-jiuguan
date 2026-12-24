@@ -81,6 +81,7 @@ export function yingYongHuiTuDaoChaJian(api = {}, ctx = {}) {
             miYao: String(api.miYao || '').trim(),
             moXing: String(api.moXing || '').trim(),
             gongZuoLiu: String(api.gongZuoLiu || '').trim(),
+            chiCun: String(api.chiCun || '').trim(),
             mingCheng: api.mingCheng || '',
         };
         ctx.persist?.();
