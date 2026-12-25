@@ -23,6 +23,7 @@
  *
  * 以后聊天里真正要生图，也直接 import 这个模块，不要依赖面板 DOM。
  */
+import { faSong } from '../../../../../公共/脚本/KaiFaRiZhi.js';
 import { tianChongGongZuoLiu } from './GongZuoLiu.js';
 
 /** 类型 id → 中文名（档案里的「类型:」字段用这里的中文名） */
@@ -80,7 +81,7 @@ export async function huoQuHuiTuMoXing({ leiXing = 'relay', houDuan = '', wangZh
             const tou = { Accept: 'application/json' };
             if (miYao) tou.Authorization = 'Bearer ' + miYao;
 
-            const res = await fetch(lianJie, { method: 'GET', headers: tou, cache: 'no-store' });
+            const res = await faSong('绘图API', lianJie, { method: 'GET', headers: tou, cache: 'no-store' });
             const raw = await res.text();
             if (!res.ok) {
                 // 404 / 405：这个地址没有该接口，换下一个候选
@@ -143,7 +144,7 @@ async function huoQuComfyUiMoXing(base) {
 
     for (const lianJie of houXuan) {
         try {
-            const res = await fetch(lianJie, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+            const res = await faSong('绘图API', lianJie, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const raw = await res.text();
             if (!res.ok) {
                 const huan = res.status === 404 || res.status === 405;
@@ -202,7 +203,7 @@ export async function huoQuComfyUiJieDianKeXuan({ wangZhi = '', jieDian = [] } =
     for (const ct of leiXingLie) {
         let obj = null;
         try {
-            const res = await fetch(base + '/object_info/' + encodeURIComponent(ct), {
+            const res = await faSong('绘图API', base + '/object_info/' + encodeURIComponent(ct), {
                 method: 'GET',
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
@@ -224,7 +225,7 @@ export async function huoQuComfyUiJieDianKeXuan({ wangZhi = '', jieDian = [] } =
             // 单个节点类型拿不到（旧版 ComfyUI 没这个接口）→ 退到整份 /object_info
             if (quanBu === null && !quanBuCuo) {
                 try {
-                    const res = await fetch(base + '/object_info', {
+                    const res = await faSong('绘图API', base + '/object_info', {
                         method: 'GET',
                         headers: { Accept: 'application/json' },
                         cache: 'no-store',
@@ -476,7 +477,7 @@ async function dengDaiComfyUi(base, promptId, chaoShiMs) {
         cuoCi++;
         let res;
         try {
-            res = await fetch(base + '/history/' + encodeURIComponent(promptId), {
+            res = await faSong('绘图API', base + '/history/' + encodeURIComponent(promptId), {
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
             });
@@ -558,7 +559,7 @@ async function faQiSdWebUiShengTu(lianJie, { miYao, moXing, tiShiCi, chiCun, shu
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), 5000);
             try {
-                await fetch(base + '/sdapi/v1/options', {
+                await faSong('绘图API', base + '/sdapi/v1/options', {
                     method: 'POST',
                     headers: tou,
                     body: JSON.stringify({ sd_model_checkpoint: moXing }),
@@ -594,7 +595,7 @@ async function qingQiuJson(lianJie, options, chaoShiMs) {
     const timer = setTimeout(() => ctrl.abort(), chaoShiMs || 120000);
     let res;
     try {
-        res = await fetch(lianJie, { ...options, signal: ctrl.signal, cache: 'no-store' });
+        res = await faSong('绘图API', lianJie, { ...options, signal: ctrl.signal, cache: 'no-store' });
     } catch (err) {
         if (err?.name === 'AbortError') {
             throw new Error(`请求超时（超过 ${Math.round((chaoShiMs || 120000) / 1000)} 秒）`);
@@ -678,7 +679,7 @@ async function tanComfyUi(base, chaoShiMs) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), chaoShiMs);
     try {
-        const res = await fetch(base + '/system_stats', {
+        const res = await faSong('绘图API', base + '/system_stats', {
             method: 'GET',
             headers: { Accept: 'application/json' },
             cache: 'no-store',
@@ -746,7 +747,7 @@ async function lieChuComfyUiWenJian(base) {
 /** 判断 ComfyUI 是否开了多用户模式（/users 返回用户表且没有 default） */
 async function shiDuoYongHu(base) {
     try {
-        const res = await fetch(base + '/users', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const res = await faSong('绘图API', base + '/users', { headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (!res.ok) return false;
         const j = JSON.parse(await res.text());
         const users = j?.users;

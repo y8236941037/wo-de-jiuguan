@@ -111,6 +111,7 @@ export function chuLiCaoZuo({ fangFa = 'GET', lu = '/', canShu = {}, shuJu = {},
         if (luJing === '/ping' && fang === 'GET') {
             return okTi({
                 fuWu: 'wo-de-jiuguan',
+                banBen: QI_DONG_BAN_BEN,
                 keYong: !!kuoZhanMuLu,
                 kuoZhanMuLu,
                 ku: Object.keys(KU_MU_LU),
@@ -344,6 +345,18 @@ export async function zhiXingShengJi(opts = {}) {
         zhengZaiShengJi = false;
     }
 }
+
+/**
+ * 服务端插件「启动时」的版本号（模块加载时读一次）。
+ * 升级只会改磁盘上的文件，酒馆不重启，内存里仍是旧代码；前端用 /ping 的 banBen 比对，发现旧版就提示重启酒馆。
+ */
+const QI_DONG_BAN_BEN = (() => {
+    try {
+        return duQuBanBen(zhaoKuoZhanMuLu());
+    } catch {
+        return '';
+    }
+})();
 
 /**
  * 酒馆服务端插件入口：注册路由（挂载在 /api/plugins/wo-de-jiuguan 下）
