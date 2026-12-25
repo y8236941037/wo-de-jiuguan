@@ -25,6 +25,7 @@ const SHE_ZHI_CSS = new URL('../../主面板/设置面板/外观/SheZhi-ChuangKo
 const SHE_ZHI_JS = new URL('../../主面板/设置面板/脚本/SheZhi-ChuangKou.js', import.meta.url).href;
 const API_KU_JS = new URL('../../主面板/设置面板/API设置面板/方案库/脚本/YuYanAPIKu.js', import.meta.url).href;
 const JIAO_SE_KU_JS = new URL('../../../插件功能区/故事区/人物/界面框架/角色库.js', import.meta.url).href;
+const SHI_JIE_SHU_JS = new URL('../../../插件功能区/故事区/世界书/界面框架/世界书.js', import.meta.url).href;
 
 export function qiDongZhuTi(options = {}) {
     const { iconUrl = '', version = '0.0.0', getSettings, persist, onClose } = options;
@@ -35,6 +36,8 @@ export function qiDongZhuTi(options = {}) {
     let settingsMounted = false;
     let characterLib = null;
     let loadingCharacters = false;
+    let worldBook = null;
+    let loadingWorldBook = false;
     let toastTimer = null;
     let apiCtx = null;
     let destroyed = false;
@@ -87,6 +90,7 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-main"></div>
                 <div class="wdjg-view" id="wdjg-view-settings"></div>
                 <div class="wdjg-view" id="wdjg-view-characters"></div>
+                <div class="wdjg-view" id="wdjg-view-worldbook"></div>
                 <footer class="wdjg-footer">
                     <span class="wdjg-ver">v${version}</span>
                     <span class="wdjg-dot"></span>
@@ -97,7 +101,11 @@ export function qiDongZhuTi(options = {}) {
         document.body.appendChild(win);
 
         // 主面板（卡片 + 齿轮按钮）
-        mountMainView(win.querySelector('#wdjg-view-main'), { toast, openCharacters: dakaiJiaoSeKu });
+        mountMainView(win.querySelector('#wdjg-view-main'), {
+            toast,
+            openCharacters: dakaiJiaoSeKu,
+            openWorldBook: dakaiShiJieShu,
+        });
 
         // API 系统共用上下文：方案库 ↔ 语言API设置 互相打开、回填都靠它
         apiCtx = { iconUrl, getSettings, persist, toast };
@@ -179,6 +187,27 @@ export function qiDongZhuTi(options = {}) {
         showView('characters');
     }
 
+    /* ---------------- 世界书（按需加载） ---------------- */
+
+    async function dakaiShiJieShu() {
+        if (!win || destroyed || currentView === 'worldbook') return;
+        if (!worldBook) {
+            if (loadingWorldBook) return;
+            loadingWorldBook = true;
+            try {
+                const m = await jiaZaiMoKuai(SHI_JIE_SHU_JS);
+                if (!win || destroyed) return;
+                worldBook = m.mountWorldBook(win.querySelector('#wdjg-view-worldbook'), { toast });
+            } catch (err) {
+                toast('世界书面板加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingWorldBook = false;
+            }
+        }
+        showView('worldbook');
+    }
+
     /* ---------------- 视图切换 ---------------- */
 
     function showView(name) {
@@ -187,9 +216,10 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-main').classList.toggle('active', name === 'main');
         win.querySelector('#wdjg-view-settings').classList.toggle('active', name === 'settings');
         win.querySelector('#wdjg-view-characters').classList.toggle('active', name === 'characters');
+        win.querySelector('#wdjg-view-worldbook').classList.toggle('active', name === 'worldbook');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = name === 'characters' ? '' : 'none';
+        if (backBtn) backBtn.style.display = name === 'characters' || name === 'worldbook' ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -216,6 +246,9 @@ export function qiDongZhuTi(options = {}) {
 
         characterLib?.destroy?.();
         characterLib = null;
+
+        worldBook?.destroy?.();
+        worldBook = null;
 
         floating?.destroy();
         floating = null;

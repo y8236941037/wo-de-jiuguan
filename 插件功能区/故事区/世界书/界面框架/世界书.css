@@ -1,0 +1,337 @@
+/* ============================================================
+   我的酒馆 · 世界书面板外观（两个标签页 + 世界书列表 + 条目展开）
+   位置：插件功能区/故事区/世界书/界面框架/
+   ============================================================ */
+
+.wdjg-sjs {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 12px;
+    padding: 16px;
+    padding-right: 14px; /* 给缩放手柄和滚动条让出位置 */
+    box-sizing: border-box;
+}
+
+/* ---------- 标签页（分段按钮） ---------- */
+.wdjg-sjs-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    border: 1px solid rgba(226, 170, 74, 0.2);
+    background: rgba(255, 190, 90, 0.04);
+}
+
+.wdjg-sjs-tab {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(243, 226, 198, 0.6);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-sjs-tab i {
+    font-size: 12px;
+    flex: 0 0 auto;
+}
+
+.wdjg-sjs-tab:hover {
+    color: #ffe6bd;
+    background: rgba(255, 190, 90, 0.1);
+}
+
+.wdjg-sjs-tab.active {
+    color: #ffe6bd;
+    border-color: rgba(255, 200, 110, 0.55);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.28), rgba(255, 190, 90, 0.08));
+    box-shadow: 0 0 14px rgba(240, 160, 50, 0.18), inset 0 1px 0 rgba(255, 220, 160, 0.12);
+}
+
+.wdjg-sjs-tab.active i {
+    color: #ffcf85;
+}
+
+/* ---------- 内容区 ---------- */
+.wdjg-sjs-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.wdjg-sjs-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wdjg-sjs-body::-webkit-scrollbar-thumb {
+    background: rgba(226, 170, 74, 0.3);
+    border-radius: 3px;
+}
+
+/* 空状态 */
+.wdjg-sjs-empty {
+    height: 100%;
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: rgba(243, 226, 198, 0.45);
+    font-size: 13px;
+    text-align: center;
+}
+
+.wdjg-sjs-empty i {
+    font-size: 28px;
+    color: rgba(226, 170, 74, 0.45);
+}
+
+/* ---------- 世界书列表 ---------- */
+.wdjg-sjs-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.wdjg-sjs-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(226, 170, 74, 0.18);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.07), rgba(255, 190, 90, 0.02));
+    transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.wdjg-sjs-item:hover {
+    border-color: rgba(255, 200, 110, 0.6);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.16), rgba(255, 190, 90, 0.05));
+}
+
+.wdjg-sjs-icon {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    border: 1px solid rgba(240, 190, 90, 0.35);
+    background: radial-gradient(circle at 50% 35%, rgba(255, 200, 110, 0.25), rgba(255, 170, 60, 0.05));
+    color: #ffcf85;
+    font-size: 16px;
+}
+
+.wdjg-sjs-text {
+    min-width: 0;
+    flex: 1 1 160px;
+}
+
+.wdjg-sjs-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffe6bd;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wdjg-sjs-desc {
+    margin-top: 3px;
+    font-size: 11px;
+    color: rgba(243, 226, 198, 0.5);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- 状态角标 ---------- */
+.wdjg-sjs-badges {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.wdjg-sjs-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.wdjg-sjs-badge.on {
+    color: #8fe0a8;
+    border-color: rgba(120, 220, 160, 0.4);
+    background: rgba(80, 190, 130, 0.12);
+}
+
+.wdjg-sjs-badge.off {
+    color: rgba(243, 226, 198, 0.4);
+    border-color: rgba(243, 226, 198, 0.18);
+    background: rgba(243, 226, 198, 0.06);
+}
+
+.wdjg-sjs-badge.count {
+    color: rgba(255, 215, 150, 0.75);
+    border-color: rgba(240, 190, 90, 0.28);
+    background: rgba(255, 190, 90, 0.08);
+}
+
+/* ---------- 操作按钮 ---------- */
+.wdjg-sjs-actions {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.wdjg-sjs-btn {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.3);
+    background: rgba(255, 190, 90, 0.06);
+    color: rgba(243, 226, 198, 0.75);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wdjg-sjs-btn:hover {
+    color: #ffe6bd;
+    border-color: rgba(255, 200, 110, 0.6);
+    background: rgba(255, 190, 90, 0.16);
+}
+
+.wdjg-sjs-btn.primary {
+    color: #2a1a0e;
+    border-color: rgba(255, 200, 110, 0.7);
+    background: linear-gradient(135deg, #ffce85, #f0a846);
+}
+
+.wdjg-sjs-btn.primary:hover {
+    background: linear-gradient(135deg, #ffe0a0, #f7b45a);
+}
+
+/* ---------- 条目展开区 ---------- */
+.wdjg-sjs-entries {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(226, 170, 74, 0.25);
+}
+
+.wdjg-sjs-entry {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(26, 15, 7, 0.45);
+}
+
+.wdjg-sjs-entry-text {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.wdjg-sjs-entry-key {
+    font-size: 12px;
+    font-weight: 600;
+    color: #ffd9a0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wdjg-sjs-entry-content {
+    margin-top: 2px;
+    font-size: 11px;
+    color: rgba(243, 226, 198, 0.5);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- 开关 ---------- */
+.wdjg-sjs-switch {
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-flex;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wdjg-sjs-switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.wdjg-sjs-switch-track {
+    position: relative;
+    width: 30px;
+    height: 16px;
+    border-radius: 8px;
+    background: rgba(243, 226, 198, 0.15);
+    border: 1px solid rgba(226, 170, 74, 0.3);
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.wdjg-sjs-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(243, 226, 198, 0.6);
+    transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.wdjg-sjs-switch input:checked ~ .wdjg-sjs-switch-track {
+    background: rgba(120, 220, 160, 0.3);
+    border-color: rgba(120, 220, 160, 0.55);
+}
+
+.wdjg-sjs-switch input:checked ~ .wdjg-sjs-switch-track::after {
+    transform: translateX(14px);
+    background: #8fe0a8;
+}
