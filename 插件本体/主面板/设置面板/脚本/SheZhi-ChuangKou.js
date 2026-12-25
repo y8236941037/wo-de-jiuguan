@@ -65,7 +65,7 @@ export function mountSettingsView(container, ctx = {}) {
                 <div class="wdjg-set-row">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">检查更新</div>
-                        <div class="wdjg-set-row-desc">立即检查新版本，有就自动升级（需要服务端插件和 git）</div>
+                        <div class="wdjg-set-row-desc">直接连接 GitHub 官方仓库检查新版本，有就自动升级</div>
                     </div>
                     <button type="button" class="wdjg-btn" id="wdjg-set-checkupdate">检查</button>
                 </div>
@@ -104,17 +104,21 @@ export function mountSettingsView(container, ctx = {}) {
         ctx.toast?.(autoUpdate.checked ? '已开启：自动检查并升级' : '已关闭：自动检查并升级');
     });
 
-    // 手动检查更新（检查 + 有新版本就升级）
+    // 手动检查更新（直接连 GitHub 检查 + 有新版本就升级）
     const checkBtn = container.querySelector('#wdjg-set-checkupdate');
     checkBtn.addEventListener('click', async () => {
         if (checkBtn.disabled) return;
         checkBtn.disabled = true;
         checkBtn.textContent = '检查中…';
         try {
-            const r = await jianChaBingShengJi();
+            const r = await jianChaBingShengJi(ctx.version);
             if (r.gengXinLe) {
                 ctx.toast?.(`已升级到 v${r.xinBanBen}，刷新页面后生效`);
                 tiXingShuaXin(r.xinBanBen);
+            } else if (r.shengJiShiBai) {
+                ctx.toast?.(`发现新版本 v${r.xinBanBen}，但升级失败：${r.shengJiShiBai}`);
+            } else if (r.xinBanBen) {
+                ctx.toast?.(`发现新版本 v${r.xinBanBen}，当前已是可用版本`);
             } else {
                 ctx.toast?.(`已是最新版本 v${r.dangQianBanBen}`);
             }

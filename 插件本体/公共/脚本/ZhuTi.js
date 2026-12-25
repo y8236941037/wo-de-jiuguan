@@ -24,8 +24,96 @@ const ZHU_CSS = new URL('../../主面板/外观/Zhu-ChuangKou.css', import.meta.
 const SHE_ZHI_CSS = new URL('../../主面板/设置面板/外观/SheZhi-ChuangKou.css', import.meta.url).href;
 const SHE_ZHI_JS = new URL('../../主面板/设置面板/脚本/SheZhi-ChuangKou.js', import.meta.url).href;
 const API_KU_JS = new URL('../../主面板/设置面板/API设置面板/方案库/脚本/YuYanAPIKu.js', import.meta.url).href;
-const JIAO_SE_KU_JS = new URL('../../../插件功能区/故事区/人物/界面框架/角色库.js', import.meta.url).href;
+const JIAO_SE_KU_JS = new URL('../../../插件功能区/故事区/人物/界面的脚本/角色库.js', import.meta.url).href;
 const SHI_JIE_SHU_JS = new URL('../../../插件功能区/故事区/世界书/界面框架/世界书.js', import.meta.url).href;
+
+/* ---------------- 玩家属性扫描（角色库「玩家」标签页用） ----------------
+ * 酒馆相关接口（都走本机酒馆服务，同源请求）：
+ *   GET  /api/characters/all      角色卡列表（拿不到再退回 POST）
+ *   POST /api/world-info/list     世界书列表
+ *   POST /api/world-info/get      { name } 读取某本世界书内容（含 entries）
+ *   GET  /api/status              当前状态（尽力取故事名）
+ *
+ * 属性类别不写死：内置一组常见类别关键词（灵气 / 真气 / 内力 …），
+ * 先在世界书内容里扫一遍作为初始类别，玩家角色卡里也能扫出属性值，
+ * 剩下的类别由玩家在面板里按故事自行添加修改，存进扩展设置。
+ */
+
+/** 常见属性类别关键词（世界书扫描用，可随故事增改） */
+const SHU_XING_LEI_BIE_CI = [
+    '灵气', '真气', '灵力', '法力', '内力', '真元', '修为', '灵根',
+    '气血', '生命', '体力', '精神', '法力值', '道行', '罡气', '怒气',
+    '剑意', '魔力', '魔法', '经验', '等级', '攻击', '防御', '速度',
+    '暴击', '闪避',
+];
+
+let huanCunDeTou = null;
+
+/** 酒馆的请求头（带 CSRF 令牌）；拿不到就返回空对象 */
+async function jiuGuanTou() {
+    if (huanCunDeTou) return huanCunDeTou;
+    try {
+        const url = new URL('../../../../../script.js', import.meta.url).href;
+        const m = await import(url);
+        huanCunDeTou = typeof m.getRequestHeaders === 'function' ? m.getRequestHeaders() || {} : {};
+    } catch {
+        huanCunDeTou = {};
+    }
+    return huanCunDeTou;
+}
+
+/** 请求酒馆接口；失败抛中文错误 */
+async function qingQiuJiuGuan(luJing, shuJu, fangFa = 'POST') {
+    const tou = { Accept: 'application/json' };
+    if (shuJu !== undefined) {
+        Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
+    }
+    let res;
+    try {
+        res = await fetch(luJing, {
+            method: fangFa,
+            headers: tou,
+            body: shuJu === undefined ? undefined : JSON.stringify(shuJu),
+            cache: 'no-store',
+        });
+    } catch {
+        throw new Error('连不上酒馆服务，请确认酒馆还在运行');
+    }
+    if (!res.ok) throw new Error(`酒馆接口 ${luJing} 返回 ${res.status}`);
+    try {
+        return await res.json();
+    } catch {
+        throw new Error(`酒馆接口 ${luJing} 返回的不是 JSON`);
+    }
+}
+
+/** 角色卡的 avatar 字段转成可用的图片地址 */
+function zhengLiTouXiang(avatar) {
+    if (!avatar) return '';
+    const s = String(avatar);
+    if (s.startsWith('http')) return s;
+    if (s.startsWith('/')) return s;
+    const m = s.match(/(img\/avatars\/[^?#]*)/i);
+    return m ? '/' + m[1] : '';
+}
+
+/** 从文本里按关键词扫属性：命中关键词即生成一条 { 类别, 名, 值 }，能顺带提取数值 */
+function qiuShuXing(text) {
+    const shuXing = [];
+    const neiRong = String(text || '');
+    for (const ci of SHU_XING_LEI_BIE_CI) {
+        if (!neiRong.includes(ci)) continue;
+        const re = new RegExp(
+            ci.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^\\d\\n]{0,6}([\\d]+(?:\\.[\\d]+)?)',
+            'g'
+        );
+        const matches = [...neiRong.matchAll(re)];
+        if (!shuXing.some((s) => s.类别 === ci)) {
+            shuXing.push({ 类别: ci, 名: ci, 值: matches.length ? matches[0][1] : '' });
+        }
+    }
+    return shuXing;
+}
 
 export function qiDongZhuTi(options = {}) {
     const { iconUrl = '', version = '0.0.0', getSettings, persist, onClose } = options;
@@ -168,6 +256,84 @@ export function qiDongZhuTi(options = {}) {
 
     /* ---------------- 角色库（按需加载） ---------------- */
 
+    /** 玩家扫描回调：角色库「玩家」标签页的数据来源 */
+    const youXiaCtx = {
+        /** 扫描玩家信息：从酒馆角色卡里挑玩家向角色，扫出属性 */
+        async saoMiaoYouXia() {
+            let data;
+            try {
+                data = await qingQiuJiuGuan('/api/characters/all', undefined, 'GET');
+            } catch {
+                data = await qingQiuJiuGuan('/api/characters/all', {});
+            }
+            const list = Array.isArray(data) ? data : data?.characters || [];
+            if (!list.length) return null;
+
+            const player =
+                list.find((c) => /玩家|主角|自设|player/i.test(String(c.name || ''))) || list[0];
+            const desc = [player.description, player.personality, player.scenario]
+                .filter(Boolean)
+                .join('\n')
+                .slice(0, 2000);
+            return {
+                name: player.name || '未命名玩家',
+                avatar: zhengLiTouXiang(player.avatar),
+                desc,
+                shuXing: qiuShuXing(desc),
+            };
+        },
+
+        /** 扫描世界书里的属性分类：逐本读内容，命中关键词表的即作为候选类别 */
+        async saoMiaoLeiBie() {
+            const books = await qingQiuJiuGuan('/api/world-info/list', {});
+            const lieBiao = Array.isArray(books) ? books : [];
+            const found = [];
+            for (const book of lieBiao) {
+                if (!book?.name) continue;
+                try {
+                    const full = await qingQiuJiuGuan('/api/world-info/get', { name: book.name });
+                    const text = JSON.stringify(full?.entries || []);
+                    for (const ci of SHU_XING_LEI_BIE_CI) {
+                        if (text.includes(ci) && !found.includes(ci)) found.push(ci);
+                    }
+                } catch {
+                    /* 单本世界书读取失败跳过，不影响其它书 */
+                }
+            }
+            return found;
+        },
+
+        /** 尽力取当前故事名，拿不到就用「默认」 */
+        async quGuShiMing() {
+            try {
+                const st = await qingQiuJiuGuan('/api/status', undefined, 'GET');
+                const ming = st?.chat_id || st?.chatId || st?.chat || st?.character_id || st?.characterId || '';
+                return String(ming || '').trim() || '默认';
+            } catch {
+                return '默认';
+            }
+        },
+
+        /** 读取已保存的属性类别（按故事名；没有该故事的就用「默认」那套） */
+        async quLeiBie(guShiMing) {
+            const s = getSettings?.();
+            const map = s?.youXiaLeiBie;
+            if (!map || typeof map !== 'object') return [];
+            const key = guShiMing || '默认';
+            if (Array.isArray(map[key])) return map[key];
+            return Array.isArray(map['默认']) ? map['默认'] : [];
+        },
+
+        /** 保存属性类别（存在扩展设置 youXiaLeiBie 里，按故事名分开） */
+        async baoCunLeiBie(guShiMing, leiBie) {
+            const s = getSettings?.();
+            if (!s) return;
+            if (!s.youXiaLeiBie || typeof s.youXiaLeiBie !== 'object') s.youXiaLeiBie = {};
+            s.youXiaLeiBie[guShiMing || '默认'] = leiBie;
+            persist?.();
+        },
+    };
+
     async function dakaiJiaoSeKu() {
         if (!win || destroyed || currentView === 'characters') return;
         if (!characterLib) {
@@ -176,7 +342,10 @@ export function qiDongZhuTi(options = {}) {
             try {
                 const m = await jiaZaiMoKuai(JIAO_SE_KU_JS);
                 if (!win || destroyed) return;
-                characterLib = m.mountCharacterLibrary(win.querySelector('#wdjg-view-characters'), { toast });
+                characterLib = m.mountCharacterLibrary(win.querySelector('#wdjg-view-characters'), {
+                    toast,
+                    ...youXiaCtx,
+                });
             } catch (err) {
                 toast('角色库加载失败：' + (err?.message || err));
                 return;
