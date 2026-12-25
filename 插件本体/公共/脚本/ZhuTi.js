@@ -13,6 +13,7 @@
  * 导出：qiDongZhuTi(options) → { guanBi, kaiQi, isOpen, reset }
  *   options: { iconUrl, version, getSettings, persist, onClose }
  */
+import { anZhuangQuanJuJiLu, faSong } from './KaiFaRiZhi.js';
 import { loadCss, xieZaiCss } from './YangShiJiaZai.js';
 import { jiaZaiMoKuai } from './AnXuJiaZai.js';
 import { zhiXingQingLi } from './ZhuTiQingLi.js';
@@ -34,6 +35,14 @@ const JIU_GUAN_GEN = new URL('../../../../../../../', import.meta.url);
 const JIU_GUAN_SHI_JIE_SHU_MOD = new URL('scripts/world-info.js', JIU_GUAN_GEN).href;
 const JIU_GUAN_SCRIPT_MOD = new URL('script.js', JIU_GUAN_GEN).href;
 const JIU_GUAN_POWER_USER_MOD = new URL('scripts/power-user.js', JIU_GUAN_GEN).href;
+const KAI_FA_ZHE_JS = new URL('../../主面板/开发者/脚本/KaiFaZhe-ChuangKou.js', import.meta.url).href;
+const KAI_FA_ZHE_CSS = new URL('../../主面板/开发者/外观/KaiFaZhe-ChuangKou.css', import.meta.url).href;
+
+/** 面板版本号（qiDongZhuTi 时写入），用来和服务端插件启动时的版本比对 */
+let BAN_BEN = '';
+
+// 页面级错误（没被捕获的脚本错误、没处理的 Promise 拒绝）从现在开始记入开发者日志
+anZhuangQuanJuJiLu();
 
 /* ---------------- 玩家属性扫描（角色库「玩家」标签页用） ----------------
  * 酒馆相关接口（都走本机酒馆服务，同源请求）：
@@ -77,7 +86,7 @@ async function qingQiuJiuGuan(luJing, shuJu, fangFa = 'POST') {
     }
     let res;
     try {
-        res = await fetch(luJing, {
+        res = await faSong('酒馆接口', luJing, {
             method: fangFa,
             headers: tou,
             body: shuJu === undefined ? undefined : JSON.stringify(shuJu),
@@ -101,7 +110,7 @@ async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST') {
     if (fangFa !== 'GET') Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
     let res;
     try {
-        res = await fetch('/api/plugins/wo-de-jiuguan' + luJing, {
+        res = await faSong('服务端插件', '/api/plugins/wo-de-jiuguan' + luJing, {
             method: fangFa,
             headers: tou,
             body: fangFa === 'GET' || shuJu === undefined ? undefined : JSON.stringify(shuJu),
@@ -117,11 +126,76 @@ async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST') {
         /* 不是 JSON：多半是服务端插件没装（酒馆回的是 404 页面） */
     }
     if (!data) {
-        if (res.status === 404) throw new Error('服务端插件没有装好：请双击插件目录里的「安装服务端插件.bat」并重启酒馆');
+        if (res.status === 404) throw new Error(await zhenDuanFuWu());
         throw new Error(`酒馆接口返回 ${res.status}`);
     }
     if (!res.ok || data.ok === false) throw new Error(data.cuo || `酒馆接口返回 ${res.status}`);
     return data;
+}
+
+/** 版本号比较：a 比 b 旧返回 true（只比数字段，解析失败按不旧处理） */
+function banBenHenJiu(a, b) {
+    const pa = String(a || '').split('.').map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || '').split('.').map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const x = pa[i] || 0;
+        const y = pb[i] || 0;
+        if (x !== y) return x < y;
+    }
+    return false;
+}
+
+/** 服务端返回的版本号 vs 面板版本号，给出一句中文说明 */
+function fuWuBanBenShuoMing(fuWuBanBen) {
+    if (!fuWuBanBen) {
+        return '服务端插件是旧版（启动时没有版本号）。升级后要关掉酒馆再重新打开，新版服务端才会生效';
+    }
+    if (BAN_BEN && banBenHenJiu(fuWuBanBen, BAN_BEN)) {
+        return `服务端插件还是 v${fuWuBanBen}，面板已经是 v${BAN_BEN}。请关掉酒馆再重新打开，新版服务端才会生效`;
+    }
+    return '服务端版本与面板一致';
+}
+
+/** 服务端返回 404 时调用：/ping 能通就是旧版没重启；ping 也不通才是没装 */
+async function zhenDuanFuWu() {
+    let res;
+    try {
+        res = await faSong('服务端诊断', '/api/plugins/wo-de-jiuguan/ping', {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+        });
+    } catch {
+        return '连不上酒馆服务，请确认酒馆还在运行';
+    }
+    let data = null;
+    try {
+        data = await res.json();
+    } catch {
+        /* 不是 JSON */
+    }
+    if (!res.ok || !data || data.ok === false) {
+        return '服务端插件没有装好：请双击插件目录里的「安装服务端插件.bat」，然后重启酒馆';
+    }
+    // ping 能通，但这个接口 404：服务端代码比面板旧（没有这个接口），重启酒馆即可
+    return `服务端插件缺少这个接口。${fuWuBanBenShuoMing(data.banBen)}`;
+}
+
+/** 开发者面板的「检查服务端」：返回版本对比结果，不抛错 */
+async function jianChaFuWu() {
+    try {
+        const d = await qingQiuChaJian('/ping', undefined, 'GET');
+        const shuoMing = fuWuBanBenShuoMing(d.banBen);
+        return {
+            ok: true,
+            zhengChang: !!d.banBen && shuoMing === '服务端版本与面板一致',
+            banBen: d.banBen || '',
+            mianBanBen: BAN_BEN,
+            shuoMing,
+        };
+    } catch (err) {
+        return { ok: false, cuo: err?.message || String(err) };
+    }
 }
 
 /** 角色卡的 avatar 字段转成可用的图片地址 */
@@ -154,6 +228,7 @@ function qiuShuXing(text) {
 
 export function qiDongZhuTi(options = {}) {
     const { iconUrl = '', version = '0.0.0', getSettings, persist, onClose } = options;
+    BAN_BEN = String(version || '');
 
     let win = null;
     let floating = null;
@@ -165,6 +240,8 @@ export function qiDongZhuTi(options = {}) {
     let loadingWorldBook = false;
     let itemPanel = null;
     let loadingItemPanel = false;
+    let devPanel = null;
+    let loadingDevPanel = false;
     let toastTimer = null;
     let apiCtx = null;
     let destroyed = false;
@@ -219,6 +296,7 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-characters"></div>
                 <div class="wdjg-view" id="wdjg-view-worldbook"></div>
                 <div class="wdjg-view" id="wdjg-view-items"></div>
+                <div class="wdjg-view" id="wdjg-view-dev"></div>
                 <footer class="wdjg-footer">
                     <span class="wdjg-ver">v${version}</span>
                     <span class="wdjg-dot"></span>
@@ -234,6 +312,7 @@ export function qiDongZhuTi(options = {}) {
             openCharacters: dakaiJiaoSeKu,
             openWorldBook: dakaiShiJieShu,
             openItems: dakaiWuPin,
+            openDev: dakaiKaiFaZhe,
         });
 
         // API 系统共用上下文：方案库 ↔ 语言API设置 互相打开、回填都靠它
@@ -507,6 +586,31 @@ export function qiDongZhuTi(options = {}) {
         showView('items');
     }
 
+    /* ---------------- 开发者面板（按需加载） ---------------- */
+
+    async function dakaiKaiFaZhe() {
+        if (!win || destroyed || currentView === 'dev') return;
+        if (!devPanel) {
+            if (loadingDevPanel) return;
+            loadingDevPanel = true;
+            try {
+                const m = await jiaZaiMoKuai(KAI_FA_ZHE_JS);
+                if (!win || destroyed) return;
+                devPanel = m.mountDeveloperView(win.querySelector('#wdjg-view-dev'), {
+                    version,
+                    jianChaFuWu,
+                    toast,
+                });
+            } catch (err) {
+                toast('开发者面板加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingDevPanel = false;
+            }
+        }
+        showView('dev');
+    }
+
     /* ---------------- 视图切换 ---------------- */
 
     function showView(name) {
@@ -517,9 +621,10 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-characters').classList.toggle('active', name === 'characters');
         win.querySelector('#wdjg-view-worldbook').classList.toggle('active', name === 'worldbook');
         win.querySelector('#wdjg-view-items').classList.toggle('active', name === 'items');
+        win.querySelector('#wdjg-view-dev').classList.toggle('active', name === 'dev');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items'].includes(name) ? '' : 'none';
+        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items', 'dev'].includes(name) ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -553,6 +658,9 @@ export function qiDongZhuTi(options = {}) {
         itemPanel?.destroy?.();
         itemPanel = null;
 
+        devPanel?.destroy?.();
+        devPanel = null;
+
         floating?.destroy();
         floating = null;
 
@@ -567,6 +675,7 @@ export function qiDongZhuTi(options = {}) {
         xieZaiCss(ZHU_CSS);
         xieZaiCss(GONG_GONG_CSS);
         xieZaiCss(WU_PIN_CSS);
+        xieZaiCss(KAI_FA_ZHE_CSS);
 
         onClose?.();
     }

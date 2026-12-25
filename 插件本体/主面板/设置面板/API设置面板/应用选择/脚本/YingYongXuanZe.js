@@ -21,6 +21,7 @@
  * 每次应用完会把结果记到 settings.yingYongZhuangTai[方案key]，
  * 方案库卡片据此显示小字：应用全局 / 仅用于插件 / 连接失败。
  */
+import { faSong } from '../../../../../公共/脚本/KaiFaRiZhi.js';
 import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
 
 const CSS_URL = new URL('../外观/YingYongXuanZe.css', import.meta.url).href;
@@ -323,7 +324,7 @@ function shengChengDangAnMing(raw) {
 /** 兜底：直接往酒馆密钥库写自定义 API 密钥 */
 async function xieMiYao(miYao, stCtx) {
     const headers = stCtx.getRequestHeaders?.() || { 'Content-Type': 'application/json' };
-    const res = await fetch('/api/secrets/write', {
+    const res = await faSong('应用选择', '/api/secrets/write', {
         method: 'POST',
         headers,
         body: JSON.stringify({ key: 'api_key_custom', value: miYao }),

@@ -17,6 +17,7 @@
  * 关闭 / 退出：
  *   关闭按钮或主窗口关闭 → xiaoHuiYuYanAPISheZhi()：移除 DOM、解绑全局监听、卸载样式。
  */
+import { faSong } from '../../../../../公共/脚本/KaiFaRiZhi.js';
 import { loadCss, xieZaiCss } from '../../../../../公共/脚本/YangShiJiaZai.js';
 import { jiaZaiMoKuai } from '../../../../../公共/脚本/AnXuJiaZai.js';
 import { initFloatingWindow } from '../../../../../公共/脚本/ChuangKou.js';
@@ -409,7 +410,7 @@ async function huoQuMoXing() {
             const tou = { Accept: 'application/json' };
             if (miYao) tou.Authorization = 'Bearer ' + miYao;
 
-            const res = await fetch(lianJie, { method: 'GET', headers: tou, cache: 'no-store' });
+            const res = await faSong('语言API', lianJie, { method: 'GET', headers: tou, cache: 'no-store' });
             const raw = await res.text();
             if (!res.ok) {
                 const tiShi =
@@ -495,7 +496,7 @@ async function ceShiMoXing(btn) {
         if (miYao) tou.Authorization = 'Bearer ' + miYao;
 
         // 不设 max_tokens：思考型模型会把配额烧在思考上，content 可能为空
-        const res = await fetch(shengChengChatLianJie(wangZhi), {
+        const res = await faSong('语言API', shengChengChatLianJie(wangZhi), {
             method: 'POST',
             headers: tou,
             body: JSON.stringify({

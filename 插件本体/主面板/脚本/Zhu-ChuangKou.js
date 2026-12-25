@@ -16,6 +16,7 @@ const SECTIONS = [
     { id: 'items', icon: 'fa-solid fa-box-open', title: '物品', desc: '食物、道具与物件，按种类分签页' },
     { id: 'commands', icon: 'fa-solid fa-bolt', title: '快捷指令', desc: '常用提示词一键发送' },
     { id: 'theme', icon: 'fa-solid fa-palette', title: '外观设置', desc: '面板主题与显示选项' },
+    { id: 'dev', icon: 'fa-solid fa-code', title: '开发者', desc: '查看发给 API 的内容与错误日志' },
 ];
 
 export function mountMainView(container, ctx = {}) {
@@ -54,6 +55,11 @@ export function mountMainView(container, ctx = {}) {
             // 物品已接入：交给窗口运行时打开物品面板
             if (card.dataset.section === 'items' && ctx.openItems) {
                 ctx.openItems();
+                return;
+            }
+            // 开发者已接入：交给窗口运行时打开开发者面板
+            if (card.dataset.section === 'dev' && ctx.openDev) {
+                ctx.openDev();
                 return;
             }
             const sec = SECTIONS.find((s) => s.id === card.dataset.section);

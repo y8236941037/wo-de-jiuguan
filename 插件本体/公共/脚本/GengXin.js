@@ -3,7 +3,7 @@
  *
  * 两种触发方式：
  *   · 自动：酒馆启动后静默检查（每 12 小时最多一次），有新版本就自动升级，
- *           升级完弹出「点此刷新」提示（新代码要刷新页面才生效）。
+ *           升级完弹出「先重启酒馆，再刷新」提示（服务端代码要重启酒馆才生效，前端要刷新页面）。
  *   · 手动：设置面板里「检查更新」，结果用小提示告诉你。
  *
  * 检查新版本 = **直接连官方 GitHub 仓库**拉取 main 分支的 manifest.json 对比版本，
@@ -19,6 +19,8 @@
  *   zidongJianCha(settings, persist, dangQianBanBen) 启动时调用：节流 + 开关 + 自动升级
  *   tiXingShuaXin(banBen)             弹出「已升级，点此刷新」提示
  */
+import { faSong } from './KaiFaRiZhi.js';
+
 
 /** 官方仓库（只认这一个，防被伪造源诱导） */
 const KU_MING_DAN_YI_FU = 'y8236941037/wo-de-jiuguan';
@@ -49,7 +51,7 @@ async function qingQiu(luJing, fangFa = 'GET') {
     }
     let res;
     try {
-        res = await fetch(JIE_KOU + luJing, {
+        res = await faSong('自动升级', JIE_KOU + luJing, {
             method: fangFa,
             headers: tou,
             body: fangFa === 'GET' ? undefined : '{}',
@@ -90,7 +92,7 @@ function banBenDaXiao(a, b) {
 async function huoQuKuBanBen() {
     // 1) raw.githubusercontent.com（带 CORS，浏览器可直接读）
     try {
-        const res = await fetch(KU_MANIFEST_RAW, { cache: 'no-store' });
+        const res = await faSong('自动升级', KU_MANIFEST_RAW, { cache: 'no-store' });
         if (res.ok) {
             const data = await res.json();
             if (data?.version) return String(data.version);
@@ -101,7 +103,7 @@ async function huoQuKuBanBen() {
 
     // 2) GitHub API（contents 返回 base64 内容）
     try {
-        const res = await fetch(KU_MANIFEST_API, { cache: 'no-store' });
+        const res = await faSong('自动升级', KU_MANIFEST_API, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (typeof data?.content === 'string') {
@@ -183,9 +185,12 @@ export async function jianChaBingShengJi(dangQianBanBen) {
     };
 }
 
-/** 升级完成后的提示：点一下刷新页面即可生效 */
+/**
+ * 升级完成后的提示。注意：服务端插件的代码要关掉酒馆再打开才会重新加载，
+ * 只刷新页面的话，物品等依赖新接口的面板会报「服务端插件缺少接口」。
+ */
 export function tiXingShuaXin(banBen) {
-    globalThis.toastr?.success?.(`「我的酒馆」已升级到 v${banBen}，点此刷新页面后生效`, '版本升级', {
+    globalThis.toastr?.success?.(`「我的酒馆」已升级到 v${banBen}。请先关掉酒馆再重新打开（服务端插件要重启才生效），然后点此刷新页面`, '版本升级', {
         timeOut: 0,
         extendedTimeOut: 0,
         closeButton: true,

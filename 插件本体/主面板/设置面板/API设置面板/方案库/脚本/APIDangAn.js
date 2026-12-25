@@ -19,6 +19,8 @@
  *   { "名称": "…", "类型": "本地绘图|中转站|官方", "后端": "ComfyUI|SD WebUI|其他",
  *     "网址": "…", "密钥": "…", "模型": "…", "工作流": { …API 格式工作流… }, "备注": "…" }
  */
+import { faSong } from '../../../../../公共/脚本/KaiFaRiZhi.js';
+
 export const KU_YU_YAN = 'yuyan';
 export const KU_HUI_TU = 'huitu';
 
@@ -55,7 +57,7 @@ async function qingQiu(luJing, fangFa = 'GET', shuJu) {
     }
     let res;
     try {
-        res = await fetch(JIE_KOU + luJing, {
+        res = await faSong('方案库', JIE_KOU + luJing, {
             method: fangFa,
             headers: tou,
             body: shuJu === undefined ? undefined : JSON.stringify(shuJu),

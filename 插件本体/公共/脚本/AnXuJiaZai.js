@@ -6,6 +6,8 @@
  * 同一个 url 只 import 一次（浏览器本身也会缓存模块，这里再合并并发请求、
  * 并在加载失败时清掉缓存，方便重试）。
  */
+import { jiLuCuo } from './KaiFaRiZhi.js';
+
 const yiJiaZai = new Map();
 
 /**
@@ -16,6 +18,7 @@ export function jiaZaiMoKuai(url) {
     if (!yiJiaZai.has(url)) {
         const p = import(url).catch((err) => {
             yiJiaZai.delete(url);
+            jiLuCuo('模块加载', `动态加载失败：${url}`, err);
             throw err;
         });
         yiJiaZai.set(url, p);
