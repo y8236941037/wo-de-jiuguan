@@ -170,3 +170,197 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* ---------- 玩家页 ---------- */
+
+.wdjg-cl-player {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* 玩家信息卡 */
+.wdjg-cl-player-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(226, 170, 74, 0.22);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.08), rgba(255, 190, 90, 0.02));
+}
+
+.wdjg-cl-player-card .wdjg-cl-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 属性面板 */
+.wdjg-cl-shuXing {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wdjg-cl-shuXing-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.wdjg-cl-shuXing-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #ffd9a0;
+}
+
+.wdjg-cl-guShi {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    color: rgba(243, 226, 198, 0.4);
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: rgba(255, 190, 90, 0.06);
+    border: 1px solid rgba(226, 170, 74, 0.18);
+}
+
+.wdjg-cl-shuXing-head .wdjg-cl-btn {
+    margin-left: auto;
+}
+
+/* 类别 */
+.wdjg-cl-leiBie {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 11px;
+    border: 1px solid rgba(226, 170, 74, 0.18);
+    background: rgba(26, 15, 7, 0.4);
+}
+
+.wdjg-cl-leiBie-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wdjg-cl-leiBie-name {
+    flex: 1 1 auto;
+    font-weight: 700;
+    color: #ffd9a0;
+}
+
+.wdjg-cl-leiBie-empty {
+    font-size: 11px;
+    color: rgba(243, 226, 198, 0.35);
+    padding: 6px 2px;
+}
+
+/* 属性行 */
+.wdjg-cl-shuXing-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wdjg-cl-shuXing-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wdjg-cl-shuXing-ming {
+    flex: 0 0 110px;
+    min-width: 0;
+}
+
+.wdjg-cl-shuXing-zhi {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 输入框 */
+.wdjg-cl-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.25);
+    background: rgba(26, 15, 7, 0.55);
+    color: #ffe6bd;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
+}
+
+.wdjg-cl-input::placeholder {
+    color: rgba(243, 226, 198, 0.3);
+}
+
+.wdjg-cl-input:focus {
+    border-color: rgba(255, 200, 110, 0.7);
+    box-shadow: 0 0 10px rgba(240, 160, 50, 0.18);
+}
+
+/* 通用按钮 */
+.wdjg-cl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 12px;
+    flex: 0 0 auto;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.3);
+    background: rgba(255, 190, 90, 0.06);
+    color: rgba(243, 226, 198, 0.75);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wdjg-cl-btn:hover {
+    color: #ffe6bd;
+    border-color: rgba(255, 200, 110, 0.6);
+    background: rgba(255, 190, 90, 0.16);
+}
+
+.wdjg-cl-btn[disabled] {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.wdjg-cl-btn-del {
+    width: 30px;
+    padding: 0;
+    color: rgba(243, 226, 198, 0.45);
+}
+
+.wdjg-cl-btn-del:hover {
+    color: #ff9d9d;
+    border-color: rgba(255, 120, 120, 0.5);
+    background: rgba(255, 90, 90, 0.12);
+}
+
+/* 添加行 */
+.wdjg-cl-tian-jia {
+    display: flex;
+    gap: 8px;
+}
+
+.wdjg-cl-tian-jia .wdjg-cl-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.wdjg-cl-empty .wdjg-cl-btn {
+    margin-top: 4px;
+}
