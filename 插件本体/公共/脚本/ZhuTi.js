@@ -26,6 +26,9 @@ const SHE_ZHI_JS = new URL('../../主面板/设置面板/脚本/SheZhi-ChuangKou
 const API_KU_JS = new URL('../../主面板/设置面板/API设置面板/方案库/脚本/YuYanAPIKu.js', import.meta.url).href;
 const JIAO_SE_KU_JS = new URL('../../../插件功能区/故事区/人物/界面的脚本/角色库.js', import.meta.url).href;
 const SHI_JIE_SHU_JS = new URL('../../../插件功能区/故事区/世界书/界面框架/世界书.js', import.meta.url).href;
+const JIU_GUAN_SHI_JIE_SHU_MOD = new URL('../../../../../world-info.js', import.meta.url).href;
+const JIU_GUAN_SCRIPT_MOD = new URL('../../../../../script.js', import.meta.url).href;
+const JIU_GUAN_POWER_USER_MOD = new URL('../../../../../power-user.js', import.meta.url).href;
 
 /* ---------------- 玩家属性扫描（角色库「玩家」标签页用） ----------------
  * 酒馆相关接口（都走本机酒馆服务，同源请求）：
@@ -358,6 +361,62 @@ export function qiDongZhuTi(options = {}) {
 
     /* ---------------- 世界书（按需加载） ---------------- */
 
+    /** 扫描酒馆当前正在使用的世界书（与酒馆组装提示词时的来源一致）：
+     *  全局选中 / 当前聊天绑定 / 当前角色主世界书与额外世界书 / 玩家人设世界书 */
+    async function saoMiaoJiuGuanShiJieShu() {
+        const [wi, sc, pu] = await Promise.all([
+            import(JIU_GUAN_SHI_JIE_SHU_MOD),
+            import(JIU_GUAN_SCRIPT_MOD),
+            import(JIU_GUAN_POWER_USER_MOD),
+        ]);
+
+        /** 名称 → 来源列表（同一本书可能来自多处） */
+        const laiYuan = new Map();
+        const jia = (name, from) => {
+            if (!name || typeof name !== 'string') return;
+            if (!laiYuan.has(name)) laiYuan.set(name, []);
+            const list = laiYuan.get(name);
+            if (!list.includes(from)) list.push(from);
+        };
+
+        (wi.selected_world_info || []).forEach((n) => jia(n, '全局'));
+        jia(sc.chat_metadata?.[wi.METADATA_KEY], '当前聊天');
+
+        const ch = sc.characters?.[sc.this_chid];
+        jia(ch?.data?.extensions?.world, '当前角色');
+        const fileName = ch?.avatar ? String(ch.avatar).replace(/\.[^/.]+$/, '') : '';
+        const extra = wi.world_info?.charLore?.find((e) => e.name === fileName);
+        (extra?.extraBooks || []).forEach((n) => jia(n, '当前角色'));
+
+        jia(pu.power_user?.persona_description_lorebook, '玩家人设');
+
+        // 只保留酒馆里真实存在的世界书（已删除的引用直接忽略）
+        const exist = Array.isArray(wi.world_names) && wi.world_names.length ? new Set(wi.world_names) : null;
+
+        const result = [];
+        for (const [name, from] of laiYuan) {
+            if (exist && !exist.has(name)) continue;
+            const desc = '来源：' + from.join(' · ');
+            try {
+                const full = await qingQiuJiuGuan('/api/world-info/get', { name });
+                const raw = full?.entries && typeof full.entries === 'object' ? Object.values(full.entries) : [];
+                const entries = raw.map((e) => {
+                    const keys = Array.isArray(e?.key) ? e.key.join(', ') : String(e?.key || '');
+                    return {
+                        key: keys || e?.comment || '未命名条目',
+                        content: e?.content || '',
+                        enabled: !e?.disable,
+                    };
+                });
+                result.push({ name, desc, enabled: true, entries });
+            } catch {
+                /* 单本读取失败也保留在列表里，只是没有条目 */
+                result.push({ name, desc, enabled: true, entries: [] });
+            }
+        }
+        return result;
+    }
+
     async function dakaiShiJieShu() {
         if (!win || destroyed || currentView === 'worldbook') return;
         if (!worldBook) {
@@ -366,7 +425,10 @@ export function qiDongZhuTi(options = {}) {
             try {
                 const m = await jiaZaiMoKuai(SHI_JIE_SHU_JS);
                 if (!win || destroyed) return;
-                worldBook = m.mountWorldBook(win.querySelector('#wdjg-view-worldbook'), { toast });
+                worldBook = m.mountWorldBook(win.querySelector('#wdjg-view-worldbook'), {
+                    toast,
+                    loadJiuGuanBooks: saoMiaoJiuGuanShiJieShu,
+                });
             } catch (err) {
                 toast('世界书面板加载失败：' + (err?.message || err));
                 return;

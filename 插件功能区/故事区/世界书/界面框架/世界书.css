@@ -335,3 +335,53 @@
     transform: translateX(14px);
     background: #8fe0a8;
 }
+
+/* ---------- 酒馆标签页：扫描栏 + 勾选 ---------- */
+.wdjg-sjs-scanbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px dashed rgba(226, 170, 74, 0.3);
+    background: rgba(255, 190, 90, 0.04);
+}
+
+.wdjg-sjs-scanbar .wdjg-sjs-btn i {
+    margin-right: 6px;
+    font-size: 11px;
+}
+
+.wdjg-sjs-scan-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    color: rgba(243, 226, 198, 0.6);
+}
+
+/* 勾选框：放在每行最左边，点击区域即复选框本身 */
+.wdjg-sjs-pick {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    cursor: pointer;
+}
+
+.wdjg-sjs-pick input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: #e0a64a;
+}
+
+.wdjg-sjs-item.picked {
+    border-color: rgba(255, 200, 110, 0.6);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.18), rgba(255, 190, 90, 0.06));
+    box-shadow: 0 0 12px rgba(240, 160, 50, 0.12);
+}
