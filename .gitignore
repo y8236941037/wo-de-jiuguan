@@ -9,3 +9,6 @@ node_modules/
 
 # 无头浏览器测试用的临时用户目录
 .workbuddy-edge-profile/
+
+# 测试用酒馆（SillyTavern 整体，仅本地测试，不纳入仓库，不提交、不推送）
+测试用酒馆/SillyTavern/
