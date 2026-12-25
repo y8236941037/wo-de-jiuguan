@@ -11,7 +11,7 @@
 import { loadCss } from '../../公共/脚本/YangShiJiaZai.js';
 
 const SECTIONS = [
-    { id: 'characters', icon: 'fa-solid fa-user-group', title: '角色收藏', desc: '收藏常用角色，一键切换' },
+    { id: 'characters', icon: 'fa-solid fa-user-group', title: '角色库', desc: '收藏常用角色，一键切换' },
     { id: 'worldbook', icon: 'fa-solid fa-book-open', title: '世界书', desc: '快速查看与开关条目' },
     { id: 'commands', icon: 'fa-solid fa-bolt', title: '快捷指令', desc: '常用提示词一键发送' },
     { id: 'theme', icon: 'fa-solid fa-palette', title: '外观设置', desc: '面板主题与显示选项' },
@@ -40,6 +40,11 @@ export function mountMainView(container, ctx = {}) {
 
     container.querySelectorAll('.wdjg-card').forEach((card) => {
         card.addEventListener('click', () => {
+            // 角色库已接入：交给窗口运行时打开角色库视图
+            if (card.dataset.section === 'characters' && ctx.openCharacters) {
+                ctx.openCharacters();
+                return;
+            }
             const sec = SECTIONS.find((s) => s.id === card.dataset.section);
             ctx.toast?.(`「${sec ? sec.title : card.dataset.section}」还在装修中，敬请期待`);
         });

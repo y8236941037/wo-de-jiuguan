@@ -14,6 +14,8 @@
  *     点添加/双击方案 → 动态 import 语言 API 设置
  *     点应用选择/保存方案 → 动态 import 对应子面板
  *
+ *   启动后会静默检查一次新版本（有新版本就自动升级，见 公共/脚本/GengXin.js）。
+ *
  *   关闭主窗口 = 退出：子面板、主窗口、全局监听、面板样式全部清掉，只留顶栏按钮；
  *   下次再点按钮重新启动。
  */
@@ -23,9 +25,10 @@ import { jiaZaiMoKuai } from './公共/脚本/AnXuJiaZai.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.4.6';
+const VERSION = '0.4.7';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
+const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
 
 /** 已启动的面板运行时（关闭后置空，下次点击重新启动） */
 let runtime = null;
@@ -40,6 +43,7 @@ function getSettings() {
     }
     const s = extension_settings[MODULE_NAME];
     if (s.rememberRect === undefined) s.rememberRect = true;
+    if (s.autoUpdate === undefined) s.autoUpdate = true;
     return s;
 }
 
@@ -99,6 +103,16 @@ jQuery(async () => {
         ensureTopButton();
     };
     tryInit();
+
+    // 启动后稍等几秒，静默检查新版本（节流 12 小时，可在设置里关闭）
+    setTimeout(async () => {
+        try {
+            const m = await jiaZaiMoKuai(GENG_XIN_JS);
+            await m.zidongJianCha(getSettings(), persist);
+        } catch (err) {
+            console.info('[我的酒馆] 版本检查模块未加载：', err?.message || err);
+        }
+    }, 6000);
 
     // 酒馆切换聊天 / 重绘时，确保按钮还在
     try {

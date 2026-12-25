@@ -1,0 +1,172 @@
+/* ============================================================
+   我的酒馆 · 角色库面板外观（标签页 + 角色列表 + 空状态）
+   位置：插件功能区/故事区/人物/界面框架/
+   ============================================================ */
+
+.wdjg-cl {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 12px;
+    padding: 16px;
+    padding-right: 14px; /* 给缩放手柄和滚动条让出位置 */
+    box-sizing: border-box;
+}
+
+/* ---------- 标签页（分段按钮） ---------- */
+.wdjg-cl-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    border: 1px solid rgba(226, 170, 74, 0.2);
+    background: rgba(255, 190, 90, 0.04);
+}
+
+.wdjg-cl-tab {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 34px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(243, 226, 198, 0.6);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-cl-tab i {
+    font-size: 12px;
+}
+
+.wdjg-cl-tab:hover {
+    color: #ffe6bd;
+    background: rgba(255, 190, 90, 0.1);
+}
+
+.wdjg-cl-tab.active {
+    color: #ffe6bd;
+    border-color: rgba(255, 200, 110, 0.55);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.28), rgba(255, 190, 90, 0.08));
+    box-shadow: 0 0 14px rgba(240, 160, 50, 0.18), inset 0 1px 0 rgba(255, 220, 160, 0.12);
+}
+
+.wdjg-cl-tab.active i {
+    color: #ffcf85;
+}
+
+/* ---------- 内容区 ---------- */
+.wdjg-cl-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.wdjg-cl-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wdjg-cl-body::-webkit-scrollbar-thumb {
+    background: rgba(226, 170, 74, 0.3);
+    border-radius: 3px;
+}
+
+/* 空状态 */
+.wdjg-cl-empty {
+    height: 100%;
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: rgba(243, 226, 198, 0.45);
+    font-size: 13px;
+    text-align: center;
+}
+
+.wdjg-cl-empty i {
+    font-size: 28px;
+    color: rgba(226, 170, 74, 0.45);
+}
+
+/* 角色列表 */
+.wdjg-cl-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+}
+
+.wdjg-cl-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    min-width: 0;
+    border-radius: 12px;
+    border: 1px solid rgba(226, 170, 74, 0.18);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.07), rgba(255, 190, 90, 0.02));
+    transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.wdjg-cl-item:hover {
+    border-color: rgba(255, 200, 110, 0.6);
+    background: linear-gradient(135deg, rgba(255, 190, 90, 0.16), rgba(255, 190, 90, 0.05));
+}
+
+.wdjg-cl-avatar {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 50%;
+    border: 1px solid rgba(240, 190, 90, 0.35);
+    background: radial-gradient(circle at 50% 35%, rgba(255, 200, 110, 0.25), rgba(255, 170, 60, 0.05));
+    color: #ffcf85;
+    font-size: 16px;
+}
+
+.wdjg-cl-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.wdjg-cl-text {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.wdjg-cl-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffe6bd;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wdjg-cl-desc {
+    margin-top: 3px;
+    font-size: 11px;
+    color: rgba(243, 226, 198, 0.5);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

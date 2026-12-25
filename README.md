@@ -6,6 +6,17 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0013 · v0.4.7 角色库 + 自动检查更新
+
+- **主面板「角色收藏」改为「角色库」**：点击进入独立视图（标题栏左侧出现返回按钮），两个标签页「玩家」/「非玩家」
+  - 新文件 `插件功能区/故事区/人物/界面框架/角色库.js` + `角色库.css`：导出 `mountCharacterLibrary(container, ctx)`，`ctx.loadCharacters(kind)` 提供数据时列出头像 / 名称 / 简介，没提供时显示「还没有玩家角色 / 还没有非玩家角色」空状态
+  - `公共/脚本/ZhuTi.js` 增加 `#wdjg-view-characters` 视图与 `#wdjg-btn-back` 返回按钮；关闭主窗口时角色库一起销毁
+- **自动检查并升级**（基于服务端插件 + git，只允许官方仓库）：
+  - 新文件 `插件本体/公共/脚本/GengXin.js`：`jianChaBingShengJi()`（检查 + 有新版本就升级）、`zidongJianCha(settings, persist)`（启动 6 秒后静默检查，12 小时最多一次，可在设置里关）、`tiXingShuaXin(banBen)`（弹出「点此刷新页面」提示）
+  - 服务端插件新增 `GET /api/plugins/wo-de-jiuguan/update/check`（`git fetch origin main` 后对比 `manifest.json` 版本）和 `POST /api/plugins/wo-de-jiuguan/update/apply`（`git merge --ff-only origin/main`，只允许快进，不覆盖本地改动；远端必须是 `github.com/y8236941037/wo-de-jiuguan` 且当前在 `main` 分支，否则拒绝并给出中文原因）
+  - 设置面板「关于」新增「自动检查并升级」开关和「检查更新」按钮；开关状态存在扩展设置的 `autoUpdate`，上次检查时间存 `lastCheckAt`
+  - 自动升级要求：插件目录是 `git clone`（压缩包装的无法自动升级）、本机装有 git、酒馆服务端插件已装好并重启过；升级完成后刷新页面生效
+
 ### 0012 · v0.4.6 API 方案改存插件目录里的 JSON 文件（一个方案一个文件）
 
 - **方案存储改版**：不再用酒馆用户文件目录里的 md 档案（`YuYanAPI001.md` / `HuiTuAPI001.md`），改成插件自己文件夹里的 JSON 文件，一个方案一个文件，**文件名（去 `.json）= 方案名 = 方案库按钮名**：
@@ -206,6 +217,14 @@ API 方案存在插件自己的文件夹里，浏览器不能直接写插件目�
 
 然后刷新酒馆页面（Ctrl + F5）。
 
+### 自动更新
+
+v0.4.7 起启动酒馆后会自动检查 GitHub 上的新版本，有新版本就自动升级（设置面板「关于」里可以关掉，也可以点「检查更新」手动检查）。
+
+- 需要：服务端插件已装好并重启过（上一节）、本机装有 git、插件目录是 `git clone` 出来的（直接下载压缩包解压的装法无法自动升级，会提示改用 git clone）
+- 只认官方仓库 `github.com/y8236941037/wo-de-jiuguan` 的 `main` 分支，并且只做快进合并：本地有未提交改动或分叉时不会硬覆盖，会提示手动更新
+- 升级完成会弹出提示，点一下刷新页面即生效
+
 ## API 方案存在哪
 
 方案就是插件自己文件夹里的 JSON 文件，**一个方案一个文件，文件名（去 `.json`）= 方案库按钮名**：
@@ -259,8 +278,8 @@ wo-de-jiuguan/
 ├── 卸载服务端插件.bat
 ├── 服务端插件/
 │   ├── 安装.mjs                        安装 / 卸载逻辑（node 跑，bat 只是双击入口）
-│   └── wo-de-jiuguan/index.mjs         酒馆服务端插件：读写 储存的语言API / 储存的绘图API
-└── 插件本体/
+│   └── wo-de-jiuguan/index.mjs         酒馆服务端插件：读写方案 JSON + 版本检查 / 升级（git 快进）
+├── 插件本体/
     ├── ZhuRuKou.js                     总入口：酒馆加载时只挂顶栏按钮；点按钮才动态加载面板
     ├── 公共/
     │   ├── 脚本/
@@ -268,7 +287,8 @@ wo-de-jiuguan/
     │   │   ├── AnXuJiaZai.js           按需加载模块（动态 import + 缓存）
     │   │   ├── ZhuTiQingLi.js          面板清理登记表（主窗口关闭时统一销毁子面板）
     │   │   ├── ChuangKou.js            浮动窗口：拖动 / 等比缩放 / 位置记忆 / destroy
-    │   │   └── YangShiJiaZai.js        样式按需加载与卸载（loadCss / xieZaiCss）
+    │   │   ├── YangShiJiaZai.js        样式按需加载与卸载（loadCss / xieZaiCss）
+    │   │   └── GengXin.js              自动检查更新（启动静默检查 / 手动检查 / 升级后提醒刷新）
     │   ├── 外观/GongGongYangShi.css    公共样式（窗口壳 / 头部 / 底栏 / 缩放手柄 / 提示）
     │   └── 资源/TuBiao.png             图标
     ├── 按钮样式/                        酒馆顶栏的圆形启动按钮
@@ -308,6 +328,8 @@ wo-de-jiuguan/
         ├── YuLan.html / YuLan.png      主界面 + 设置面板预览
         ├── APIMianBanYuLan.html        API 三个面板预览
         └── ShengTu.py                  生图小脚本
+└── 插件功能区/                          后续功能（故事区 / 人物 / 界面框架）
+    └── 故事区/人物/界面框架/角色库.js + 角色库.css    角色库面板（玩家 / 非玩家 两个标签页）
 ```
 
 文件名对照：
@@ -320,6 +342,8 @@ wo-de-jiuguan/
 | ZhuTiQingLi | 面板清理登记 |
 | ChuangKou | 窗口（拖动 / 缩放逻辑） |
 | YangShiJiaZai | 样式加载 / 卸载 |
+| GengXin | 自动检查并升级（基于服务端插件 + git） |
+| 角色库 | 角色库面板（玩家 / 非玩家） |
 | GongGongYangShi | 公共样式 |
 | QiDongAnNiu | 启动按钮 |
 | Zhu-ChuangKou | 主面板（开始面板） |

@@ -12,6 +12,10 @@
  *        → { ok, xuHao, wenJian, fuGai }
  *   POST /api/plugins/wo-de-jiuguan/plans/delete { ku, xuHao }
  *        → { ok, yiShan }
+ *   GET  /api/plugins/wo-de-jiuguan/update/check
+ *        → { ok, keYong, dangQianBanBen, zuiXinBanBen, youGengXin }   （git fetch 后比较版本）
+ *   POST /api/plugins/wo-de-jiuguan/update/apply
+ *        → { ok, gengXinLe, jiuBanBen, xinBanBen }   （git merge --ff-only origin/main）
  *
  * 档案目录（都在扩展自己的文件夹里，一个方案一个 JSON）：
  *   yuyan → <扩展目录>/插件本体/主面板/设置面板/API设置面板/语言API设置/储存的语言API/<名称>.json
@@ -21,6 +25,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileP = promisify(execFile);
 
 export const info = {
     id: 'wo-de-jiuguan',
@@ -200,6 +208,151 @@ export function chuLiCaoZuo({ fangFa = 'GET', lu = '/', canShu = {}, shuJu = {},
     }
 }
 
+/* ---------------- 版本升级（基于 git，只允许快进） ---------------- */
+
+/** 允许自动升级的远端：官方仓库（https / ssh 两种写法都认） */
+const YUAN_CHENG_GUI_ZE = /github\.com[:/]y8236941037\/wo-de-jiuguan(\.git)?\/?$/i;
+const SHENG_JI_FEN_ZHI = 'main';
+let zhengZaiShengJi = false;
+
+function jiexiBanBen(s) {
+    const m = /^\s*v?(\d+)\.(\d+)\.(\d+)/.exec(String(s ?? ''));
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** 比较版本号：a 比 b 新返回正数，相同返回 0，更旧返回负数；解析失败按 0 处理 */
+export function bijiaoBanBen(a, b) {
+    const pa = jiexiBanBen(a);
+    const pb = jiexiBanBen(b);
+    if (!pa || !pb) return 0;
+    for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+    return 0;
+}
+
+/** 读取扩展目录里当前的 manifest.json 版本号 */
+function duQuBanBen(kuoZhan) {
+    try {
+        const j = JSON.parse(fs.readFileSync(path.join(kuoZhan, 'manifest.json'), 'utf8'));
+        return String(j?.version ?? '');
+    } catch {
+        return '';
+    }
+}
+
+async function git(cwd, args, timeout = 60000) {
+    const { stdout } = await execFileP('git', ['-C', cwd, ...args], {
+        timeout,
+        windowsHide: true,
+        maxBuffer: 8 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    return String(stdout).trim();
+}
+
+function gitCuo(err) {
+    if (err?.code === 'ENOENT') return '服务器上找不到 git 命令，请先安装 Git 并重启酒馆';
+    if (err?.killed) return '连接 GitHub 超时，请稍后再试';
+    const hang = String(err?.stderr || err?.message || err)
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean);
+    return 'git 操作失败：' + (hang[hang.length - 1] || '未知错误');
+}
+
+function tongYiLuJing(p) {
+    try {
+        return fs.realpathSync(p).replace(/[\\/]+$/, '').toLowerCase();
+    } catch {
+        return path.resolve(p).toLowerCase();
+    }
+}
+
+/**
+ * 检查远端有没有新版本（会 git fetch，但不改动工作区文件）
+ * @param {object} [opts]
+ * @param {string} [opts.kuoZhan]          扩展目录（不传就自动找）
+ * @param {RegExp} [opts.yuanChengGuiZe]   允许的远端地址
+ */
+export async function jianChaGengXin(opts = {}) {
+    const dir = opts.kuoZhan === undefined ? zhaoKuoZhanMuLu() : opts.kuoZhan;
+    const guiZe = opts.yuanChengGuiZe || YUAN_CHENG_GUI_ZE;
+    if (!dir) {
+        return { ok: false, keYong: false, cuo: '找不到插件目录，请确认「我的酒馆」扩展已装在酒馆的 third-party 目录下' };
+    }
+    const feiGit = {
+        ok: false,
+        keYong: false,
+        cuo: '插件目录不是独立的 git 仓库（像是下载的压缩包），无法自动升级；请改用 git clone 安装',
+    };
+    let top = '';
+    try {
+        top = await git(dir, ['rev-parse', '--show-toplevel']);
+    } catch (err) {
+        if (err?.code === 'ENOENT') return { ok: false, keYong: false, cuo: gitCuo(err) };
+        return feiGit;
+    }
+    try {
+        if (tongYiLuJing(top) !== tongYiLuJing(dir)) return feiGit;
+        const origin = await git(dir, ['remote', 'get-url', 'origin']);
+        if (!guiZe.test(origin)) {
+            return { ok: false, keYong: false, cuo: `远端不是官方仓库（${origin}），为安全起见不自动升级` };
+        }
+        await git(dir, ['fetch', '--quiet', 'origin', SHENG_JI_FEN_ZHI], 90000);
+
+        const dangQianBanBen = duQuBanBen(dir);
+        let zuiXinBanBen = '';
+        try {
+            const yuan = await git(dir, ['show', `origin/${SHENG_JI_FEN_ZHI}:manifest.json`]);
+            zuiXinBanBen = String(JSON.parse(yuan)?.version ?? '');
+        } catch {
+            /* 远端 manifest 读不到就当没有更新 */
+        }
+        const dangQianFenZhi = await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']);
+        return {
+            ok: true,
+            keYong: true,
+            dangQianBanBen,
+            zuiXinBanBen,
+            youGengXin: bijiaoBanBen(zuiXinBanBen, dangQianBanBen) > 0,
+            dangQianFenZhi,
+        };
+    } catch (err) {
+        return { ok: false, keYong: true, cuo: gitCuo(err) };
+    }
+}
+
+/**
+ * 有新版本就自动升级（git merge --ff-only origin/main）
+ * 本地有冲突 / 分支已分叉 / 不在 main 分支时拒绝，并给出中文原因，不会硬覆盖本地改动。
+ */
+export async function zhiXingShengJi(opts = {}) {
+    if (zhengZaiShengJi) return { ok: false, cuo: '正在升级中，请稍等' };
+    zhengZaiShengJi = true;
+    try {
+        const dir = opts.kuoZhan === undefined ? zhaoKuoZhanMuLu() : opts.kuoZhan;
+        const jian = await jianChaGengXin({ ...opts, kuoZhan: dir });
+        if (!jian.ok) return jian;
+        if (!jian.youGengXin) return { ok: true, gengXinLe: false, dangQianBanBen: jian.dangQianBanBen };
+        if (jian.dangQianFenZhi !== SHENG_JI_FEN_ZHI) {
+            return {
+                ok: false,
+                cuo: `当前在「${jian.dangQianFenZhi}」分支，不是 ${SHENG_JI_FEN_ZHI}，无法自动升级；请手动更新`,
+            };
+        }
+        try {
+            await git(dir, ['merge', '--ff-only', `origin/${SHENG_JI_FEN_ZHI}`]);
+        } catch (err) {
+            return {
+                ok: false,
+                cuo: '自动升级失败：本地有未提交的改动与新版本冲突，或本地有未同步的提交。请先备份或提交改动，再手动更新',
+            };
+        }
+        return { ok: true, gengXinLe: true, jiuBanBen: jian.dangQianBanBen, xinBanBen: duQuBanBen(dir) };
+    } finally {
+        zhengZaiShengJi = false;
+    }
+}
+
 /**
  * 酒馆服务端插件入口：注册路由（挂载在 /api/plugins/wo-de-jiuguan 下）
  * @param {import('express').Router} router
@@ -230,4 +383,14 @@ export function init(router) {
         '/plans/delete',
         jie((req) => chuLiCaoZuo({ fangFa: 'POST', lu: '/plans/delete', shuJu: req.body || {} }))
     );
+
+    const jieYiBu = (fn) => async (req, res) => {
+        try {
+            res.json(await fn(req || {}));
+        } catch (err) {
+            res.status(500).json({ ok: false, cuo: '服务端插件异常：' + String(err?.message || err) });
+        }
+    };
+    router.get('/update/check', jieYiBu(() => jianChaGengXin()));
+    router.post('/update/apply', jieYiBu(() => zhiXingShengJi()));
 }
