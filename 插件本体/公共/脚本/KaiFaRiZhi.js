@@ -1,33 +1,56 @@
 /**
- * KaiFaRiZhi.js — 开发者日志（位置：插件本体/公共/脚本/）
+ * KaiFaRiZhi.js — 开发者日志的记录与存储（位置：插件本体/公共/脚本/）
  *
- * 记录两类内容，给开发者面板（主面板/开发者/）看：
- *   · 发给 API 的请求：地址、方法、请求头、请求体、返回状态、返回内容的前一段、耗时。
+ * 每条记录都带「类别」，开发者面板按类别分三个签页看：
+ *   · 本插件   ：我的酒馆自己发出的请求、自己出的错
+ *   · 主酒馆   ：酒馆本体的报错、酒馆接口失败、酒馆弹出的错误提示
+ *   · 其他插件 ：别的第三方扩展发出的请求、出的错
+ * 类别由 公共/开发者监测/ 判断（看是哪个脚本发出的），本文件只负责存。
+ *
+ * 记录两类内容：
+ *   · 请求（api）：地址、方法、请求头、请求体、返回状态、返回内容的前一段、耗时。
  *     请求体是在 fetch 发出之前记下的，就是实际发送的内容。
- *   · 错误：请求失败（网络错误、非 2xx 状态）、页面未捕获的错误、模块加载失败。
+ *   · 错误（cuo）：请求失败（网络错误、非 2xx 状态）、页面错误、模块加载失败、酒馆提示的错误。
  *
  * 敏感信息（密钥、令牌、Cookie、Authorization 等）在记录时就替换成「（已隐藏）」，面板里看不到明文。
- * 只保留最近的记录（各 200 条），不写入磁盘；关掉酒馆就没了。
+ * 只保留最近的记录（每个类别各 200 条），不写入磁盘；关掉酒馆就没了。
  *
  * 导出：
- *   faSong(laiYuan, lianJie, xuanXiang)   代替 fetch 使用，行为与 fetch 一致，并记录请求和返回
- *   jiLuCuo(laiYuan, xinXi, err)          记录一条错误
- *   anZhuangQuanJuJiLu()                  挂上页面级错误监听（可重复调用，只挂一次）
+ *   LEI_BIE                               类别名称常量
+ *   faSong(laiYuan, lianJie, xuanXiang)   代替 fetch 使用（本插件的请求），行为与 fetch 一致，并记录
+ *   jiLuCuo(laiYuan, xinXi, err, xiJie, leiBie)  记录一条错误（leiBie 缺省为「本插件」）
+ *   kaiShiJiLuQingQiu(laiYuan, leiBie, lianJie, xuanXiang)  开始记一条请求，返回记录对象（给监测模块用）
+ *   jiLuQingQiuShiBai(ji, err, kaiShi)    记录请求的网络错误
+ *   jiLuQingQiuFanHui(ji, res, kaiShi)    记录请求的返回状态与返回内容前一段（不影响调用方再读 res）
+ *   tuoMinNeiRong(zhi)                    脱敏（监测模块发送内容时也用）
  *   dingYueRiZhi(fn)                      有新记录时回调，返回取消订阅的函数
- *   huoQuRiZhi()                          { api: [...], cuo: [...] }，都是最新在前
- *   qingKongRiZhi(leiXing)                清空 'api' 或 'cuo'
+ *   huoQuRiZhi(leiBie?)                   { api: [...], cuo: [...] }，都是最新在前；不传类别则合并全部
+ *   qingKongRiZhi(leiXing, leiBie?)       清空 'api' 或 'cuo'；传类别则只清那一类
  */
 
-const ZUI_DUO_JI_LU = 200;
+export const LEI_BIE = {
+    BEN: '本插件',
+    ZHU: '主酒馆',
+    QI_TA: '其他插件',
+};
+const LEI_BIE_LIST = [LEI_BIE.BEN, LEI_BIE.ZHU, LEI_BIE.QI_TA];
+
+const ZUI_DUO_JI_LU = 200; // 每个类别、每种记录各自最多保留
 const ZUI_DUO_NEI_RONG = 20000; // 单条请求体 / 错误细节最多保存的字符数
 const FAN_HUI_YU_LAN = 4000; // 返回内容只读前这么多字符
 const YIN_CANG = '（已隐藏）';
 const MIN_GAN_JIAN = /key|token|secret|authorization|password|passwd|cookie|csrf/i;
 
-const jiLu = { api: [], cuo: [] };
+/** 结构：{ api: { 本插件: [], 主酒馆: [], 其他插件: [] }, cuo: { ... } } */
+const jiLu = {
+    api: Object.fromEntries(LEI_BIE_LIST.map((k) => [k, []])),
+    cuo: Object.fromEntries(LEI_BIE_LIST.map((k) => [k, []])),
+};
 const dingYue = new Set();
 let xuHao = 0;
-let yiAnZhuangQuanJu = false;
+
+/** fetch 正在由本模块发出时 > 0：监测模块看到这时就不再重复记录 */
+let benChaJianFaSongShenDu = 0;
 
 /* ---------------- 内部工具 ---------------- */
 
@@ -41,8 +64,8 @@ function tongZhi() {
     }
 }
 
-function tianRu(leiXing, ji) {
-    const lie = jiLu[leiXing];
+function tianRu(leiXing, leiBie, ji) {
+    const lie = jiLu[leiXing][leiBie] || jiLu[leiXing][LEI_BIE.BEN];
     lie.unshift(ji);
     if (lie.length > ZUI_DUO_JI_LU) lie.length = ZUI_DUO_JI_LU;
     tongZhi();
@@ -60,21 +83,21 @@ function tuoMinLianJie(url) {
 }
 
 /** 递归替换敏感字段的值。{ key, value } 这种结构里的 value 也视为密钥 */
-function tuoMin(zhi, shenDu = 0) {
+export function tuoMinNeiRong(zhi, shenDu = 0) {
     if (zhi === null || zhi === undefined) return zhi;
     if (shenDu > 12) return '（层级太深，已省略）';
-    if (Array.isArray(zhi)) return zhi.map((x) => tuoMin(x, shenDu + 1));
+    if (Array.isArray(zhi)) return zhi.map((x) => tuoMinNeiRong(x, shenDu + 1));
     if (typeof zhi === 'object') {
         const jieGuo = {};
         const youKey = typeof zhi.key === 'string' && 'value' in zhi;
         for (const [k, v] of Object.entries(zhi)) {
             // 只藏字符串类型的值：max_tokens 这类数字参数不是密钥，照常显示
             const yinCang = (MIN_GAN_JIAN.test(k) && typeof v === 'string' && v.length > 0) || (youKey && k === 'value');
-            jieGuo[k] = yinCang ? YIN_CANG : tuoMin(v, shenDu + 1);
+            jieGuo[k] = yinCang ? YIN_CANG : tuoMinNeiRong(v, shenDu + 1);
         }
         return jieGuo;
     }
-    if (typeof zhi === 'string') return zhi.replace(/Bearer\s+[^\s"']+/gi, 'Bearer ' + YIN_CANG);
+    if (typeof zhi === 'string') return tuoMinLianJie(zhi.replace(/Bearer\s+[^\s"']+/gi, 'Bearer ' + YIN_CANG));
     return zhi;
 }
 
@@ -95,7 +118,7 @@ function neiRongWenBen(body) {
     if (body === undefined || body === null) return '（无请求体）';
     if (typeof body === 'string') {
         try {
-            return jieDuan(JSON.stringify(tuoMin(JSON.parse(body)), null, 2));
+            return jieDuan(JSON.stringify(tuoMinNeiRong(JSON.parse(body)), null, 2));
         } catch {
             return jieDuan(body);
         }
@@ -136,6 +159,54 @@ function xiJieWenBen(err) {
     return jieDuan(String(err.message || err));
 }
 
+/* ---------------- 请求记录（给 faSong 和监测模块共用） ---------------- */
+
+/**
+ * 开始记一条请求（请求体在发出前记下）。
+ * @param {string} laiYuan 哪个功能发的
+ * @param {string} leiBie  类别（本插件 / 主酒馆 / 其他插件）
+ */
+export function kaiShiJiLuQingQiu(laiYuan, leiBie, lianJie, xuanXiang = {}) {
+    const ji = {
+        id: ++xuHao,
+        时间: Date.now(),
+        来源: laiYuan,
+        类别: leiBie,
+        方法: String(xuanXiang.method || 'GET').toUpperCase(),
+        地址: tuoMinLianJie(lianJie),
+        请求头: JSON.stringify(tuoMinNeiRong(qingQiuTouToObj(xuanXiang.headers)), null, 2),
+        请求体: neiRongWenBen(xuanXiang.body),
+        状态: '发送中',
+        是否成功: null,
+        耗时: null,
+        返回: '',
+    };
+    tianRu('api', leiBie, ji);
+    return ji;
+}
+
+/** 请求没有收到返回（网络错误等） */
+export function jiLuQingQiuShiBai(ji, err, kaiShi) {
+    ji.状态 = '网络错误';
+    ji.是否成功 = false;
+    ji.耗时 = Math.round(performance.now() - kaiShi);
+    ji.返回 = jieDuan(err?.message || String(err), FAN_HUI_YU_LAN);
+    jiLuCuo(ji.来源, `${ji.方法} ${ji.地址} 没有收到返回：${err?.message || err}`, err, '', ji.类别);
+    tongZhi();
+}
+
+/** 请求收到了返回：记下状态、返回前一段；非 2xx 另记一条错误 */
+export async function jiLuQingQiuFanHui(ji, res, kaiShi) {
+    ji.状态 = `${res.status}${res.statusText ? ' ' + res.statusText : ''}`;
+    ji.是否成功 = res.ok;
+    ji.返回 = await fanHuiYuLan(res);
+    ji.耗时 = Math.round(performance.now() - kaiShi);
+    if (!res.ok) {
+        jiLuCuo(ji.来源, `${ji.方法} ${ji.地址} 返回 ${res.status}`, null, ji.返回, ji.类别);
+    }
+    tongZhi();
+}
+
 /* ---------------- 对外接口 ---------------- */
 
 /**
@@ -143,44 +214,30 @@ function xiJieWenBen(err) {
  * @param {string} laiYuan 哪个功能发的（例如「语言API」「绘图API」「服务端插件」）
  */
 export async function faSong(laiYuan, lianJie, xuanXiang = {}) {
-    const ji = {
-        id: ++xuHao,
-        时间: Date.now(),
-        来源: laiYuan,
-        方法: String(xuanXiang.method || 'GET').toUpperCase(),
-        地址: tuoMinLianJie(lianJie),
-        请求头: JSON.stringify(tuoMin(qingQiuTouToObj(xuanXiang.headers)), null, 2),
-        请求体: neiRongWenBen(xuanXiang.body),
-        状态: '发送中',
-        是否成功: null,
-        耗时: null,
-        返回: '',
-    };
-    tianRu('api', ji);
+    const ji = kaiShiJiLuQingQiu(laiYuan, LEI_BIE.BEN, lianJie, xuanXiang);
     const kaiShi = performance.now();
 
     let res;
+    let p;
+    benChaJianFaSongShenDu++;
     try {
-        res = await fetch(lianJie, xuanXiang);
+        p = fetch(lianJie, xuanXiang);
+    } finally {
+        benChaJianFaSongShenDu--;
+    }
+    try {
+        res = await p;
     } catch (err) {
-        ji.状态 = '网络错误';
-        ji.是否成功 = false;
-        ji.耗时 = Math.round(performance.now() - kaiShi);
-        ji.返回 = jieDuan(err?.message || String(err), FAN_HUI_YU_LAN);
-        jiLuCuo(laiYuan, `${ji.方法} ${ji.地址} 没有收到返回：${err?.message || err}`, err);
-        tongZhi();
+        jiLuQingQiuShiBai(ji, err, kaiShi);
         throw err;
     }
-
-    ji.状态 = `${res.status}${res.statusText ? ' ' + res.statusText : ''}`;
-    ji.是否成功 = res.ok;
-    ji.返回 = await fanHuiYuLan(res);
-    ji.耗时 = Math.round(performance.now() - kaiShi);
-    if (!res.ok) {
-        jiLuCuo(laiYuan, `${ji.方法} ${ji.地址} 返回 ${res.status}`, null, ji.返回);
-    }
-    tongZhi();
+    await jiLuQingQiuFanHui(ji, res, kaiShi);
     return res;
+}
+
+/** 本插件是否正在发请求（监测模块用：这时不重复记录） */
+export function shiBenChaJianZhengZaiFaSong() {
+    return benChaJianFaSongShenDu > 0;
 }
 
 /**
@@ -189,27 +246,16 @@ export async function faSong(laiYuan, lianJie, xuanXiang = {}) {
  * @param {string} xinXi   一句话说明
  * @param {any}    [err]   原始错误（取堆栈）
  * @param {string} [xiJie] 额外细节文字（没有 err 时用）
+ * @param {string} [leiBie] 类别，缺省为「本插件」
  */
-export function jiLuCuo(laiYuan, xinXi, err, xiJie) {
-    tianRu('cuo', {
+export function jiLuCuo(laiYuan, xinXi, err, xiJie, leiBie = LEI_BIE.BEN) {
+    tianRu('cuo', leiBie, {
         id: ++xuHao,
         时间: Date.now(),
         来源: laiYuan || '未知',
+        类别: leiBie,
         信息: jieDuan(xinXi || String(err?.message || err || '未知错误'), 500),
         细节: err ? xiJieWenBen(err) : jieDuan(xiJie || ''),
-    });
-}
-
-/** 挂上页面级的错误监听：没被捕获的脚本错误、没被处理的 Promise 拒绝 */
-export function anZhuangQuanJuJiLu() {
-    if (yiAnZhuangQuanJu || typeof window === 'undefined') return;
-    yiAnZhuangQuanJu = true;
-    window.addEventListener('error', (e) => {
-        jiLuCuo('页面脚本', e.message || '未捕获的脚本错误', e.error || null, e.error ? '' : `${e.filename || ''}:${e.lineno || ''}`);
-    });
-    window.addEventListener('unhandledrejection', (e) => {
-        const r = e.reason;
-        jiLuCuo('未处理的异步错误', r?.message || String(r), r instanceof Error ? r : null, r instanceof Error ? '' : String(r ?? ''));
     });
 }
 
@@ -219,14 +265,21 @@ export function dingYueRiZhi(fn) {
     return () => dingYue.delete(fn);
 }
 
-/** 最新在前的副本（改它不影响记录本身） */
-export function huoQuRiZhi() {
-    return { api: jiLu.api.slice(), cuo: jiLu.cuo.slice() };
+/** 最新在前的副本（改它不影响记录本身）。leiBie 不传则合并三个类别 */
+export function huoQuRiZhi(leiBie) {
+    const hebing = (leiXing) => {
+        if (leiBie) return jiLu[leiXing][leiBie]?.slice() || [];
+        return LEI_BIE_LIST.flatMap((k) => jiLu[leiXing][k]).sort((a, b) => b.id - a.id);
+    };
+    return { api: hebing('api'), cuo: hebing('cuo') };
 }
 
-export function qingKongRiZhi(leiXing) {
-    if (leiXing === 'api' || leiXing === 'cuo') {
-        jiLu[leiXing].length = 0;
-        tongZhi();
+export function qingKongRiZhi(leiXing, leiBie) {
+    if (leiXing !== 'api' && leiXing !== 'cuo') return;
+    if (leiBie) {
+        jiLu[leiXing][leiBie] && (jiLu[leiXing][leiBie].length = 0);
+    } else {
+        for (const k of LEI_BIE_LIST) jiLu[leiXing][k].length = 0;
     }
+    tongZhi();
 }
