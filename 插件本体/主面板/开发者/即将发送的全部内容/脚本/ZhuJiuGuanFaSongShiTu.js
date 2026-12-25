@@ -3,10 +3,11 @@
  *
  * 数据来自 插件本体/公共/开发者监测/脚本/ZhuJiuGuanFaSong.js（酒馆每次发请求前记下的快照）。
  *
- * 版面：
- *   · 最顶：当前状态条 —— 酒馆此刻的预设 / 连接 / 模型 / 角色 / 聊天条数 / 世界书。
- *       这一条不靠生成，读的是活数据；换了预设当场就变，还会把「这条记录用的是旧预设」点出来，
- *       并能展开看最近的设置变更记录（几点从什么换成什么）。监测在 BianHuaJianCe.js 里，常驻。
+ * 版面（沿用 v0.4.16 的样子，只是让它会自己更新）：
+ *   · 预演：点「按当前设置预演」或开着「自动预演」，让酒馆走一遍拼提示词的流程（generate dryRun，
+ *     不发请求、不出消息、不动聊天），拿回来的就是「现在发会发什么」——换预设、换模型、聊天变长，
+ *     内容自己跟上。这才是这个面板该显示的东西，不是把预设名复述一遍。
+ *   · 真实记录：每次生成记一条，是「实际发出去的内容」，不会被预演覆盖。
  *   · 顶部：选一次发送记录（默认最新），下面一行概要（类型、模型、消息数、世界书数、字符数）
  *   · 左边一列导航，一次只看一块：
  *       聊天内容   发给 API 的消息列表（系统提示、上下文、聊天记录都在这里），每条可以折叠
@@ -24,15 +25,14 @@ import {
     huoQuFaSongJiLu,
     dingYueFaSongJiLu,
     qingKongFaSongJiLu,
+    yuYanFaSong,
+    shiFouZaiYuYan,
 } from '../../../../公共/开发者监测/脚本/ZhuJiuGuanFaSong.js';
-import {
-    huoQuDangQianZhuangTai,
-    huoQuBianHuaJiLu,
-    dingYueBianHua,
-} from '../../../../公共/开发者监测/脚本/BianHuaJianCe.js';
+import { dingYueBianHua, huoQuBianHuaShiJian } from '../../../../公共/开发者监测/脚本/BianHuaJianCe.js';
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
 
 const CSS_URL = new URL('../外观/FaSong.css', import.meta.url).href;
+const YU_YAN_GE = 2500; // 两次预演之间的最小间隔：预演要走一遍世界书扫描和拼提示词，别连着刷屏
 
 const JIAO_SE_MING = { system: '系统', user: '用户', assistant: '助手', tool: '工具' };
 const DAO_HANG = [
@@ -144,20 +144,15 @@ function shiJieHtml(snap) {
         .join('');
 }
 
-function yuSheHtml(snap, z) {
+function yuSheHtml(snap) {
     const y = snap.预设 || {};
-    const cha = (z.预设 && y.名字 && z.预设 !== y.名字) || (z.模型 && snap.模型 && z.模型 !== snap.模型);
     return `
         <p class="wdjg-fs-note-in">预设决定提示词里各段内容怎么排、用哪些系统指令。它的具体内容已经合并进「聊天内容」里。</p>
-        ${cha ? `<div class="wdjg-fs-drift"><i class="fa-solid fa-triangle-exclamation"></i> 这张记录用的是下面的设置，酒馆<b>现在</b>已经换成：${esc(z.预设 || '（未知）')}${z.模型 ? ' · ' + esc(z.模型) : ''}。要让新预设生效，重新生成一次。</div>` : ''}
         ${kvBiao([
-            ['预设名（这条记录用的）', y.名字 || '（未知）'],
-            ['预设名（酒馆现在用的）', z.预设 || '（读不到）'],
+            ['预设名', y.名字 || '（未知）'],
             ['类型', y.类型 || '（未知）'],
             ['连接来源', y.来源 || snap.来源 || '（未知）'],
-            ['连接（酒馆现在的）', z.连接 || '（读不到）'],
             ['模型', snap.模型 || '（未知）'],
-            ['模型（酒馆现在的）', z.模型 || '（读不到）'],
         ])}`;
 }
 
@@ -199,79 +194,6 @@ function canShuHtml(snap) {
     return kvBiao(rows);
 }
 
-/** 预设名空着或「（未知）」时不做比较，免得满屏假警告 */
-function youXiao(v) {
-    const s = String(v || '').trim();
-    return !!s && s !== '（未知）';
-}
-
-/** 这条发送记录用的设置，和酒馆此刻的设置差在哪（换了预设 / 换了模型） */
-function chaZaiNaLi(snap, z) {
-    if (!snap || !z) return [];
-    const xiang = [];
-    if (youXiao(snap.预设?.名字) && youXiao(z.预设) && snap.预设.名字 !== z.预设) {
-        xiang.push(['预设', snap.预设.名字, z.预设]);
-    }
-    if (youXiao(snap.模型) && youXiao(z.模型) && snap.模型 !== z.模型) xiang.push(['模型', snap.模型, z.模型]);
-    const qu = String(snap.来源 || '');
-    const xian = String(z.主连接 || '');
-    if (youXiao(qu) && youXiao(xian) && !qu.includes(xian) && !xian.includes(qu)) xiang.push(['连接', qu, xian]);
-    return xiang;
-}
-
-function bianHuaHtml(list) {
-    if (!list.length) return '';
-    return `
-        <details class="wdjg-fs-bian">
-            <summary>设置变更记录（最近 ${list.length} 次）</summary>
-            <table class="wdjg-dev-kv">
-                <tbody>
-                    ${list
-                        .map(
-                            (b) => `
-                        <tr>
-                            <td>${esc(shiJianWen(b.时间))}</td>
-                            <td>${esc((b.项 || []).join('、'))}</td>
-                            <td>${esc((b.项 || []).map((k) => b.前[k] || '（空）').join('、'))} → ${esc((b.项 || []).map((k) => b.后[k] || '（空）').join('、'))}</td>
-                        </tr>`
-                        )
-                        .join('')}
-                </tbody>
-            </table>
-        </details>`;
-}
-
-/** 顶部「当前状态」条：不生成也能看到现在用的是哪个预设 */
-function liveHtml(z, cha, bian) {
-    if (!z) {
-        return `<div class="wdjg-fs-live-row"><span class="wdjg-dev-empty">读不到酒馆当前状态（可能酒馆还没加载完）。</span></div>`;
-    }
-    const chip = (k, v) => `<span class="wdjg-fs-chip-kv"><i>${esc(k)}</i>${esc(v || '（空）')}</span>`;
-    const zhu = `
-        <div class="wdjg-fs-live-row">
-            <span class="wdjg-fs-live-dot" title="监测在跑，改了自动更新"></span>
-            <span class="wdjg-fs-live-title">当前状态</span>
-            ${chip('预设', z.预设 + (z.预设来源 === '事件' ? '（来自事件）' : ''))}
-            ${chip('连接', z.连接)}
-            ${chip('模型', z.模型)}
-            ${chip('角色', z.角色)}
-            ${chip('用户人设', z.用户人设)}
-            ${chip('聊天条数', z.聊天条数)}
-            ${chip('世界书', z.世界书数 ? z.世界书数 + ' 本' : '')}
-            <span class="wdjg-fs-live-time">${esc(z.生成中 === '生成中' ? '酒馆正在生成…' : '空闲')}</span>
-        </div>`;
-    const drift = cha.length
-        ? `
-        <div class="wdjg-fs-drift">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-            <span>下面这条记录用的设置和现在不一样：${cha
-                .map(([ming, qian, hou]) => `<b>${esc(ming)}</b> ${esc(qian)} → 现在 ${esc(hou)}`)
-                .join('；')}。记录是当时实际发出去的内容，不会跟着改；要让新设置生效，在酒馆里再生成一次即可。</span>
-        </div>`
-        : '';
-    return zhu + drift + bianHuaHtml(bian);
-}
-
 function yuanShiHtml(snap) {
     return `
         <div class="wdjg-fs-pane-head">
@@ -287,6 +209,7 @@ function gaiYaoHtml(snap) {
     const { liao, shijie, zi } = chaFen(snap);
     const chip = (t, v) => `<span class="wdjg-fs-chip-kv"><i>${esc(t)}</i>${esc(v)}</span>`;
     return [
+        snap.预演 ? `<span class="wdjg-fs-chip-kv yuyan"><i>这一条是</i>按当前设置预演，还没发出去</span>` : '',
         chip('类型', snap.类型),
         chip('模型', snap.模型 || '（未知）'),
         chip('消息', liao.length ? `${liao.length} 条` : '纯文本'),
@@ -299,16 +222,19 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
     loadCss(CSS_URL);
     container.innerHTML = `
         <div class="wdjg-fs wdjg-fs-zhu">
-            <div class="wdjg-fs-live" data-role="live"></div>
             <div class="wdjg-fs-bar">
                 <label class="wdjg-fs-bar-label">发送记录</label>
                 <select class="wdjg-fs-select" data-role="pick"></select>
                 <div class="wdjg-fs-bar-tools">
-                    <span class="wdjg-fs-auto" data-role="auto"><i class="fa-solid fa-rotate"></i> 自动更新中</span>
+                    <button type="button" class="wdjg-dev-btn" data-act="yuyan"><i class="fa-solid fa-flask"></i> 按当前设置预演</button>
+                    <label class="wdjg-fs-check" title="酒馆里的设置一变就自动重跑一次预演（只拼提示词，不会发请求）">
+                        <input type="checkbox" data-role="auto" checked /> 自动预演
+                    </label>
                     <button type="button" class="wdjg-dev-btn" data-act="refresh"><i class="fa-solid fa-rotate"></i> 刷新</button>
                     <button type="button" class="wdjg-dev-btn" data-act="clear"><i class="fa-solid fa-trash-can"></i> 清空</button>
                 </div>
             </div>
+            <div class="wdjg-fs-yuyan" data-role="ystat"></div>
             <div class="wdjg-fs-stats" data-role="stats"></div>
             <div class="wdjg-fs-layout" data-role="layout">
                 <nav class="wdjg-fs-nav" data-role="nav"></nav>
@@ -316,7 +242,8 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
             </div>
         </div>`;
 
-    const liveEl = container.querySelector('[data-role="live"]');
+    const ystatEl = container.querySelector('[data-role="ystat"]');
+    const autoEl = container.querySelector('[data-role="auto"]');
     const pickEl = container.querySelector('[data-role="pick"]');
     const statsEl = container.querySelector('[data-role="stats"]');
     const navEl = container.querySelector('[data-role="nav"]');
@@ -327,6 +254,11 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
     let pickId = null; // 选中的记录 id；null 表示最新
     let destroyed = false;
     let paiDui = null;
+    let ziDong = true; // 自动预演：设置一变自己重拼，面板才算「实时更新」
+    let yuYanZaiPao = false;
+    let yuYanCuo = '';
+    let shangCiYuYan = 0;
+    let dengPai = null; // 排队等节流的定时器
 
     function list() {
         return huoQuFaSongJiLu();
@@ -343,7 +275,7 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
         pickEl.innerHTML = all
             .map(
                 (s) =>
-                    `<option value="${s.id}" ${cur && s.id === cur.id ? 'selected' : ''}>${esc(shiJianWen(s.时间))} · ${esc(s.类型)} · ${esc(s.模型 || '未知模型')}${s.预设?.名字 ? ' · 预设 ' + esc(s.预设.名字) : ''}</option>`
+                    `<option value="${s.id}" ${cur && s.id === cur.id ? 'selected' : ''}>${s.预演 ? '【预演】' : ''}${esc(shiJianWen(s.时间))} · ${esc(s.类型)} · ${esc(s.模型 || '未知模型')}${s.预设?.名字 ? ' · 预设 ' + esc(s.预设.名字) : ''}</option>`
             )
             .join('');
     }
@@ -361,9 +293,9 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
         }).join('');
     }
 
-    function renderPane(cur, z) {
+    function renderPane(cur) {
         if (!cur) {
-            paneEl.innerHTML = `<div class="wdjg-dev-empty">还没有记录到酒馆的发送内容。上面的「当前状态」是酒馆此刻的设置；在酒馆里发一条消息（或让酒馆生成一次回复）后，这里会记下实际发出去的内容。</div>`;
+            paneEl.innerHTML = `<div class="wdjg-dev-empty">还没有内容。点上面的「按当前设置预演」，就会按现在的预设、聊天和世界书把即将发送的内容拼出来给你看（只拼，不发请求）。</div>`;
             return;
         }
         const fn = {
@@ -374,30 +306,50 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
             canshu: canShuHtml,
             yuanshi: yuanShiHtml,
         }[sec];
-        const neiRong = sec === 'yushe' ? fn(cur, z || {}) : fn(cur);
-        paneEl.innerHTML = `<div class="wdjg-fs-pane-inner">${neiRong}</div>`;
+        paneEl.innerHTML = `<div class="wdjg-fs-pane-inner">${fn(cur)}</div>`;
+    }
+
+    /** 预演结果是否已经过期：上次预演之后酒馆那边又改过东西 */
+    function yuYanGuoQi(cur) {
+        if (!cur?.预演) return false;
+        return huoQuBianHuaShiJian() > cur.时间;
+    }
+
+    function renderYstat(cur) {
+        if (!ystatEl) return;
+        if (shiFouZaiYuYan()) {
+            ystatEl.innerHTML = `<span class="wdjg-fs-yuyan-run"><i class="fa-solid fa-spinner"></i> 正在按当前设置拼内容…（不发请求）</span>`;
+            return;
+        }
+        if (yuYanCuo) {
+            ystatEl.innerHTML = `<span class="wdjg-fs-drift"><i class="fa-solid fa-triangle-exclamation"></i> 预演没成：${esc(yuYanCuo)}</span>`;
+            return;
+        }
+        if (cur?.预演) {
+            const guo = yuYanGuoQi(cur);
+            ystatEl.innerHTML = `<span class="wdjg-fs-yuyan-ok"><i class="fa-solid fa-circle-check"></i> 预演于 ${esc(shiJianWen(cur.时间))}</span>${guo ? '<span class="wdjg-fs-drift-inline"> · 之后设置又变了，这点「按当前设置预演」重拼</span>' : ''}`;
+            return;
+        }
+        ystatEl.innerHTML = `<span class="wdjg-fs-yuyan-idle">还没预演过。下面显示的是上次生成时实际发出的内容。</span>`;
     }
 
     function render() {
         if (destroyed) return;
         const all = list();
         const cur = curSnap();
-        // 每次重画都现读一遍酒馆状态，所以换了预设不用重开面板
-        const z = huoQuDangQianZhuangTai() || {};
-        const bian = huoQuBianHuaJiLu().slice(0, 6);
-        liveEl.innerHTML = liveHtml(z, chaZaiNaLi(cur, z), bian);
+        renderYstat(cur);
         layoutEl.style.display = all.length ? '' : 'none';
         if (!all.length) {
-            pickEl.innerHTML = '<option>（还没有记录）</option>';
+            pickEl.innerHTML = '<option>（还没有内容）</option>';
             statsEl.innerHTML = '';
             navEl.innerHTML = '';
-            renderPane(null, z);
+            renderPane(null);
             return;
         }
         renderPick(all, cur);
         statsEl.innerHTML = gaiYaoHtml(cur);
         renderNav(cur);
-        renderPane(cur, z);
+        renderPane(cur);
     }
 
     function schedule() {
@@ -433,6 +385,49 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
         }
     });
 
+    async function yuYan() {
+        if (yuYanZaiPao || destroyed) return;
+        yuYanZaiPao = true;
+        yuYanCuo = '';
+        render();
+        let r;
+        try {
+            r = await yuYanFaSong(ctx.getStContext);
+        } catch (err) {
+            r = { ok: false, cuo: err?.message || String(err) };
+        }
+        if (destroyed) return;
+        yuYanZaiPao = false;
+        shangCiYuYan = Date.now();
+        if (!r?.ok) yuYanCuo = r?.cuo || '未知原因';
+        render();
+        if (r?.ok) ctx.toast?.('已按当前设置拼好即将发送的内容');
+    }
+
+    /** 设置变了就补一次预演：节流 + 不在酒馆真生成时插队。
+     *  落在节流窗口里的改动要排队等一会儿再跑，不然「连着换两次预设」就会被丢掉。 */
+    function keNengYaoYuYan() {
+        if (!ziDong || destroyed || yuYanZaiPao || shiFouZaiYuYan()) return;
+        const you = list().find((x) => x.预演);
+        if (you && !yuYanGuoQi(you)) return;
+        const yu = YU_YAN_GE - (Date.now() - shangCiYuYan);
+        if (yu > 0) {
+            if (!dengPai) {
+                dengPai = setTimeout(() => {
+                    dengPai = null;
+                    keNengYaoYuYan();
+                }, yu);
+            }
+            return;
+        }
+        yuYan();
+    }
+
+    container.querySelector('[data-act="yuyan"]').addEventListener('click', () => yuYan());
+    autoEl?.addEventListener('change', () => {
+        ziDong = !!autoEl.checked;
+        if (ziDong) keNengYaoYuYan();
+    });
     container.querySelector('[data-act="refresh"]').addEventListener('click', () => render());
     container.querySelector('[data-act="clear"]').addEventListener('click', () => {
         qingKongFaSongJiLu();
@@ -440,10 +435,14 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
         render();
     });
 
-    // 发送记录 + 设置变化都会推动重画：换了预设、换了模型、聊天变长，面板自己跟上
+    // 新记录 → 重画；酒馆设置变了 → 重画，该补预演就补一次
     const quXiao = dingYueFaSongJiLu(schedule);
-    const quXiaoBianHua = dingYueBianHua(schedule);
+    const quXiaoBianHua = dingYueBianHua(() => {
+        schedule();
+        keNengYaoYuYan();
+    });
     render();
+    keNengYaoYuYan(); // 一打开先按当前设置拼一次，别只给看上次发送的旧内容
 
     return {
         refresh: render,
@@ -451,6 +450,8 @@ export function mountZhuJiuGuanFaSongShiTu(container, ctx = {}) {
             destroyed = true;
             quXiao();
             quXiaoBianHua();
+            clearTimeout(dengPai);
+            dengPai = null;
             clearTimeout(paiDui);
             paiDui = null;
             xieZaiCss(CSS_URL);

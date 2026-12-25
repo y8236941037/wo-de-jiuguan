@@ -211,6 +211,11 @@ export function huoQuBianHuaJiLu() {
     return bianHuaList.slice();
 }
 
+/** 最近一次「设置变了」的时间戳（没有记录则 0）。面板用它判断预演结果是不是已经过期 */
+export function huoQuBianHuaShiJian() {
+    return bianHuaList.length ? bianHuaList[0].时间 : 0;
+}
+
 export function dingYueBianHua(fn) {
     dingYue.add(fn);
     return () => dingYue.delete(fn);
