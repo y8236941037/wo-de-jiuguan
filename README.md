@@ -6,6 +6,17 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0022 · v0.4.16 修复开发者日志把请求头名字一起藏了
+
+- **现象**：「原始请求」里 `headers: [{ key: 'Authorization', value: '...' }, { key: 'Content-Type', value: 'application/json' }]` 这种数组，`key` 和 `value` 全变成了「（已隐藏）」——看不出这次到底发了哪些请求头，非密钥的值（`application/json`、`User-Agent`）也一并没了。
+- **原因**：`公共/脚本/KaiFaRiZhi.js` 的 `tuoMinNeiRong()` 用字段名命中敏感词就隐藏，而字段名 `key` 本身就在敏感词表里；`{ key, value }` 又额外规定 value 一律隐藏。
+- **改法**：识别出「形如 `{ key: 头名, value: 头值 }`」的对象后单独处理。
+  - 头名字一律保留（前提：形状像头名，且本身不像密钥串，例如 `key: 'sk-abc…'` 仍藏）。
+  - 头值只在**头名字敏感**（命中 `key|token|secret|authorization|password|cookie|csrf`）**或值本身是常见密钥形状**（`sk-` / `ghp_` / `xoxb-` / `AIza` 等前缀）时隐藏；其余照常显示，`Bearer xxx` 仍按原规则替换。
+- **不放宽的地方**：普通对象里字段名直接叫 `key`/`token`/`api_key` 的（不是 `{key,value}` 结构）照旧隐藏；聊天正文、数字参数（`max_tokens` 等）不受影响。
+- 附 16 条脱敏单测（放在 `/tmp`，未入库；需要的话可以收到仓库里做回归）。
+- 版本号 `0.4.16`（`manifest.json` 与 `ZhuRuKou.js`）。升级后需关掉酒馆重新打开，面板顶部才会显示一致。
+
 ### 0021 · v0.4.15 开发者面板改版：本插件 / 主酒馆 / 其他插件
 
 - **面板改为三个顶层签页**（每页两个二级签页）：
