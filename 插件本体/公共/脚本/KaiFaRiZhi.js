@@ -82,17 +82,45 @@ function tuoMinLianJie(url) {
     return String(url).replace(/([?&](?:key|api_key|token|secret)=)[^&#]*/gi, '$1' + YIN_CANG);
 }
 
-/** 递归替换敏感字段的值。{ key, value } 这种结构里的 value 也视为密钥 */
+/** 形状像请求头名字：ASCII token，长度合理 */
+const QING_QIU_TOU_MING = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+/** 一看就是密钥的串（OpenAI / GitHub / Slack / Google 等前缀），出现在 key 字段里也照藏 */
+const MI_YUE_XING_ZHUANG = /^(sk|pk|ghp|gho|ghs|github_pat|xoxb|xoxp|AIza|ya29|api|key|token|secret)[-_]/i;
+/** 值本身就是常见密钥形状 */
+const MI_YUE_ZHI = /^(?:sk|pk|ghp|gho|ghs|github_pat|xoxb|xoxp|AIza|ya29)[-_][\w-]{6,}$/i;
+
+/**
+ * { key: 'Authorization', value: 'Bearer xxx' } 这种结构里，key 存的是请求头名字，不是密钥。
+ * 之前按字段名命中「key」，把名字和所有值一起藏了，日志里既看不出发了哪些头、也看不出头的值。
+ * 现在：头名字一律保留；值只在「头名字敏感」或「值本身像密钥」时藏。
+ */
+function shiTouMing(zi) {
+    return typeof zi === 'string' && QING_QIU_TOU_MING.test(zi) && !MI_YUE_XING_ZHUANG.test(zi);
+}
+
+/** 递归替换敏感字段的值。{ key, value } 里的 value 按头名字判断是否密钥，key 是头名字（保留） */
 export function tuoMinNeiRong(zhi, shenDu = 0) {
     if (zhi === null || zhi === undefined) return zhi;
     if (shenDu > 12) return '（层级太深，已省略）';
     if (Array.isArray(zhi)) return zhi.map((x) => tuoMinNeiRong(x, shenDu + 1));
     if (typeof zhi === 'object') {
         const jieGuo = {};
-        const youKey = typeof zhi.key === 'string' && 'value' in zhi;
+        const touDuiXiang = typeof zhi.key === 'string' && 'value' in zhi;   // 形如 { key: 头名, value: 头值 }
+        const touMing = touDuiXiang && shiTouMing(zhi.key) ? zhi.key : null;
         for (const [k, v] of Object.entries(zhi)) {
-            // 只藏字符串类型的值：max_tokens 这类数字参数不是密钥，照常显示
-            const yinCang = (MIN_GAN_JIAN.test(k) && typeof v === 'string' && v.length > 0) || (youKey && k === 'value');
+            const shiWenBen = typeof v === 'string' && v.length > 0;
+            let yinCang;
+            if (touMing && k === 'key') {
+                yinCang = false;                       // 请求头名字不是密钥，照常显示
+            } else if (touMing && k === 'value') {
+                // 值藏不藏，看头名字敏不敏感；不敏感时再看值本身像不像密钥（如 X-Auth: sk-xxx）
+                yinCang = shiWenBen && (MIN_GAN_JIAN.test(touMing) || MI_YUE_ZHI.test(v));
+            } else if (touDuiXiang && k === 'value') {
+                yinCang = true;                        // key 不是头名字（可能本身就是密钥串），值一律藏
+            } else {
+                // 只藏字符串类型的值：max_tokens 这类数字参数不是密钥，照常显示
+                yinCang = MIN_GAN_JIAN.test(k) && shiWenBen;
+            }
             jieGuo[k] = yinCang ? YIN_CANG : tuoMinNeiRong(v, shenDu + 1);
         }
         return jieGuo;
