@@ -14,12 +14,17 @@
  * 点按钮 → 弹出详情：基本信息、即将发送的内容、最近一次实际发出的内容（来自日志），
  * 底下有「打开对应位置面板」按钮。
  *
+ * 自动更新：新请求、新发送记录、酒馆改了预设/模型/连接（BianHuaJianCe）、
+ * 以及本插件设置里 API 地址/模型/密钥的变化（自己比指纹，2 秒一轮）都会自动重扫，
+ * 不用重开面板，也不用一直点「重新扫描」。工具条上显示上一次扫描的时间。
+ *
  * 导出：mountBenChaJianFaSong(container, ctx) → { refresh, destroy }
  *   ctx: { getSettings, getStContext, openApiLib, goTab, popHost, toast }
  */
 import { esc, kvBiao, jieKou, daKaiDanChuang } from '../../开发者框架面板/脚本/KaiFaGongJu.js';
 import { huoQuRiZhi, dingYueRiZhi } from '../../../../公共/脚本/KaiFaRiZhi.js';
 import { huoQuFaSongJiLu, dingYueFaSongJiLu } from '../../../../公共/开发者监测/脚本/ZhuJiuGuanFaSong.js';
+import { dingYueBianHua } from '../../../../公共/开发者监测/脚本/BianHuaJianCe.js';
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
 
 const CSS_URL = new URL('../外观/FaSong.css', import.meta.url).href;
@@ -157,6 +162,23 @@ function saoMiao(ctx) {
     return { list, chongTu };
 }
 
+/**
+ * 本插件自己的设置指纹（语言/绘图/语音 API 的地址、模型、有没有填密钥）。
+ * 改这些是插件内部的事，酒馆不会发事件，所以只能自己隔一会儿比一次。
+ * 只取会影响连接结果的字段，密钥本身不进指纹。
+ */
+function sheZhiZhiWen(ctx) {
+    const s = ctx.getSettings?.() || {};
+    const st = ctx.getStContext?.() || {};
+    const oai = st.chatCompletionSettings || {};
+    const t = (x) => (x === undefined || x === null ? '' : String(x));
+    return [
+        t(s.api?.wangZhi), t(s.api?.moXing), s.api?.miYao ? 1 : 0,
+        t(s.huiTuApi?.wangZhi), t(s.huiTuApi?.leiXing), t(s.huiTuApi?.moXing), s.huiTuApi?.miYao ? 1 : 0,
+        t(oai.chat_completion_source), t(oai.reverse_proxy),
+    ].join('');
+}
+
 function jiLuZhuangTai(e) {
     return `<span class="wdjg-fs-tag ${e.status[1]}">${esc(e.status[0])}</span>`;
 }
@@ -247,6 +269,7 @@ export function mountBenChaJianFaSong(container, ctx = {}) {
         <div class="wdjg-fs wdjg-fs-ben">
             <div class="wdjg-fs-toolbar">
                 <div class="wdjg-fs-sum" data-role="sum"></div>
+                <span class="wdjg-fs-auto" data-role="auto"><i class="fa-solid fa-rotate"></i> 自动更新中</span>
                 <button type="button" class="wdjg-dev-btn" data-act="rescan"><i class="fa-solid fa-rotate"></i> 重新扫描</button>
             </div>
             <div class="wdjg-fs-ports" data-role="ports"></div>
@@ -255,15 +278,24 @@ export function mountBenChaJianFaSong(container, ctx = {}) {
         </div>`;
 
     const sumEl = container.querySelector('[data-role="sum"]');
+    const autoEl = container.querySelector('[data-role="auto"]');
     const portsEl = container.querySelector('[data-role="ports"]');
     const gridEl = container.querySelector('[data-role="grid"]');
     let scan = { list: [], chongTu: [] };
     let destroyed = false;
     let paiDui = null;
+    let saoMiaoShi = 0;
+    let zhiWen = '';
+    let lunXun = null;
 
     function render() {
         if (destroyed) return;
         scan = saoMiao(ctx);
+        zhiWen = sheZhiZhiWen(ctx);
+        saoMiaoShi = Date.now();
+        if (autoEl) {
+            autoEl.innerHTML = `<i class="fa-solid fa-rotate"></i> 自动更新中 · ${new Date(saoMiaoShi).toLocaleTimeString('zh-CN', { hour12: false })}`;
+        }
         const n = scan.list.filter((e) => !e.local && e.id !== 'yuyin').length;
         const bad = scan.chongTu.length;
         sumEl.innerHTML = `共 ${scan.list.length} 个 API　·　外部地址 ${n} 个　·　${bad ? `<span class="wdjg-fs-warn-txt">${bad} 处端口冲突</span>` : '没有端口冲突'}`;
@@ -344,6 +376,18 @@ export function mountBenChaJianFaSong(container, ctx = {}) {
     };
     const quXiaoRiZhi = dingYueRiZhi(schedule);
     const quXiaoFaSong = dingYueFaSongJiLu(schedule);
+    // 酒馆那边换了预设 / 模型 / 连接 → 「酒馆聊天连接」那张卡要跟着变
+    const quXiaoBianHua = dingYueBianHua(schedule);
+    // 本插件设置里改了 API 地址、模型、密钥 → 酒馆不会发事件，只能自己比指纹
+    lunXun = setInterval(() => {
+        if (destroyed) return;
+        try {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            if (sheZhiZhiWen(ctx) !== zhiWen) schedule();
+        } catch {
+            /* 读设置出错等下一轮 */
+        }
+    }, 2000);
 
     render();
 
@@ -353,6 +397,9 @@ export function mountBenChaJianFaSong(container, ctx = {}) {
             destroyed = true;
             quXiaoRiZhi();
             quXiaoFaSong();
+            quXiaoBianHua();
+            clearInterval(lunXun);
+            lunXun = null;
             clearTimeout(paiDui);
             paiDui = null;
             xieZaiCss(CSS_URL);
