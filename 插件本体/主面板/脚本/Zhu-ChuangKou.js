@@ -45,6 +45,11 @@ export function mountMainView(container, ctx = {}) {
                 ctx.openCharacters();
                 return;
             }
+            // 世界书已接入：交给窗口运行时打开世界书视图
+            if (card.dataset.section === 'worldbook' && ctx.openWorldBook) {
+                ctx.openWorldBook();
+                return;
+            }
             const sec = SECTIONS.find((s) => s.id === card.dataset.section);
             ctx.toast?.(`「${sec ? sec.title : card.dataset.section}」还在装修中，敬请期待`);
         });
