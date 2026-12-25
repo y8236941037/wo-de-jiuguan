@@ -1,0 +1,52 @@
+/* ============================================================
+   我的酒馆 · 开发者面板 · 顶层签页内的二级签页样式
+   位置：插件本体/主面板/开发者/开发者界面本体脚本/外观/
+   由 脚本/ZiTab.js 加载（本插件 / 主酒馆 / 其他插件 的「日志 · 发送内容」切换）
+   ============================================================ */
+
+.wdjg-dv {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+    min-height: 0;
+}
+
+.wdjg-dv-subtabs {
+    display: flex;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.wdjg-dv-subtab {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: none;
+    color: var(--wdjg-dev-dim);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.wdjg-dv-subtab:hover {
+    color: var(--wdjg-dev-text);
+}
+
+.wdjg-dv-subtab.active {
+    color: var(--wdjg-dev-accent);
+    border-color: var(--wdjg-dev-border);
+    background: var(--wdjg-dev-card);
+}
+
+.wdjg-dv-sub-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.wdjg-dv-sub-body > * {
+    flex: 1 1 auto;
+    min-height: 0;
+}
