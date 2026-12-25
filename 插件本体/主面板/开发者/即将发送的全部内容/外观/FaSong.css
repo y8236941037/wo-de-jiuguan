@@ -1,0 +1,544 @@
+/* ============================================================
+   我的酒馆 · 开发者面板 · 即将发送的全部内容 样式
+   位置：插件本体/主面板/开发者/即将发送的全部内容/外观/
+   由 脚本/BenChaJianFaSong.js（本插件 · 发送内容）、ZhuJiuGuanFaSongShiTu.js（主酒馆 · 即将发送的内容）、
+   QiTaChaJianFaSong.js（其他插件 · 发送内容）加载
+   ============================================================ */
+
+/* ---------- 通用 ---------- */
+.wdjg-fs {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    min-height: 0;
+}
+
+.wdjg-fs-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.wdjg-fs-sum {
+    color: var(--wdjg-dev-dim);
+    font-size: 12px;
+}
+
+.wdjg-fs-warn-txt {
+    color: var(--wdjg-dev-warn);
+}
+
+.wdjg-fs-note {
+    color: var(--wdjg-dev-dim);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.wdjg-fs-note-top {
+    padding: 2px 0;
+}
+
+.wdjg-fs-note-in {
+    margin: 4px 0 6px;
+    color: var(--wdjg-dev-dim);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.wdjg-fs-sec-title {
+    margin: 12px 0 6px;
+    color: var(--wdjg-dev-accent);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.wdjg-fs-sec-title:first-child {
+    margin-top: 0;
+}
+
+.wdjg-fs-pre {
+    margin: 0;
+    padding: 8px 10px;
+    max-height: 420px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(226, 170, 74, 0.2);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--wdjg-dev-text);
+}
+
+.wdjg-fs-pre-big {
+    max-height: 62vh;
+}
+
+.wdjg-fs-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-fs-chip-kv {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--wdjg-dev-border);
+    background: var(--wdjg-dev-card);
+    font-size: 12px;
+    color: var(--wdjg-dev-text);
+    max-width: 100%;
+    word-break: break-all;
+}
+
+.wdjg-fs-chip-kv i {
+    font-style: normal;
+    color: var(--wdjg-dev-dim);
+}
+
+.wdjg-fs-chips .wdjg-fs-chip-kv.warn,
+.wdjg-fs-port-chip.warn {
+    border-color: rgba(240, 195, 90, 0.6);
+    color: var(--wdjg-dev-warn);
+}
+
+.wdjg-fs-tag {
+    flex: 0 0 auto;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    white-space: nowrap;
+    border: 1px solid var(--wdjg-dev-border);
+    color: var(--wdjg-dev-dim);
+}
+
+.wdjg-fs-tag.ok {
+    color: var(--wdjg-dev-ok);
+    border-color: rgba(143, 214, 148, 0.45);
+}
+
+.wdjg-fs-tag.warn {
+    color: var(--wdjg-dev-warn);
+    border-color: rgba(240, 195, 90, 0.5);
+}
+
+.wdjg-fs-tag.bad {
+    color: var(--wdjg-dev-bad);
+    border-color: rgba(255, 138, 122, 0.5);
+}
+
+.wdjg-fs-tag.pending {
+    color: var(--wdjg-dev-pending);
+}
+
+.wdjg-fs-tag.none,
+.wdjg-fs-tag.off {
+    color: var(--wdjg-dev-dim);
+}
+
+.wdjg-fs-dlg-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--wdjg-dev-border);
+}
+
+/* ---------- 本插件 · 发送内容：端口 + API 按钮 ---------- */
+.wdjg-fs-ben {
+    overflow-y: auto;
+}
+
+.wdjg-fs-ports {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--wdjg-dev-border);
+    background: var(--wdjg-dev-card);
+}
+
+.wdjg-fs-ports .wdjg-fs-sec-title {
+    margin: 0;
+}
+
+.wdjg-fs-port-chip {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--wdjg-dev-border);
+    font-size: 12px;
+    color: var(--wdjg-dev-text);
+}
+
+.wdjg-fs-port-row {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--wdjg-dev-dim);
+}
+
+.wdjg-fs-port-row.ok {
+    color: var(--wdjg-dev-ok);
+}
+
+.wdjg-fs-port-row.warn {
+    color: var(--wdjg-dev-warn);
+}
+
+.wdjg-fs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+}
+
+.wdjg-fs-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 11px 12px;
+    text-align: left;
+    border-radius: 12px;
+    border: 1px solid var(--wdjg-dev-border);
+    background: var(--wdjg-dev-card);
+    color: var(--wdjg-dev-text);
+    cursor: pointer;
+    font: inherit;
+    min-width: 0;
+}
+
+.wdjg-fs-card:hover {
+    border-color: var(--wdjg-dev-accent);
+}
+
+.wdjg-fs-card.has-conflict {
+    border-color: rgba(240, 195, 90, 0.6);
+}
+
+.wdjg-fs-card.off {
+    opacity: 0.6;
+}
+
+.wdjg-fs-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.wdjg-fs-card-title {
+    font-weight: 600;
+    color: var(--wdjg-dev-accent);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wdjg-fs-card-sub {
+    color: var(--wdjg-dev-dim);
+    font-size: 11px;
+}
+
+.wdjg-fs-card-line {
+    font-size: 12px;
+    color: var(--wdjg-dev-text);
+    word-break: break-all;
+}
+
+.wdjg-fs-card-line.mono {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
+    color: var(--wdjg-dev-dim);
+}
+
+.wdjg-fs-card-foot {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+/* ---------- 主酒馆 · 即将发送的内容：版面 ---------- */
+.wdjg-fs-zhu {
+    overflow: hidden;
+}
+
+.wdjg-fs-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wdjg-fs-bar-label {
+    color: var(--wdjg-dev-dim);
+    font-size: 12px;
+}
+
+.wdjg-fs-select {
+    flex: 1 1 260px;
+    min-width: 0;
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--wdjg-dev-border);
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--wdjg-dev-text);
+    font: inherit;
+    font-size: 12px;
+}
+
+.wdjg-fs-bar-tools {
+    display: flex;
+    gap: 6px;
+}
+
+.wdjg-fs-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-fs-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* 六个内容块：顶部横排，右侧内容整行展开，不会挤压或截断 */
+.wdjg-fs-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.wdjg-fs-nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--wdjg-dev-border);
+    background: none;
+    color: var(--wdjg-dev-dim);
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.wdjg-fs-nav-item:hover {
+    color: var(--wdjg-dev-text);
+    background: var(--wdjg-dev-card);
+}
+
+.wdjg-fs-nav-item.active {
+    color: var(--wdjg-dev-accent);
+    border-color: var(--wdjg-dev-border);
+    background: var(--wdjg-dev-card);
+}
+
+.wdjg-fs-nav-item em {
+    font-style: normal;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    text-align: center;
+    font-size: 11px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--wdjg-dev-text);
+}
+
+.wdjg-fs-pane {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--wdjg-dev-border);
+    background: rgba(0, 0, 0, 0.14);
+}
+
+.wdjg-fs-pane-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wdjg-fs-pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: var(--wdjg-dev-dim);
+    font-size: 12px;
+}
+
+.wdjg-fs-pane-tools {
+    display: flex;
+    gap: 6px;
+}
+
+.wdjg-fs-msgs {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wdjg-fs-msg {
+    border-radius: 9px;
+    border: 1px solid var(--wdjg-dev-border);
+    border-left-width: 3px;
+    background: var(--wdjg-dev-card);
+    overflow: hidden;
+}
+
+.wdjg-fs-msg.role-system {
+    border-left-color: #c9a3ff;
+}
+
+.wdjg-fs-msg.role-user {
+    border-left-color: #8fc5ff;
+}
+
+.wdjg-fs-msg.role-assistant {
+    border-left-color: var(--wdjg-dev-ok);
+}
+
+.wdjg-fs-msg summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    cursor: pointer;
+    list-style: none;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.wdjg-fs-msg summary::-webkit-details-marker {
+    display: none;
+}
+
+.wdjg-fs-msg summary::before {
+    content: '▸';
+    color: var(--wdjg-dev-dim);
+    transition: transform 0.15s ease;
+}
+
+.wdjg-fs-msg[open] summary::before {
+    transform: rotate(90deg);
+}
+
+.wdjg-fs-msg > .wdjg-fs-pre {
+    margin: 0 10px 10px;
+}
+
+.wdjg-fs-msg-no {
+    color: var(--wdjg-dev-dim);
+    font-size: 11px;
+    min-width: 18px;
+}
+
+.wdjg-fs-role {
+    flex: 0 0 auto;
+    color: var(--wdjg-dev-accent);
+    font-weight: 600;
+}
+
+.wdjg-fs-msg-name {
+    flex: 0 0 auto;
+    color: var(--wdjg-dev-text);
+    font-size: 11px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.wdjg-fs-msg-len {
+    flex: 0 0 auto;
+    color: var(--wdjg-dev-dim);
+    font-size: 11px;
+}
+
+.wdjg-fs-msg-prev {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--wdjg-dev-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wdjg-fs-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.wdjg-fs-group-title {
+    color: var(--wdjg-dev-accent);
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.wdjg-fs-group-title span {
+    margin-left: 6px;
+    color: var(--wdjg-dev-dim);
+    font-weight: 400;
+    font-size: 12px;
+}
+
+/* ---------- 其他插件 · 发送内容：按插件分组 ---------- */
+.wdjg-fs-qita {
+    overflow-y: auto;
+}
+
+.wdjg-fs-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.wdjg-fs-qgroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--wdjg-dev-border);
+    background: rgba(0, 0, 0, 0.14);
+}
+
+.wdjg-fs-qgroup-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wdjg-fs-qgroup-name {
+    color: var(--wdjg-dev-accent);
+    font-weight: 600;
+    margin-right: 4px;
+}
+
+.wdjg-fs-qgroup .wdjg-rz-list {
+    overflow: visible;
+}
+

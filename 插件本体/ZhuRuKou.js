@@ -3,9 +3,11 @@
  * 0005 · v0.3.0
  *
  * 加载策略「哪里使用哪里启动」：
- *   酒馆加载时只做两件事（其余代码一律不加载）：
+ *   酒馆加载时只做三件事（其余界面代码一律不加载）：
  *     1) 在顶栏挂一个圆形启动按钮（按钮样式/脚本/QiDongAnNiu.js + 外观/QiDongAnNiu.css）
  *     2) 监听酒馆事件，顶栏重绘后把按钮补回去
+ *     3) 挂上开发者监测（公共/开发者监测/）：只记录报错和发出的内容，不加载任何界面。
+ *        必须一开始就挂，否则面板打开之前发生的报错和发送内容就没有记下来
  *
  *   点按钮才启动面板，各面板再用到才加载：
  *     点按钮        → 动态 import 公共/脚本/ZhuTi.js（主窗口 + 主面板）
@@ -23,9 +25,10 @@ import { getContext, extension_settings } from '../../../../extensions.js';
 import { saveSettingsDebounced } from '../../../../../script.js';
 import { jiaZaiMoKuai } from './公共/脚本/AnXuJiaZai.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
+import { anZhuangJianCe } from './公共/开发者监测/脚本/ChuanRuJianCe.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.4.14';
+const VERSION = '0.4.15';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
@@ -95,6 +98,9 @@ function ensureTopButton() {
 
 jQuery(async () => {
     getSettings();
+
+    // 开发者监测：报错、酒馆提示、请求、即将发给 API 的内容（只记录，不加载界面）
+    anZhuangJianCe(getContext);
 
     const tryInit = () => {
         if (!document.getElementById('top-settings-holder')) {

@@ -13,7 +13,7 @@
  * 导出：qiDongZhuTi(options) → { guanBi, kaiQi, isOpen, reset }
  *   options: { iconUrl, version, getSettings, persist, onClose }
  */
-import { anZhuangQuanJuJiLu, faSong } from './KaiFaRiZhi.js';
+import { faSong } from './KaiFaRiZhi.js';
 import { loadCss, xieZaiCss } from './YangShiJiaZai.js';
 import { jiaZaiMoKuai } from './AnXuJiaZai.js';
 import { zhiXingQingLi } from './ZhuTiQingLi.js';
@@ -35,14 +35,11 @@ const JIU_GUAN_GEN = new URL('../../../../../../../', import.meta.url);
 const JIU_GUAN_SHI_JIE_SHU_MOD = new URL('scripts/world-info.js', JIU_GUAN_GEN).href;
 const JIU_GUAN_SCRIPT_MOD = new URL('script.js', JIU_GUAN_GEN).href;
 const JIU_GUAN_POWER_USER_MOD = new URL('scripts/power-user.js', JIU_GUAN_GEN).href;
-const KAI_FA_ZHE_JS = new URL('../../主面板/开发者/脚本/KaiFaZhe-ChuangKou.js', import.meta.url).href;
-const KAI_FA_ZHE_CSS = new URL('../../主面板/开发者/外观/KaiFaZhe-ChuangKou.css', import.meta.url).href;
+const KAI_FA_ZHE_JS = new URL('../../主面板/开发者/开发者框架面板/脚本/KaiFaKuangJia.js', import.meta.url).href;
 
 /** 面板版本号（qiDongZhuTi 时写入），用来和服务端插件启动时的版本比对 */
 let BAN_BEN = '';
 
-// 页面级错误（没被捕获的脚本错误、没处理的 Promise 拒绝）从现在开始记入开发者日志
-anZhuangQuanJuJiLu();
 
 /* ---------------- 玩家属性扫描（角色库「玩家」标签页用） ----------------
  * 酒馆相关接口（都走本机酒馆服务，同源请求）：
@@ -600,6 +597,9 @@ export function qiDongZhuTi(options = {}) {
                     version,
                     jianChaFuWu,
                     toast,
+                    getSettings,
+                    getStContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    openApiLib: (tab) => apiCtx?.openApiLib?.(tab),
                 });
             } catch (err) {
                 toast('开发者面板加载失败：' + (err?.message || err));
@@ -675,7 +675,6 @@ export function qiDongZhuTi(options = {}) {
         xieZaiCss(ZHU_CSS);
         xieZaiCss(GONG_GONG_CSS);
         xieZaiCss(WU_PIN_CSS);
-        xieZaiCss(KAI_FA_ZHE_CSS);
 
         onClose?.();
     }
