@@ -4,12 +4,16 @@
  * 由 插件本体/ZhuRuKou.js 在酒馆加载时调用一次，把三类监测挂上：
  *   · QuanJuJianCe.js   ：页面错误、酒馆提示、请求（本插件 / 主酒馆 / 其他插件）
  *   · ZhuJiuGuanFaSong.js：酒馆每次即将发给 API 的内容（聊天内容、世界书、预设…）
+ *   · BianHuaJianCe.js  ：酒馆「当前设置」的变化（换预设、换模型、换连接、改聊天…）
  *
  * 为什么不等打开面板再挂：发送内容和报错在面板打开之前就发生了，要先记下来，
  * 开发者面板打开时才能看到。这些监测只是读取和记录，不加载任何界面。
+ * 发送记录只在生成那一刻才有，所以「换了预设但还没生成」这件事必须由 BianHuaJianCe 盯着，
+ * 不然面板看着就像不刷新。
  */
 import { anZhuangQuanJuJianCe } from './QuanJuJianCe.js';
 import { anZhuangFaSongJianCe } from './ZhuJiuGuanFaSong.js';
+import { anZhuangBianHuaJianCe } from './BianHuaJianCe.js';
 
 let yiAnZhuang = false;
 
@@ -22,5 +26,10 @@ export function anZhuangJianCe(getContext) {
         anZhuangFaSongJianCe(getContext);
     } catch (err) {
         console.warn('[我的酒馆] 发送内容监测挂载失败：', err);
+    }
+    try {
+        anZhuangBianHuaJianCe(getContext);
+    } catch (err) {
+        console.warn('[我的酒馆] 设置变化监测挂载失败：', err);
     }
 }
