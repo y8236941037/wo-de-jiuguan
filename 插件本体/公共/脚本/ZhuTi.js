@@ -26,6 +26,8 @@ const SHE_ZHI_JS = new URL('../../主面板/设置面板/脚本/SheZhi-ChuangKou
 const API_KU_JS = new URL('../../主面板/设置面板/API设置面板/方案库/脚本/YuYanAPIKu.js', import.meta.url).href;
 const JIAO_SE_KU_JS = new URL('../../../插件功能区/故事区/人物/界面的脚本/角色库.js', import.meta.url).href;
 const SHI_JIE_SHU_JS = new URL('../../../插件功能区/故事区/世界书/界面框架/世界书.js', import.meta.url).href;
+const WU_PIN_JS = new URL('../../../插件功能区/故事区/物品/脚本/WuPin.js', import.meta.url).href;
+const WU_PIN_CSS = new URL('../../../插件功能区/故事区/物品/框架面板/物品面板.css', import.meta.url).href;
 /* 酒馆 public/ 根目录：本文件在 <酒馆>/public/scripts/extensions/third-party/wo-de-jiuguan/插件本体/公共/脚本/，往上 7 层才到 public/
  * （注意：world-info.js / power-user.js 在 scripts/ 下面，script.js 在 public/ 根上；层数错了会 404） */
 const JIU_GUAN_GEN = new URL('../../../../../../../', import.meta.url);
@@ -92,6 +94,36 @@ async function qingQiuJiuGuan(luJing, shuJu, fangFa = 'POST') {
     }
 }
 
+/** 请求本扩展的服务端插件（/api/plugins/wo-de-jiuguan/…）。
+ *  失败时优先显示服务端返回的中文原因（{ ok:false, cuo }），没装服务端插件时给出安装提示 */
+async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST') {
+    const tou = { Accept: 'application/json' };
+    if (fangFa !== 'GET') Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
+    let res;
+    try {
+        res = await fetch('/api/plugins/wo-de-jiuguan' + luJing, {
+            method: fangFa,
+            headers: tou,
+            body: fangFa === 'GET' || shuJu === undefined ? undefined : JSON.stringify(shuJu),
+            cache: 'no-store',
+        });
+    } catch {
+        throw new Error('连不上酒馆服务，请确认酒馆还在运行');
+    }
+    let data = null;
+    try {
+        data = await res.json();
+    } catch {
+        /* 不是 JSON：多半是服务端插件没装（酒馆回的是 404 页面） */
+    }
+    if (!data) {
+        if (res.status === 404) throw new Error('服务端插件没有装好：请双击插件目录里的「安装服务端插件.bat」并重启酒馆');
+        throw new Error(`酒馆接口返回 ${res.status}`);
+    }
+    if (!res.ok || data.ok === false) throw new Error(data.cuo || `酒馆接口返回 ${res.status}`);
+    return data;
+}
+
 /** 角色卡的 avatar 字段转成可用的图片地址 */
 function zhengLiTouXiang(avatar) {
     if (!avatar) return '';
@@ -131,6 +163,8 @@ export function qiDongZhuTi(options = {}) {
     let loadingCharacters = false;
     let worldBook = null;
     let loadingWorldBook = false;
+    let itemPanel = null;
+    let loadingItemPanel = false;
     let toastTimer = null;
     let apiCtx = null;
     let destroyed = false;
@@ -184,6 +218,7 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-settings"></div>
                 <div class="wdjg-view" id="wdjg-view-characters"></div>
                 <div class="wdjg-view" id="wdjg-view-worldbook"></div>
+                <div class="wdjg-view" id="wdjg-view-items"></div>
                 <footer class="wdjg-footer">
                     <span class="wdjg-ver">v${version}</span>
                     <span class="wdjg-dot"></span>
@@ -198,6 +233,7 @@ export function qiDongZhuTi(options = {}) {
             toast,
             openCharacters: dakaiJiaoSeKu,
             openWorldBook: dakaiShiJieShu,
+            openItems: dakaiWuPin,
         });
 
         // API 系统共用上下文：方案库 ↔ 语言API设置 互相打开、回填都靠它
@@ -441,6 +477,36 @@ export function qiDongZhuTi(options = {}) {
         showView('worldbook');
     }
 
+    /* ---------------- 物品（按需加载） ---------------- */
+
+    /** 物品面板的数据接口：走服务端插件，错误原因原样显示 */
+    const wuPinCtx = {
+        api: (luJing, shuJu, fangFa) => qingQiuChaJian(luJing, shuJu, fangFa),
+        toast,
+    };
+
+    async function dakaiWuPin() {
+        if (!win || destroyed || currentView === 'items') return;
+        if (!itemPanel) {
+            if (loadingItemPanel) return;
+            loadingItemPanel = true;
+            try {
+                const m = await jiaZaiMoKuai(WU_PIN_JS);
+                if (!win || destroyed) return;
+                itemPanel = m.mountItemPanel(win.querySelector('#wdjg-view-items'), wuPinCtx);
+            } catch (err) {
+                toast('物品面板加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingItemPanel = false;
+            }
+        } else {
+            // 已经挂载过：每次打开都重新取一次数据，改了文件夹 / 样式马上看到
+            itemPanel.reload?.();
+        }
+        showView('items');
+    }
+
     /* ---------------- 视图切换 ---------------- */
 
     function showView(name) {
@@ -450,9 +516,10 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-settings').classList.toggle('active', name === 'settings');
         win.querySelector('#wdjg-view-characters').classList.toggle('active', name === 'characters');
         win.querySelector('#wdjg-view-worldbook').classList.toggle('active', name === 'worldbook');
+        win.querySelector('#wdjg-view-items').classList.toggle('active', name === 'items');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = name === 'characters' || name === 'worldbook' ? '' : 'none';
+        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items'].includes(name) ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -483,6 +550,9 @@ export function qiDongZhuTi(options = {}) {
         worldBook?.destroy?.();
         worldBook = null;
 
+        itemPanel?.destroy?.();
+        itemPanel = null;
+
         floating?.destroy();
         floating = null;
 
@@ -496,6 +566,7 @@ export function qiDongZhuTi(options = {}) {
         xieZaiCss(SHE_ZHI_CSS);
         xieZaiCss(ZHU_CSS);
         xieZaiCss(GONG_GONG_CSS);
+        xieZaiCss(WU_PIN_CSS);
 
         onClose?.();
     }
