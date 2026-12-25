@@ -12,6 +12,10 @@
  *        → { ok, xuHao, wenJian, fuGai }
  *   POST /api/plugins/wo-de-jiuguan/plans/delete { ku, xuHao }
  *        → { ok, yiShan }
+ *   物品面板（WuPin.mjs，接口说明见该文件头部）：
+ *   GET  /api/plugins/wo-de-jiuguan/items/state | items/list?签页=…
+ *   POST /api/plugins/wo-de-jiuguan/items/save | items/delete | items/tab/create | items/tab/delete
+ *
  *   GET  /api/plugins/wo-de-jiuguan/update/check
  *        → { ok, keYong, dangQianBanBen, zuiXinBanBen, youGengXin }   （git fetch 后比较版本）
  *   POST /api/plugins/wo-de-jiuguan/update/apply
@@ -27,6 +31,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { qingXiWenJianMing } from './GongJu.mjs';
+import { chuLiWuPin } from './WuPin.mjs';
+
+export { qingXiWenJianMing };
 
 const execFileP = promisify(execFile);
 
@@ -47,8 +55,6 @@ export const KU_MU_LU = {
     yuyan: '语言API设置/储存的语言API',
     huitu: '绘图API设置/储存的绘图API',
 };
-
-const BAO_LIU_MING = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
 /**
  * 找扩展目录（里面有 插件本体/主面板/设置面板/API设置面板 的那个文件夹）：
@@ -74,20 +80,6 @@ export function zhaoKuoZhanMuLu() {
         }
     }
     return '';
-}
-
-/** 方案名称 → 能当文件名的名字（去掉 Windows 不允许的字符；不能当文件名的返回空串） */
-export function qingXiWenJianMing(ming) {
-    let s = String(ming ?? '')
-        .normalize('NFC')
-        .replace(/[\u0000-\u001f\u007f]/g, '')
-        .trim();
-    s = s.replace(/[\\/:*?"<>|]/g, '_');
-    s = s.replace(/^\.+/, '').replace(/[. ]+$/g, '');
-    if (s.length > 60) s = s.slice(0, 60).trim().replace(/[. ]+$/g, '');
-    if (!s) return '';
-    if (BAO_LIU_MING.test(s)) s = '_' + s;
-    return s;
 }
 
 /** 某个库的档案目录绝对路径（找不到扩展目录返回空串） */
@@ -393,4 +385,22 @@ export function init(router) {
     };
     router.get('/update/check', jieYiBu(() => jianChaGengXin()));
     router.post('/update/apply', jieYiBu(() => zhiXingShengJi()));
+
+    /* 物品面板（WuPin.mjs）：签页 = 内容里的文件夹，物品 = 文件夹里的一个 JSON */
+    const wuPin = (fangFa, lu) =>
+        jie((req) =>
+            chuLiWuPin({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+            })
+        );
+    router.get('/items/state', wuPin('GET', '/items/state'));
+    router.get('/items/list', wuPin('GET', '/items/list'));
+    router.post('/items/save', wuPin('POST', '/items/save'));
+    router.post('/items/delete', wuPin('POST', '/items/delete'));
+    router.post('/items/tab/create', wuPin('POST', '/items/tab/create'));
+    router.post('/items/tab/delete', wuPin('POST', '/items/tab/delete'));
 }
