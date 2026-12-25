@@ -6,6 +6,15 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0017 · v0.4.11 修复世界书扫描「扫描失败」
+
+- **现象**：「酒馆加载的世界书」标签页显示「扫描失败：Failed to fetch dynamically imported module: …/scripts/extensions/world-info.js」，角色库「玩家」的世界书类别扫描也失败
+- **原因 1：模块路径少算一层**。`ZhuTi.js` 位于 `插件本体/公共/脚本/`，要往上 7 层才到酒馆 `public/` 根；原来写的 5 层把 `world-info.js` / `script.js` / `power-user.js` 指到了 `extensions/` 下面（404）。顺带导致取 CSRF 头失败，后续 POST 会 403
+- **原因 2：接口路径写错**。酒馆的世界书接口是 `/api/worldinfo/list` 与 `/api/worldinfo/get`（中间没有横线），插件写成了 `/api/world-info/*`（404）
+- **修复**：`ZhuTi.js` 的模块地址统一按酒馆 `public/` 根解析（`JIU_GUAN_GEN`），接口改为 `/api/worldinfo/*`；`GengXin.js`、`APIDangAn.js` 的层数本来就是对的，没有改动
+- **测试用酒馆**：仓库根下的 `测试用酒馆/SillyTavern/` 是本地复现用的 SillyTavern（整个目录已写进 `.gitignore`，拉取、提交、推送都不会包含它）。扩展目录与服务端插件通过链接接入，用于复现和验证
+- 版本号 `0.4.11`（`manifest.json` 与 `ZhuRuKou.js`）
+
 ### 0016 · v0.4.10 世界书「酒馆加载的世界书」扫描当前在用的世界书
 
 - **扫描当前正在使用的世界书**：「酒馆加载的世界书」标签页打开时自动扫描，顶部「重新扫描」可手动刷新，按酒馆组装提示词的来源收集：
@@ -16,7 +25,7 @@ SillyTavern 扩展插件。
   - 同一本书来自多处时，会标注「来源：全局 · 当前聊天」等；已被删除的引用自动忽略
 - **一列一列选择**：每本世界书一行，左侧带勾选框，可单选、可「全选 / 全不选」，顶部显示「已扫描到 N 本，已选 M 本」；勾选状态在面板打开期间保留
 - 每本世界书仍可「查看条目」「打开」，与原来的界面一致
-- 数据来源：`ZhuTi.js` 的 `saoMiaoJiuGuanShiJieShu()`，读取酒馆的 `world-info.js` / `script.js` / `power-user.js` 当前状态，再经 `/api/world-info/get` 取条目
+- 数据来源：`ZhuTi.js` 的 `saoMiaoJiuGuanShiJieShu()`，读取酒馆的 `world-info.js` / `script.js` / `power-user.js` 当前状态，再经 `/api/worldinfo/get` 取条目
 - 版本号 `0.4.10`（`manifest.json` 与 `ZhuRuKou.js`）
 
 ### 0015 · v0.4.9 升级检查改直连 GitHub
@@ -34,7 +43,7 @@ SillyTavern 扩展插件。
   - **先扫世界书分类**：点「扫描世界书类别」会逐本读取世界书内容，命中内置关键词表（灵气 / 真气 / 内力 / 修为…）的类别合并进来作为初始分类
   - 类别按**故事分开保存**（扩展设置 `youXiaLeiBie`，按故事名分键，没有该故事的用「默认」那套）
   - 从角色卡描述里扫出的属性（含数值，如「灵气：120」）自动归入对应类别
-- **世界书接口**：`POST /api/world-info/list` 取列表、`POST /api/world-info/get` 取单本内容（带 CSRF 头，失败给中文提示）
+- **世界书接口**：`POST /api/worldinfo/list` 取列表、`POST /api/worldinfo/get` 取单本内容（带 CSRF 头，失败给中文提示）
 
 ### 0013 · v0.4.7 角色库 + 自动检查更新
 

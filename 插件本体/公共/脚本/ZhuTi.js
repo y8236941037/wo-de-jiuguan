@@ -26,15 +26,18 @@ const SHE_ZHI_JS = new URL('../../主面板/设置面板/脚本/SheZhi-ChuangKou
 const API_KU_JS = new URL('../../主面板/设置面板/API设置面板/方案库/脚本/YuYanAPIKu.js', import.meta.url).href;
 const JIAO_SE_KU_JS = new URL('../../../插件功能区/故事区/人物/界面的脚本/角色库.js', import.meta.url).href;
 const SHI_JIE_SHU_JS = new URL('../../../插件功能区/故事区/世界书/界面框架/世界书.js', import.meta.url).href;
-const JIU_GUAN_SHI_JIE_SHU_MOD = new URL('../../../../../world-info.js', import.meta.url).href;
-const JIU_GUAN_SCRIPT_MOD = new URL('../../../../../script.js', import.meta.url).href;
-const JIU_GUAN_POWER_USER_MOD = new URL('../../../../../power-user.js', import.meta.url).href;
+/* 酒馆 public/ 根目录：本文件在 <酒馆>/public/scripts/extensions/third-party/wo-de-jiuguan/插件本体/公共/脚本/，往上 7 层才到 public/
+ * （注意：world-info.js / power-user.js 在 scripts/ 下面，script.js 在 public/ 根上；层数错了会 404） */
+const JIU_GUAN_GEN = new URL('../../../../../../../', import.meta.url);
+const JIU_GUAN_SHI_JIE_SHU_MOD = new URL('scripts/world-info.js', JIU_GUAN_GEN).href;
+const JIU_GUAN_SCRIPT_MOD = new URL('script.js', JIU_GUAN_GEN).href;
+const JIU_GUAN_POWER_USER_MOD = new URL('scripts/power-user.js', JIU_GUAN_GEN).href;
 
 /* ---------------- 玩家属性扫描（角色库「玩家」标签页用） ----------------
  * 酒馆相关接口（都走本机酒馆服务，同源请求）：
  *   GET  /api/characters/all      角色卡列表（拿不到再退回 POST）
- *   POST /api/world-info/list     世界书列表
- *   POST /api/world-info/get      { name } 读取某本世界书内容（含 entries）
+ *   POST /api/worldinfo/list     世界书列表（酒馆接口是 worldinfo，没有中间的横线）
+ *   POST /api/worldinfo/get      { name } 读取某本世界书内容（含 entries）
  *   GET  /api/status              当前状态（尽力取故事名）
  *
  * 属性类别不写死：内置一组常见类别关键词（灵气 / 真气 / 内力 …），
@@ -56,8 +59,7 @@ let huanCunDeTou = null;
 async function jiuGuanTou() {
     if (huanCunDeTou) return huanCunDeTou;
     try {
-        const url = new URL('../../../../../script.js', import.meta.url).href;
-        const m = await import(url);
+        const m = await import(JIU_GUAN_SCRIPT_MOD);
         huanCunDeTou = typeof m.getRequestHeaders === 'function' ? m.getRequestHeaders() || {} : {};
     } catch {
         huanCunDeTou = {};
@@ -288,13 +290,13 @@ export function qiDongZhuTi(options = {}) {
 
         /** 扫描世界书里的属性分类：逐本读内容，命中关键词表的即作为候选类别 */
         async saoMiaoLeiBie() {
-            const books = await qingQiuJiuGuan('/api/world-info/list', {});
+            const books = await qingQiuJiuGuan('/api/worldinfo/list', {});
             const lieBiao = Array.isArray(books) ? books : [];
             const found = [];
             for (const book of lieBiao) {
                 if (!book?.name) continue;
                 try {
-                    const full = await qingQiuJiuGuan('/api/world-info/get', { name: book.name });
+                    const full = await qingQiuJiuGuan('/api/worldinfo/get', { name: book.name });
                     const text = JSON.stringify(full?.entries || []);
                     for (const ci of SHU_XING_LEI_BIE_CI) {
                         if (text.includes(ci) && !found.includes(ci)) found.push(ci);
@@ -398,7 +400,7 @@ export function qiDongZhuTi(options = {}) {
             if (exist && !exist.has(name)) continue;
             const desc = '来源：' + from.join(' · ');
             try {
-                const full = await qingQiuJiuGuan('/api/world-info/get', { name });
+                const full = await qingQiuJiuGuan('/api/worldinfo/get', { name });
                 const raw = full?.entries && typeof full.entries === 'object' ? Object.values(full.entries) : [];
                 const entries = raw.map((e) => {
                     const keys = Array.isArray(e?.key) ? e.key.join(', ') : String(e?.key || '');
