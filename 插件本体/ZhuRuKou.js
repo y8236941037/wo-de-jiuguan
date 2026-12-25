@@ -25,7 +25,7 @@ import { jiaZaiMoKuai } from './公共/脚本/AnXuJiaZai.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.4.12';
+const VERSION = '0.4.13';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
