@@ -120,6 +120,13 @@ export function mountSettingsView(container, ctx = {}) {
                     </div>
                     <button type="button" class="wdjg-btn" id="wdjg-set-huitu">打开</button>
                 </div>
+                <div class="wdjg-set-row">
+                    <div class="wdjg-set-row-text">
+                        <div class="wdjg-set-row-title">字符串提取</div>
+                        <div class="wdjg-set-row-desc">搜索聊天里的物品等字符串 · 自定义规则 · 告诉 API 的提示词</div>
+                    </div>
+                    <button type="button" class="wdjg-btn" id="wdjg-set-zifu">打开</button>
+                </div>
             </div>
             <div class="wdjg-set-group">
                 <div class="wdjg-set-group-title">关 于</div>
@@ -159,6 +166,11 @@ export function mountSettingsView(container, ctx = {}) {
     // 语言 API 设置 → 打开语言 API 库
     container.querySelector('#wdjg-set-api').addEventListener('click', () => {
         ctx.openApiLib?.('yuyan');
+    });
+
+    // 字符串提取 → 打开字符串提取面板（主窗口里的一个视图）
+    container.querySelector('#wdjg-set-zifu').addEventListener('click', () => {
+        ctx.openZiFu?.();
     });
 
     // 绘图 API 设置 → 打开绘图 API 库（本地绘图页）

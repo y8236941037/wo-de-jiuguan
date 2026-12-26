@@ -20,6 +20,7 @@ import { jiaZaiMoKuai } from './AnXuJiaZai.js';
 import { zhiXingQingLi } from './ZhuTiQingLi.js';
 import { initFloatingWindow } from './ChuangKou.js';
 import { mountMainView, mountSettingsButton, setSettingsButtonActive } from '../../主面板/脚本/Zhu-ChuangKou.js';
+const ZI_FU_JS = new URL('../../主面板/设置面板/字符串提取/脚本/ZiFuChuanTiQu.js', import.meta.url).href;
 
 const GONG_GONG_CSS = new URL('../外观/GongGongYangShi.css', import.meta.url).href;
 const ZHU_CSS = new URL('../../主面板/外观/Zhu-ChuangKou.css', import.meta.url).href;
@@ -238,6 +239,8 @@ export function qiDongZhuTi(options = {}) {
     let loadingWorldBook = false;
     let itemPanel = null;
     let loadingItemPanel = false;
+    let zifuPanel = null;
+    let loadingZiFu = false;
     let devPanel = null;
     let loadingDevPanel = false;
     let toastTimer = null;
@@ -295,6 +298,7 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-worldbook"></div>
                 <div class="wdjg-view" id="wdjg-view-items"></div>
                 <div class="wdjg-view" id="wdjg-view-dev"></div>
+                <div class="wdjg-view" id="wdjg-view-zifu"></div>
                 <footer class="wdjg-footer">
                     <span class="wdjg-ver">v${version}</span>
                     <span class="wdjg-dot"></span>
@@ -338,7 +342,7 @@ export function qiDongZhuTi(options = {}) {
         if (settingsBtn) actionsEl.insertBefore(settingsBtn, win.querySelector('#wdjg-btn-close'));
 
         win.querySelector('#wdjg-btn-close').addEventListener('click', guanBi);
-        win.querySelector('#wdjg-btn-back').addEventListener('click', () => showView('main'));
+        win.querySelector('#wdjg-btn-back').addEventListener('click', () => showView(currentView === 'zifu' ? 'settings' : 'main'));
 
         document.addEventListener('keydown', onKeydown);
         showView('main');
@@ -362,6 +366,7 @@ export function qiDongZhuTi(options = {}) {
                     resetWindow: () => floating?.reset(),
                     toast,
                     openApiLib: apiCtx.openApiLib,
+                    openZiFu: () => dakaiZiFu(),
                 });
                 settingsMounted = true;
             } catch (err) {
@@ -591,6 +596,34 @@ export function qiDongZhuTi(options = {}) {
         showView('items');
     }
 
+    /* ---------------- 字符串提取（设置面板里的入口，按需加载） ---------------- */
+
+    async function dakaiZiFu() {
+        if (!win || destroyed || currentView === 'zifu') return;
+        if (zifuPanel) {
+            zifuPanel.reload?.();
+        } else {
+            if (loadingZiFu) return;
+            loadingZiFu = true;
+            try {
+                const m = await jiaZaiMoKuai(ZI_FU_JS);
+                if (!win || destroyed) return;
+                zifuPanel = m.mountZiFuChuanTiQu(win.querySelector('#wdjg-view-zifu'), {
+                    getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    getSettings,
+                    persist,
+                    toast,
+                });
+            } catch (err) {
+                toast('字符串提取面板加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingZiFu = false;
+            }
+        }
+        showView('zifu');
+    }
+
     /* ---------------- 开发者面板（按需加载） ---------------- */
 
     async function dakaiKaiFaZhe() {
@@ -630,9 +663,10 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-worldbook').classList.toggle('active', name === 'worldbook');
         win.querySelector('#wdjg-view-items').classList.toggle('active', name === 'items');
         win.querySelector('#wdjg-view-dev').classList.toggle('active', name === 'dev');
+        win.querySelector('#wdjg-view-zifu').classList.toggle('active', name === 'zifu');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items', 'dev'].includes(name) ? '' : 'none';
+        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items', 'dev', 'zifu'].includes(name) ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -666,6 +700,9 @@ export function qiDongZhuTi(options = {}) {
 
         itemPanel?.destroy?.();
         itemPanel = null;
+
+        zifuPanel?.destroy?.();
+        zifuPanel = null;
 
         devPanel?.destroy?.();
         devPanel = null;
