@@ -21,7 +21,7 @@
 
 .wdjg-dv-subtab {
     padding: 5px 14px;
-    border-radius: 999px;
+    border-radius: 3px;
     border: 1.5px solid rgba(91, 61, 34, 0.42);
     background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
     color: #6f5638;

@@ -21,7 +21,7 @@
     padding: 11px 13px;
     box-sizing: border-box;
     text-align: left;
-    border-radius: 12px;
+    border-radius: 5px;
     border: 2px solid rgba(91, 61, 34, 0.55);
     background: linear-gradient(170deg, #fbf5e6, #f3e8cf);
     box-shadow: inset 0 0 0 3px rgba(248, 240, 220, 0.55), 0 2px 0 rgba(91, 61, 34, 0.45);
@@ -69,7 +69,7 @@
     height: 62px;
     flex: 0 0 auto;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: 3px;
     border: 1.5px solid #5b3d22;
     box-shadow: 0 2px 0 rgba(91, 61, 34, 0.4);
     background: #f8f0dc;
@@ -114,7 +114,7 @@
     font-weight: 600;
     letter-spacing: 1px;
     padding: 2px 9px;
-    border-radius: 999px;
+    border-radius: 3px;
     border: 1.5px solid rgba(154, 59, 38, 0.55);
     background: rgba(154, 59, 38, 0.07);
     color: #9a3b26;

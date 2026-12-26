@@ -86,8 +86,8 @@ export function mountSettingsView(container, ctx = {}) {
     container.innerHTML = `
         <div class="wdjg-body">
             <div class="wdjg-set-group">
-                <div class="wdjg-set-group-title">外 观</div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-group-title" data-icon="朱印">外 观</div>
+                <div class="wdjg-set-row" data-icon="折扇">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">界面款式</div>
                         <div class="wdjg-set-row-desc">当前：${escHtml(huoQuKuanShi(settings.skin).name)} · 点进去选择另一套</div>
@@ -96,15 +96,15 @@ export function mountSettingsView(container, ctx = {}) {
                 </div>
             </div>
             <div class="wdjg-set-group">
-                <div class="wdjg-set-group-title">窗 口</div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-group-title" data-icon="沙漏">窗 口</div>
+                <div class="wdjg-set-row" data-icon="窗棂">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">重置位置和大小</div>
                         <div class="wdjg-set-row-desc">把面板放回屏幕中间</div>
                     </div>
                     <button type="button" class="wdjg-btn" id="wdjg-set-reset">重置</button>
                 </div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-row" data-icon="卷轴">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">记住窗口位置</div>
                         <div class="wdjg-set-row-desc">下次打开还在上次拖到的地方</div>
@@ -116,22 +116,22 @@ export function mountSettingsView(container, ctx = {}) {
                 </div>
             </div>
             <div class="wdjg-set-group">
-                <div class="wdjg-set-group-title">API 设 置</div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-group-title" data-icon="书卷">API 设 置</div>
+                <div class="wdjg-set-row" data-icon="毛笔">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">语言 API 设置</div>
                         <div class="wdjg-set-row-desc">管理 API 方案 · 网址 / 密钥 / 模型</div>
                     </div>
                     <button type="button" class="wdjg-btn" id="wdjg-set-api">打开</button>
                 </div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-row" data-icon="画笔">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">绘图 API 设置</div>
                         <div class="wdjg-set-row-desc">本地绘图 / 中转站 / 官方 · 管理绘图方案</div>
                     </div>
                     <button type="button" class="wdjg-btn" id="wdjg-set-huitu">打开</button>
                 </div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-row" data-icon="放大镜">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">字符串提取</div>
                         <div class="wdjg-set-row-desc">搜索聊天里的物品等字符串 · 自定义规则 · 告诉 API 的提示词</div>
@@ -140,8 +140,8 @@ export function mountSettingsView(container, ctx = {}) {
                 </div>
             </div>
             <div class="wdjg-set-group">
-                <div class="wdjg-set-group-title">关 于</div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-group-title" data-icon="齿轮">关 于</div>
+                <div class="wdjg-set-row" data-icon="青云">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">自动检查并升级</div>
                         <div class="wdjg-set-row-desc">启动酒馆后检查 GitHub 新版本，有就自动升级</div>
@@ -151,14 +151,14 @@ export function mountSettingsView(container, ctx = {}) {
                         <span class="wdjg-slider"></span>
                     </label>
                 </div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-row" data-icon="铜铃">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">检查更新</div>
                         <div class="wdjg-set-row-desc">直接连接 GitHub 官方仓库检查新版本，有就自动升级</div>
                     </div>
                     <button type="button" class="wdjg-btn" id="wdjg-set-checkupdate">检查</button>
                 </div>
-                <div class="wdjg-set-row">
+                <div class="wdjg-set-row" data-icon="酒坛">
                     <div class="wdjg-set-row-text">
                         <div class="wdjg-set-row-title">我的酒馆</div>
                         <div class="wdjg-set-row-desc">SillyTavern 扩展 · v${ctx.version || '0.0.0'}</div>

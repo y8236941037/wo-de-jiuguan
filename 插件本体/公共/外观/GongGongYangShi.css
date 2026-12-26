@@ -43,13 +43,18 @@
     flex-direction: column;
     box-sizing: border-box;
     overflow: hidden;
-    background:
-        radial-gradient(ellipse at center, rgba(241, 230, 204, 0) 52%, rgba(91, 61, 34, 0.2) 100%),
-        linear-gradient(rgba(241, 230, 204, 0.88), rgba(241, 230, 204, 0.88)),
+    /* v0.9.2：纸纹 + 远山云水背景图（multiply 融进纸面）+ 纸色蒙层，文字仍然清楚 */
+    background-image:
+        radial-gradient(ellipse at 50% 42%, rgba(241, 230, 204, 0) 44%, rgba(91, 61, 34, 0.22) 100%),
+        linear-gradient(rgba(241, 230, 204, 0.5), rgba(241, 230, 204, 0.62)),
+        url("../素材/背景-云山.jpg"),
         url("../资源/纸纹.jpg");
-    background-size: auto, auto, 256px 256px;
+    background-position: center, center, right bottom, 0 0;
+    background-size: auto, auto, cover, 256px 256px;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+    background-blend-mode: normal, normal, multiply, normal;
     border: 3px solid var(--wdjg-line);
-    border-radius: 16px;
+    border-radius: 6px;
     box-shadow: inset 0 0 0 3px var(--wdjg-paper), inset 0 0 0 4px rgba(91, 61, 34, 0.3),
         0 24px 60px rgba(20, 12, 4, 0.55);
     color: var(--wdjg-c-text);
@@ -138,7 +143,7 @@
     width: 48px;
     height: 48px;
     flex: 0 0 auto;
-    border-radius: 10px;
+    border-radius: 4px;
     overflow: hidden;
     border: 2px solid var(--wdjg-line);
     box-shadow: inset 0 0 0 2px var(--wdjg-paper-lite), 0 2px 0 var(--wdjg-line);
@@ -176,7 +181,7 @@
     flex: 0 0 auto;
     width: 27px;
     height: 27px;
-    border-radius: 4px;
+    border-radius: 2px;
     background: var(--wdjg-seal);
     color: #f8f0dc;
     font-size: 14px;
@@ -227,7 +232,7 @@
     box-sizing: border-box;
     background: var(--wdjg-paper-lite);
     border: 2px solid var(--wdjg-line);
-    border-radius: 6px;
+    border-radius: 2px;
     color: #2a1a0e;
     font-size: 15px;
     box-shadow: 0 2px 0 var(--wdjg-line);
@@ -293,7 +298,7 @@
     position: absolute;
     inset: 6px;
     border: 1px solid rgba(91, 61, 34, 0.42);
-    border-radius: 10px;
+    border-radius: 4px;
     pointer-events: none;
     z-index: 0;
 }
@@ -446,7 +451,7 @@ body.wdjg-resizing {
     z-index: 10001;
     transform: translate(-50%, 12px);
     padding: 10px 20px;
-    border-radius: 10px;
+    border-radius: 4px;
     background:
         linear-gradient(rgba(248, 240, 220, 0.94), rgba(248, 240, 220, 0.94)),
         url("../资源/纸纹.jpg") 0 0 / 200px 200px;
@@ -510,7 +515,7 @@ body.wdjg-resizing {
     justify-content: center;
     gap: 5px;
     padding: 6px 14px;
-    border-radius: 8px;
+    border-radius: 3px;
     border: 1.5px solid #5b3d22;
     background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
     color: #2a1a0e;
@@ -639,7 +644,7 @@ body.wdjg-resizing {
     width: 100%;
     box-sizing: border-box;
     padding: 7px 10px;
-    border-radius: 8px;
+    border-radius: 3px;
     border: 1.5px solid rgba(91, 61, 34, 0.42);
     background: #fdf8ec;
     box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
@@ -658,4 +663,217 @@ body.wdjg-resizing {
     border-color: #9a3b26;
     background: #fffcf4;
     box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
+}
+
+/* ============================================================
+   v0.9.2 · 纸韵：方章纸签按钮（全站统一，不再是大圆角胶囊）
+   · 纸白底 + 墨线 + 左上朱砂折角 + 底部硬阴影
+   · 悬停 / 选中：墨红实底纸白字；主按钮自带内描线
+   选择器统一带 .wdjg-window 前缀，权重高于各面板自己的按钮样式，
+   后加载的面板样式也覆盖不掉。
+   ============================================================ */
+.wdjg-window .wdjg-btn,
+.wdjg-window .wdjg-api-btn,
+.wdjg-window .wdjg-api-save-btn,
+.wdjg-window .wdjg-ht-btn,
+.wdjg-window .wdjg-dev-btn,
+.wdjg-window .wdjg-cl-btn,
+.wdjg-window .wdjg-sjs-btn,
+.wdjg-window .wdjg-wp-btn,
+.wdjg-window .wdjg-api-combo-btn,
+.wdjg-window .wdjg-ht-combo-btn,
+.wdjg-window .wdjg-ht-wf-btn,
+.wdjg-window .wdjg-ht-detect-btn {
+    border: 1.5px solid #5b3d22;
+    border-radius: 2px;
+    background-color: #fbf5e6;
+    background-image:
+        linear-gradient(135deg, #9a3b26 50%, rgba(154, 59, 38, 0) 50%),
+        linear-gradient(180deg, #fdf8ec 0%, #f6edd7 55%, #ecdfc0 100%);
+    background-size: 7px 7px, auto;
+    background-position: left top, center;
+    background-repeat: no-repeat, no-repeat;
+    color: #2a1a0e;
+    font-family: var(--wdjg-serif);
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-shadow: 0 1px 0 rgba(255, 250, 235, 0.6);
+    box-shadow: inset 0 0 0 1px rgba(255, 251, 240, 0.8), 0 2px 0 #5b3d22;
+}
+
+.wdjg-window .wdjg-btn:hover,
+.wdjg-window .wdjg-api-btn:hover,
+.wdjg-window .wdjg-api-save-btn:hover,
+.wdjg-window .wdjg-ht-btn:hover,
+.wdjg-window .wdjg-dev-btn:hover:not(:disabled),
+.wdjg-window .wdjg-cl-btn:hover,
+.wdjg-window .wdjg-sjs-btn:hover,
+.wdjg-window .wdjg-wp-btn:hover,
+.wdjg-window .wdjg-api-combo-btn:hover,
+.wdjg-window .wdjg-ht-combo-btn:hover,
+.wdjg-window .wdjg-ht-wf-btn:hover,
+.wdjg-window .wdjg-ht-detect-btn:hover {
+    background-color: #9a3b26;
+    background-image:
+        linear-gradient(135deg, rgba(248, 240, 220, 0.9) 50%, rgba(248, 240, 220, 0) 50%),
+        linear-gradient(180deg, #a94428, #9a3b26);
+    background-size: 7px 7px, auto;
+    background-position: left top, center;
+    background-repeat: no-repeat, no-repeat;
+    color: #f8f0dc;
+    border-color: #5f2314;
+    text-shadow: none;
+    box-shadow: inset 0 0 0 1px rgba(248, 240, 220, 0.35), 0 2px 0 #5f2314;
+}
+
+.wdjg-window .wdjg-btn:active,
+.wdjg-window .wdjg-api-btn:active,
+.wdjg-window .wdjg-api-save-btn:active,
+.wdjg-window .wdjg-ht-btn:active,
+.wdjg-window .wdjg-dev-btn:active,
+.wdjg-window .wdjg-cl-btn:active,
+.wdjg-window .wdjg-sjs-btn:active,
+.wdjg-window .wdjg-wp-btn:active,
+.wdjg-window .wdjg-api-combo-btn:active,
+.wdjg-window .wdjg-ht-combo-btn:active,
+.wdjg-window .wdjg-ht-wf-btn:active,
+.wdjg-window .wdjg-ht-detect-btn:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 0 0 1px rgba(255, 251, 240, 0.4), 0 0 0 #5b3d22;
+}
+
+/* 禁用：维持纸面，不跟着悬停变红 */
+.wdjg-window .wdjg-btn:disabled,
+.wdjg-window .wdjg-api-btn:disabled,
+.wdjg-window .wdjg-api-save-btn:disabled,
+.wdjg-window .wdjg-ht-btn:disabled,
+.wdjg-window .wdjg-dev-btn:disabled,
+.wdjg-window .wdjg-cl-btn[disabled],
+.wdjg-window .wdjg-sjs-btn:disabled,
+.wdjg-window .wdjg-wp-btn:disabled,
+.wdjg-window .wdjg-ht-detect-btn:disabled,
+.wdjg-window .wdjg-btn:disabled:hover,
+.wdjg-window .wdjg-api-btn:disabled:hover,
+.wdjg-window .wdjg-api-save-btn:disabled:hover,
+.wdjg-window .wdjg-ht-btn:disabled:hover,
+.wdjg-window .wdjg-dev-btn:disabled:hover,
+.wdjg-window .wdjg-cl-btn[disabled]:hover,
+.wdjg-window .wdjg-sjs-btn:disabled:hover,
+.wdjg-window .wdjg-wp-btn:disabled:hover {
+    background-color: #f3ead6;
+    background-image:
+        linear-gradient(135deg, rgba(91, 61, 34, 0.35) 50%, rgba(91, 61, 34, 0) 50%),
+        linear-gradient(180deg, #f7f0e0, #ece0c8);
+    background-size: 7px 7px, auto;
+    background-position: left top, center;
+    background-repeat: no-repeat, no-repeat;
+    color: #8f7a5e;
+    border-color: rgba(91, 61, 34, 0.55);
+    text-shadow: none;
+    box-shadow: inset 0 0 0 1px rgba(255, 251, 240, 0.5), 0 1px 0 rgba(91, 61, 34, 0.45);
+    transform: none;
+}
+
+/* 主按钮（墨红印章）：保存 / 应用 / 添加 / 新物品 等 */
+.wdjg-window .wdjg-btn.primary,
+.wdjg-window .wdjg-wp-btn.primary,
+.wdjg-window .wdjg-sjs-btn.primary,
+.wdjg-window .wdjg-api-btn-gold,
+.wdjg-window .wdjg-ht-btn-gold,
+.wdjg-window .wdjg-dev-btn-gold,
+.wdjg-window .wdjg-api-save-btn[data-act='ok'] {
+    background-color: #9a3b26;
+    background-image: linear-gradient(180deg, #a94428 0%, #9a3b26 100%);
+    background-size: auto;
+    background-position: center;
+    background-repeat: no-repeat;
+    border-color: #5f2314;
+    color: #f8f0dc;
+    text-shadow: none;
+    box-shadow: inset 0 0 0 1.5px #9a3b26, inset 0 0 0 2.5px rgba(248, 240, 220, 0.42), 0 2px 0 #5f2314;
+}
+
+.wdjg-window .wdjg-btn.primary:hover,
+.wdjg-window .wdjg-wp-btn.primary:hover,
+.wdjg-window .wdjg-sjs-btn.primary:hover,
+.wdjg-window .wdjg-api-btn-gold:hover,
+.wdjg-window .wdjg-ht-btn-gold:hover,
+.wdjg-window .wdjg-dev-btn-gold:hover:not(:disabled),
+.wdjg-window .wdjg-api-save-btn[data-act='ok']:hover {
+    background-color: #a3432b;
+    background-image: linear-gradient(180deg, #b64d2e, #a3432b);
+    background-size: auto;
+    background-position: center;
+    background-repeat: no-repeat;
+    border-color: #5f2314;
+    color: #f8f0dc;
+    box-shadow: inset 0 0 0 1.5px #a3432b, inset 0 0 0 2.5px rgba(248, 240, 220, 0.5), 0 2px 0 #5f2314;
+}
+
+/* 危险按钮（删除 / 清空）：红印描边，悬停变红底 */
+.wdjg-window .wdjg-btn.danger,
+.wdjg-window .wdjg-cl-btn-del,
+.wdjg-window .wdjg-wp-btn.danger {
+    border-color: rgba(168, 50, 31, 0.75);
+    background-color: #fbf3ea;
+    background-image:
+        linear-gradient(135deg, #a8321f 50%, rgba(168, 50, 31, 0) 50%),
+        linear-gradient(180deg, #fdf5ec 0%, #f6e4d6 100%);
+    background-size: 7px 7px, auto;
+    background-position: left top, center;
+    background-repeat: no-repeat, no-repeat;
+    color: #8a2a18;
+    box-shadow: inset 0 0 0 1px rgba(255, 250, 242, 0.8), 0 2px 0 rgba(138, 42, 24, 0.8);
+}
+
+.wdjg-window .wdjg-btn.danger:hover,
+.wdjg-window .wdjg-cl-btn-del:hover,
+.wdjg-window .wdjg-wp-btn.danger:hover {
+    background-color: #a8321f;
+    background-image:
+        linear-gradient(135deg, rgba(248, 240, 220, 0.9) 50%, rgba(248, 240, 220, 0) 50%),
+        linear-gradient(180deg, #b63a24, #a8321f);
+    background-size: 7px 7px, auto;
+    background-position: left top, center;
+    background-repeat: no-repeat, no-repeat;
+    border-color: #7a2414;
+    color: #f8f0dc;
+    box-shadow: inset 0 0 0 1px rgba(248, 240, 220, 0.35), 0 2px 0 #7a2414;
+}
+
+/* 图标按钮（头部 返回 / 设置 / 关闭）：方章式，2px 墨框 + 朱砂角 */
+.wdjg-window .wdjg-icon-btn,
+.wdjg-window .wdjg-api-icon-btn,
+.wdjg-window .wdjg-ht-icon-btn {
+    border: 2px solid #5b3d22;
+    border-radius: 2px;
+    background-color: #fbf5e6;
+    background-image:
+        linear-gradient(135deg, #9a3b26 50%, rgba(154, 59, 38, 0) 50%),
+        linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    background-size: 6px 6px, auto;
+    background-position: left top, center;
+    background-repeat: no-repeat, no-repeat;
+    color: #2a1a0e;
+    box-shadow: inset 0 0 0 1px rgba(255, 251, 240, 0.8), 0 2px 0 #5b3d22;
+}
+
+.wdjg-window .wdjg-icon-btn:hover,
+.wdjg-window .wdjg-icon-btn.active,
+.wdjg-window .wdjg-api-icon-btn:hover,
+.wdjg-window .wdjg-ht-icon-btn:hover {
+    background-color: #9a3b26;
+    background-image:
+        linear-gradient(135deg, rgba(248, 240, 220, 0.9) 50%, rgba(248, 240, 220, 0) 50%),
+        linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #5f2314;
+    color: #f8f0dc;
+    box-shadow: inset 0 0 0 1px rgba(248, 240, 220, 0.35), 0 2px 0 #5f2314;
+}
+
+.wdjg-window .wdjg-icon-btn:active,
+.wdjg-window .wdjg-api-icon-btn:active,
+.wdjg-window .wdjg-ht-icon-btn:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 0 0 1px rgba(255, 251, 240, 0.4), 0 0 0 #5b3d22;
 }
