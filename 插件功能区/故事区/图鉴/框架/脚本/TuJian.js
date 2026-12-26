@@ -1,0 +1,328 @@
+/**
+ * TuJian.js — 世界图鉴面板（位置：插件功能区/故事区/图鉴/框架/脚本/）
+ * 样式：../面板/TuJian.css
+ *
+ * 由主窗口的「世界图鉴」卡片打开（ZhuTi.js 动态加载，关闭主窗口即销毁）。
+ * 面板只负责「看」：识别和归档在 TuJianZiDong.js 里常驻运行，面板关着也在工作。
+ *   · 顶部：当前存档、自动识别开关、立即扫描、上次识别状态
+ *   · 页签：物品 / 角色 / 技能（数量来自服务端）
+ *   · 列表：可搜索；点一条看详情（内容、来源、首次出现），可以删除这一条
+ *
+ * 导出：mountTuJian(container, ctx) → { reload, destroy }
+ *   ctx.getContext()   酒馆的 getContext（取当前存档）
+ *   ctx.getSettings()  扩展设置
+ *   ctx.persist()      保存设置
+ *   ctx.toast(text)    小提示
+ */
+import { loadCss, xieZaiCss } from '../../../../../插件本体/公共/脚本/YangShiJiaZai.js';
+import { huoQuDangQianCunDang, CUN_DANG_TISHI } from '../../../../../插件本体/公共/脚本/CunDang.js';
+import { qingQiuChaJian } from '../../../../../插件本体/公共/脚本/JiuGuanShuJu.js';
+import { TU_JIAN_ZHONG_LEI } from './TuJianShiBie.js';
+import {
+    huoQuTuJianSheZhi,
+    huoQuTuJianZhuangTai,
+    dingYueTuJian,
+    zhiXingSaoMiao,
+} from './TuJianZiDong.js';
+
+const CSS_URL = new URL('../面板/TuJian.css', import.meta.url).href;
+const LIE_BIAO_ZUI_DUO = 500; // 列表最多显示多少条（服务端最多 1000 条，这里再限一下）
+
+const ZHONG_LEI_TU_BIAO = { 物品: 'fa-solid fa-box-open', 角色: 'fa-solid fa-user', 技能: 'fa-solid fa-bolt' };
+
+function esc(text) {
+    return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function shiJianWenZi(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export function mountTuJian(container, ctx = {}) {
+    loadCss(CSS_URL);
+
+    let destroyed = false;
+    let zhongLei = '物品';
+    let keyWord = '';
+    let shuJu = []; // 当前页签的条目
+    let counts = { 物品: 0, 角色: 0, 技能: 0 };
+    let cuo = '';
+    let xiangQing = null; // 详情中的条目
+    let reloadSeq = 0;
+    let reloadTimer = null;
+
+    container.innerHTML = `
+        <div class="wdjg-tj">
+            <div class="wdjg-tj-head">
+                <div class="wdjg-tj-title"><i class="fa-solid fa-book-atlas"></i> 世界图鉴</div>
+                <div class="wdjg-tj-cun" data-role="cun"></div>
+            </div>
+            <div class="wdjg-tj-bar">
+                <label class="wdjg-tj-switch" title="打开后，聊天、世界书、预设里带标记的内容会自动归档">
+                    <input type="checkbox" data-role="auto" /> 自动识别
+                </label>
+                <button type="button" class="wdjg-btn" data-act="scan"><i class="fa-solid fa-rotate"></i> 立即扫描</button>
+            </div>
+            <div class="wdjg-tj-status" data-role="status"></div>
+            <div class="wdjg-tj-tabs" data-role="tabs"></div>
+            <div class="wdjg-tj-search"><input type="search" data-role="kw" placeholder="搜索名称或分类" /></div>
+            <div class="wdjg-tj-list" data-role="list"></div>
+            <div class="wdjg-tj-detail" data-role="detail" hidden></div>
+        </div>`;
+
+    const cunEl = container.querySelector('[data-role="cun"]');
+    const autoEl = container.querySelector('[data-role="auto"]');
+    const statusEl = container.querySelector('[data-role="status"]');
+    const tabsEl = container.querySelector('[data-role="tabs"]');
+    const kwEl = container.querySelector('[data-role="kw"]');
+    const listEl = container.querySelector('[data-role="list"]');
+    const detailEl = container.querySelector('[data-role="detail"]');
+    const scanBtn = container.querySelector('[data-act="scan"]');
+
+    function toast(t) {
+        ctx.toast?.(t);
+    }
+
+    function curCun() {
+        return huoQuDangQianCunDang(ctx.getContext);
+    }
+
+    function renderHead() {
+        const cun = curCun();
+        cunEl.textContent = cun ? `当前存档：${cun.ming}` : '还没有打开聊天存档';
+        autoEl.checked = huoQuTuJianSheZhi(ctx.getSettings).ziDongShiBie !== false;
+    }
+
+    function renderStatus() {
+        const z = huoQuTuJianZhuangTai();
+        const parts = [];
+        if (z.zhengZai) parts.push('正在识别…');
+        else if (z.zuiHou) parts.push(`上次识别 ${shiJianWenZi(z.zuiHou)}：新增 ${z.xinZeng} 条，更新 ${z.gengXin} 条`);
+        else parts.push('还没有识别过。打开聊天或发一条消息后会自动识别，也可以点「立即扫描」。');
+        if (cuo) parts.push('⚠ ' + cuo);
+        statusEl.textContent = parts.join('　');
+        scanBtn.disabled = !!z.zhengZai;
+    }
+
+    function renderTabs() {
+        tabsEl.innerHTML = TU_JIAN_ZHONG_LEI.map(
+            (zl) => `
+            <button type="button" class="wdjg-tj-tab${zl === zhongLei ? ' active' : ''}" data-zl="${zl}">
+                <i class="${ZHONG_LEI_TU_BIAO[zl]}"></i> ${zl} <span>${counts[zl] ?? 0}</span>
+            </button>`
+        ).join('');
+    }
+
+    function renderList() {
+        const q = keyWord.trim().toLowerCase();
+        const list = q
+            ? shuJu.filter((x) => (x.名称 + ' ' + (x.分类 || '')).toLowerCase().includes(q))
+            : shuJu;
+        if (cuo && !shuJu.length) {
+            listEl.innerHTML = `<div class="wdjg-tj-empty">${esc(cuo)}</div>`;
+            return;
+        }
+        if (!curCun()) {
+            listEl.innerHTML = `<div class="wdjg-tj-empty">${esc(CUN_DANG_TISHI)}</div>`;
+            return;
+        }
+        if (!list.length) {
+            listEl.innerHTML = `<div class="wdjg-tj-empty">${q ? '没有符合搜索的条目' : `还没有识别到${zhongLei}。`}</div>`;
+            return;
+        }
+        const show = list.slice(0, LIE_BIAO_ZUI_DUO);
+        listEl.innerHTML =
+            show
+                .map(
+                    (x) => `
+                <button type="button" class="wdjg-tj-card" data-id="${esc(x.id)}">
+                    <div class="wdjg-tj-card-name">${esc(x.名称)}</div>
+                    <div class="wdjg-tj-card-meta">${x.分类 ? `<span class="wdjg-tj-tag">${esc(x.分类)}</span>` : ''}<span>${esc(x.来源?.[0] || '')}</span></div>
+                    <div class="wdjg-tj-card-desc">${esc((x.内容 || '').replace(/\s+/g, ' ').slice(0, 80))}</div>
+                </button>`
+                )
+                .join('') +
+            (list.length > show.length ? `<div class="wdjg-tj-empty">还有 ${list.length - show.length} 条，请用搜索缩小范围</div>` : '');
+    }
+
+    function renderDetail() {
+        if (!xiangQing) {
+            detailEl.hidden = true;
+            detailEl.innerHTML = '';
+            listEl.hidden = false;
+            return;
+        }
+        const x = xiangQing;
+        listEl.hidden = true;
+        detailEl.hidden = false;
+        detailEl.innerHTML = `
+            <button type="button" class="wdjg-btn" data-act="back"><i class="fa-solid fa-arrow-left"></i> 返回列表</button>
+            <div class="wdjg-tj-dt-name">${esc(x.名称)}</div>
+            <div class="wdjg-tj-meta-row">
+                <span class="wdjg-tj-tag">${esc(x.种类)}</span>
+                ${x.分类 ? `<span class="wdjg-tj-tag">分类：${esc(x.分类)}</span>` : ''}
+            </div>
+            <div class="wdjg-tj-dt-text">${esc(x.内容 || '（没有内容）')}</div>
+            <div class="wdjg-tj-dt-sub">来源</div>
+            <ul class="wdjg-tj-src">${(x.来源 || []).map((s) => `<li>${esc(s)}</li>`).join('') || '<li>—</li>'}</ul>
+            <div class="wdjg-tj-dt-time">首次出现：${shiJianWenZi(x.首次)}　最近更新：${shiJianWenZi(x.更新)}</div>
+            <div class="wdjg-tj-actions">
+                <button type="button" class="wdjg-btn" data-act="del"><i class="fa-solid fa-trash-can"></i> 从图鉴删除</button>
+            </div>`;
+    }
+
+    /** 从服务端取当前页签的数据和各页签数量（只在面板打开时请求） */
+    async function reload() {
+        if (destroyed) return;
+        const seq = ++reloadSeq;
+        renderHead();
+        renderStatus();
+        cuo = '';
+        const cun = curCun();
+        if (!cun) {
+            shuJu = [];
+            counts = { 物品: 0, 角色: 0, 技能: 0 };
+            renderTabs();
+            renderList();
+            return;
+        }
+        const cq = encodeURIComponent(cun.jian);
+        try {
+            const [st, li] = await Promise.all([
+                qingQiuChaJian(`/tujian/state?存档=${cq}`, undefined, 'GET'),
+                qingQiuChaJian(`/tujian/list?存档=${cq}&种类=${encodeURIComponent(zhongLei)}`, undefined, 'GET'),
+            ]);
+            if (destroyed || seq !== reloadSeq) return;
+            counts = { ...counts, ...(st.数量 || {}) };
+            shuJu = Array.isArray(li.条目) ? li.条目 : [];
+            if (xiangQing) xiangQing = shuJu.find((x) => x.id === xiangQing.id) || null;
+        } catch (err) {
+            if (destroyed || seq !== reloadSeq) return;
+            shuJu = [];
+            cuo = String(err?.message || err);
+        }
+        renderTabs();
+        renderStatus();
+        renderList();
+        renderDetail();
+    }
+
+    function scheduleReload() {
+        if (reloadTimer) clearTimeout(reloadTimer);
+        reloadTimer = setTimeout(() => {
+            reloadTimer = null;
+            reload().catch(() => {});
+        }, 300);
+    }
+
+    /* ---------------- 事件 ---------------- */
+
+    function onClick(e) {
+        const tab = e.target.closest('[data-zl]');
+        if (tab && container.contains(tab)) {
+            zhongLei = tab.dataset.zl;
+            xiangQing = null;
+            reload();
+            return;
+        }
+        const card = e.target.closest('.wdjg-tj-card');
+        if (card) {
+            const id = card.dataset.id;
+            xiangQing = shuJu.find((x) => x.id === id) || null;
+            renderDetail();
+            return;
+        }
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        if (b.dataset.act === 'back') {
+            xiangQing = null;
+            renderDetail();
+        } else if (b.dataset.act === 'del' && xiangQing) {
+            deleteCurrent();
+        } else if (b.dataset.act === 'scan') {
+            scanNow();
+        }
+    }
+
+    async function deleteCurrent() {
+        const cun = curCun();
+        if (!cun || !xiangQing) return;
+        if (!window.confirm(`从图鉴删除「${xiangQing.名称}」？下次识别到同样内容时会重新出现。`)) return;
+        try {
+            await qingQiuChaJian(
+                '/tujian/delete',
+                { 存档: cun.jian, 种类: xiangQing.种类, id: xiangQing.id },
+                'POST'
+            );
+            toast('已删除');
+            xiangQing = null;
+            await reload();
+        } catch (err) {
+            toast('删除失败：' + (err?.message || err));
+        }
+    }
+
+    async function scanNow() {
+        const r = await zhiXingSaoMiao({ shouDong: true });
+        if (destroyed) return;
+        if (!r.ok) {
+            cuo = r.cuo || '识别失败';
+            toast(cuo);
+        } else {
+            cuo = '';
+            toast(`识别完成：新增 ${r.xinZeng} 条，更新 ${r.gengXin} 条`);
+        }
+        reload();
+    }
+
+    function onChange(e) {
+        if (e.target === autoEl) {
+            huoQuTuJianSheZhi(ctx.getSettings).ziDongShiBie = !!autoEl.checked;
+            ctx.persist?.();
+            toast(autoEl.checked ? '已开启自动识别' : '已关闭自动识别（仍可手动扫描）');
+        }
+    }
+
+    function onInput(e) {
+        if (e.target === kwEl) {
+            keyWord = kwEl.value;
+            renderList();
+        }
+    }
+
+    container.addEventListener('click', onClick);
+    container.addEventListener('change', onChange);
+    container.addEventListener('input', onInput);
+
+    // 识别有新结果时，面板打开着就刷新
+    const unsub = dingYueTuJian(() => {
+        if (!destroyed) scheduleReload();
+    });
+
+    reload();
+
+    return {
+        reload() {
+            if (!destroyed) reload();
+        },
+        destroy() {
+            if (destroyed) return;
+            destroyed = true;
+            unsub();
+            if (reloadTimer) clearTimeout(reloadTimer);
+            container.removeEventListener('click', onClick);
+            container.removeEventListener('change', onChange);
+            container.removeEventListener('input', onInput);
+            container.innerHTML = '';
+            xieZaiCss(CSS_URL);
+        },
+    };
+}

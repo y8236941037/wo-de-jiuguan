@@ -14,6 +14,7 @@ const SECTIONS = [
     { id: 'characters', icon: 'fa-solid fa-user-group', title: '角色库', desc: '收藏常用角色，一键切换' },
     { id: 'worldbook', icon: 'fa-solid fa-book-open', title: '世界书', desc: '快速查看与开关条目' },
     { id: 'items', icon: 'fa-solid fa-box-open', title: '物品', desc: '食物、道具与物件，按种类分签页' },
+    { id: 'tujian', icon: 'fa-solid fa-book-atlas', title: '世界图鉴', desc: '自动归档物品、角色、技能' },
     { id: 'commands', icon: 'fa-solid fa-bolt', title: '快捷指令', desc: '常用提示词一键发送' },
     { id: 'theme', icon: 'fa-solid fa-palette', title: '外观设置', desc: '面板主题与显示选项' },
     { id: 'dev', icon: 'fa-solid fa-code', title: '开发者', desc: '查看发给 API 的内容与错误日志' },
@@ -55,6 +56,11 @@ export function mountMainView(container, ctx = {}) {
             // 物品已接入：交给窗口运行时打开物品面板
             if (card.dataset.section === 'items' && ctx.openItems) {
                 ctx.openItems();
+                return;
+            }
+            // 世界图鉴已接入：交给窗口运行时打开图鉴视图
+            if (card.dataset.section === 'tujian' && ctx.openTuJian) {
+                ctx.openTuJian();
                 return;
             }
             // 开发者已接入：交给窗口运行时打开开发者面板

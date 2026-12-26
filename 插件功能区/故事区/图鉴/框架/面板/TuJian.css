@@ -1,0 +1,210 @@
+/* ============================================================
+   世界图鉴面板样式（位置：插件功能区/故事区/图鉴/框架/面板/）
+   由 脚本/TuJian.js 在打开面板时加载，关闭时卸载
+   ============================================================ */
+
+.wdjg-tj {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 2px 16px;
+    color: #f3e2c6;
+    font-size: 13px;
+}
+
+.wdjg-tj-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-tj-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffd58a;
+}
+
+.wdjg-tj-cun {
+    font-size: 12px;
+    opacity: 0.75;
+}
+
+.wdjg-tj-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wdjg-tj-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.wdjg-tj-status {
+    font-size: 12px;
+    line-height: 1.6;
+    opacity: 0.75;
+}
+
+.wdjg-tj-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.wdjg-tj-tab {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(226, 170, 74, 0.35);
+    background: transparent;
+    color: #f3e2c6;
+    cursor: pointer;
+    font: inherit;
+}
+
+.wdjg-tj-tab.active {
+    background: rgba(226, 170, 74, 0.2);
+    border-color: #e2aa4a;
+    color: #ffd58a;
+}
+
+.wdjg-tj-tab span {
+    opacity: 0.7;
+    margin-left: 2px;
+}
+
+.wdjg-tj-search input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.3);
+    background: rgba(0, 0, 0, 0.3);
+    color: #f3e2c6;
+    font: inherit;
+}
+
+.wdjg-tj-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wdjg-tj-card {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(226, 170, 74, 0.25);
+    background: rgba(255, 190, 90, 0.05);
+    color: #f3e2c6;
+    cursor: pointer;
+    font: inherit;
+}
+
+.wdjg-tj-card:hover {
+    border-color: rgba(226, 170, 74, 0.6);
+}
+
+.wdjg-tj-card-name {
+    font-weight: 600;
+}
+
+.wdjg-tj-card-meta {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+.wdjg-tj-card-desc {
+    font-size: 12px;
+    opacity: 0.8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wdjg-tj-tag {
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    border: 1px solid rgba(226, 170, 74, 0.35);
+    white-space: nowrap;
+}
+
+.wdjg-tj-empty {
+    font-size: 12px;
+    opacity: 0.65;
+    padding: 10px 2px;
+    line-height: 1.6;
+}
+
+.wdjg-tj-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(226, 170, 74, 0.28);
+    background: rgba(255, 190, 90, 0.05);
+}
+
+.wdjg-tj-detail[hidden] {
+    display: none;
+}
+
+.wdjg-tj-dt-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffd58a;
+}
+
+.wdjg-tj-meta-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.wdjg-tj-dt-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.6;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    max-height: 320px;
+    overflow: auto;
+}
+
+.wdjg-tj-dt-sub {
+    font-size: 12px;
+    opacity: 0.75;
+}
+
+.wdjg-tj-src {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.wdjg-tj-dt-time {
+    font-size: 11px;
+    opacity: 0.6;
+}
+
+.wdjg-tj-actions {
+    display: flex;
+    justify-content: flex-end;
+}
