@@ -256,7 +256,7 @@ export function qiDongZhuTi(options = {}) {
             openDev: dakaiKaiFaZhe,
         });
         // 按设置里保存的款式套上主面板（默认款式不加任何类名）
-        yingYongKuanShi(win.querySelector('#wdjg-view-main'), getSettings?.()?.skin);
+        yingYongKuanShi(win, getSettings?.()?.skin);
 
         // API 系统共用上下文：方案库 ↔ 语言API设置 互相打开、回填都靠它
         apiCtx = { iconUrl, getSettings, persist, toast };
@@ -583,7 +583,7 @@ export function qiDongZhuTi(options = {}) {
                     persist,
                     toast,
                     // 选中款式后立即套到主面板上
-                    onApply: (id) => yingYongKuanShi(win?.querySelector('#wdjg-view-main'), id),
+                    onApply: (id) => yingYongKuanShi(win, id),
                 });
             } catch (err) {
                 toast('款式选择加载失败：' + (err?.message || err));
