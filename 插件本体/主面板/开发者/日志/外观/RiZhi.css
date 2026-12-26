@@ -2,6 +2,7 @@
    我的酒馆 · 开发者面板 · 日志列表样式
    位置：插件本体/主面板/开发者/日志/外观/
    由 脚本/RiZhiLieBiao.js 加载（三个顶层签页的「日志」共用）
+   v0.9.1：暖色纸质——筛选胶囊、米白纸卡条目、语义色只留在左侧色条与角标上。
    ============================================================ */
 
 .wdjg-rz {
@@ -28,29 +29,47 @@
 }
 
 .wdjg-rz-filter {
-    padding: 4px 10px;
+    padding: 4px 11px;
     border-radius: 999px;
-    border: 1px solid var(--wdjg-dev-border);
-    background: transparent;
-    color: var(--wdjg-dev-dim);
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #6f5638;
     cursor: pointer;
     font: inherit;
     font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.25);
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .wdjg-rz-filter span {
     margin-left: 4px;
-    color: var(--wdjg-dev-text);
+    color: #9a3b26;
+    font-weight: 700;
+}
+
+.wdjg-rz-filter:hover {
+    border-color: #9a3b26;
+    color: #2a1a0e;
 }
 
 .wdjg-rz-filter.active {
-    color: var(--wdjg-dev-accent);
-    border-color: var(--wdjg-dev-accent);
-    background: var(--wdjg-dev-card);
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    box-shadow: 0 1.5px 0 #6e2a1a;
+}
+
+.wdjg-rz-filter.active span {
+    color: #f8f0dc;
 }
 
 .wdjg-rz-filter.has-err span {
     color: var(--wdjg-dev-bad);
+}
+
+.wdjg-rz-filter.active.has-err span {
+    color: #f8f0dc;
 }
 
 .wdjg-rz-tool-btns {
@@ -74,13 +93,22 @@
     padding-right: 2px;
 }
 
+/* 日志条目：米白纸条 + 左侧语义色条 */
 .wdjg-rz-item {
-    border: 1px solid var(--wdjg-dev-border);
-    border-left-width: 3px;
+    border: 1.5px solid rgba(91, 61, 34, 0.4);
+    border-left-width: 4px;
     border-radius: 10px;
-    background: var(--wdjg-dev-card);
+    background: linear-gradient(170deg, #fbf5e6, #f3e8cf);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.55), 0 2px 0 rgba(91, 61, 34, 0.1);
     overflow: hidden;
     flex: 0 0 auto;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wdjg-rz-item:hover {
+    border-color: rgba(154, 59, 38, 0.5);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.6), 0 2px 0 rgba(91, 61, 34, 0.12),
+        0 4px 10px rgba(43, 27, 12, 0.1);
 }
 
 .wdjg-rz-item.ok {
@@ -111,16 +139,19 @@
 
 .wdjg-rz-kind {
     flex: 0 0 auto;
-    padding: 1px 6px;
+    padding: 1px 7px;
     border-radius: 6px;
     font-size: 11px;
+    font-weight: 600;
     color: var(--wdjg-dev-dim);
-    border: 1px solid var(--wdjg-dev-border);
+    border: 1px solid rgba(91, 61, 34, 0.3);
+    background: rgba(248, 240, 220, 0.7);
 }
 
 .wdjg-rz-kind-bad {
     color: var(--wdjg-dev-bad);
-    border-color: rgba(255, 138, 122, 0.5);
+    border-color: rgba(168, 50, 31, 0.45);
+    background: rgba(168, 50, 31, 0.07);
 }
 
 .wdjg-rz-badge {
@@ -128,7 +159,8 @@
     max-width: 140px;
     padding: 1px 7px;
     border-radius: 6px;
-    background: rgba(0, 0, 0, 0.25);
+    background: rgba(253, 248, 236, 0.85);
+    border: 1px solid rgba(91, 61, 34, 0.22);
     font-size: 11px;
     white-space: nowrap;
     overflow: hidden;
@@ -137,14 +169,17 @@
 
 .wdjg-rz-item.ok .wdjg-rz-badge {
     color: var(--wdjg-dev-ok);
+    border-color: rgba(79, 122, 50, 0.4);
 }
 
 .wdjg-rz-item.bad .wdjg-rz-badge {
     color: var(--wdjg-dev-bad);
+    border-color: rgba(168, 50, 31, 0.4);
 }
 
 .wdjg-rz-item.pending .wdjg-rz-badge {
     color: var(--wdjg-dev-pending);
+    border-color: rgba(154, 59, 38, 0.35);
 }
 
 .wdjg-rz-main {
@@ -153,6 +188,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    color: #2a1a0e;
 }
 
 .wdjg-rz-meta {
@@ -173,7 +209,8 @@
 }
 
 .wdjg-rz-body {
-    padding: 0 10px 10px;
+    padding: 8px 10px 10px;
+    border-top: 1px dashed rgba(91, 61, 34, 0.3);
     display: flex;
     flex-direction: column;
     gap: 6px;

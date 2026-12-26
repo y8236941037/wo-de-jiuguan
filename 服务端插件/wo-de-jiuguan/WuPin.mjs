@@ -39,8 +39,17 @@ const YANG_SHI_WEN_JIAN = '面板样式.json';
 
 const CUN_DANG_TISHI = '请先打开一个聊天存档：在酒馆里选中角色或群聊，打开它的聊天记录，再使用这个面板。';
 
-/** 背板样式默认值（面板样式.json 缺字段时用） */
+/** 背板样式默认值（面板样式.json 缺字段时用）：v0.9.1 起为暖色纸质，与其它面板统一 */
 export const MO_REN_YANG_SHI = {
+    背板颜色: 'transparent',
+    卡片颜色: 'rgba(248, 240, 220, 0.55)',
+    边框颜色: 'rgba(91, 61, 34, 0.4)',
+    强调颜色: '#9a3b26',
+    文字颜色: '#3b2a1a',
+    圆角: 12,
+};
+/** 旧版默认样式（v0.9.0 及以前的金棕底）：六项都没被改过时，视为未自定义，自动换成纸质默认 */
+const JIU_MO_REN_YANG_SHI = {
     背板颜色: '#1a0f08',
     卡片颜色: 'rgba(255, 190, 90, 0.05)',
     边框颜色: 'rgba(226, 170, 74, 0.28)',
@@ -75,9 +84,27 @@ export function wuPinYangShiLuJing(kuoZhan) {
 }
 
 /** 读背板样式：缺的字段用默认值；颜色只放行安全字符，防止 CSS 注入 */
+/** 是否还是旧版金棕默认样式的六项（用户没改过） */
+function shiJiuMoRen(yuan) {
+    if (!yuan || typeof yuan !== 'object') return false;
+    return (
+        YANG_SHI_YANSE_JIE.every((k) => yuan[k] === JIU_MO_REN_YANG_SHI[k]) &&
+        Number(yuan.圆角) === JIU_MO_REN_YANG_SHI.圆角
+    );
+}
+
 export function duYangShi(file) {
     if (!fs.existsSync(file)) xieJson(file, MO_REN_YANG_SHI);
     const yuan = duJson(file, {});
+    // v0.9.1：旧版默认（金棕底）还没被改过时，自动换成暖色纸质默认；改过的不动
+    if (shiJiuMoRen(yuan)) {
+        try {
+            xieJson(file, MO_REN_YANG_SHI);
+        } catch {
+            /* 写不进去就只在内存里用纸质默认 */
+        }
+        return { ...MO_REN_YANG_SHI };
+    }
     const jie = { ...MO_REN_YANG_SHI };
     for (const k of YANG_SHI_YANSE_JIE) {
         const v = typeof yuan[k] === 'string' ? yuan[k].trim() : '';

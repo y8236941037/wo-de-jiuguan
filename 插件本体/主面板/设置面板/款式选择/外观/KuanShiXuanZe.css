@@ -1,6 +1,8 @@
 /* ============================================================
    我的酒馆 · 款式选择视图
    位置：插件本体/主面板/设置面板/款式选择/外观/
+   对应脚本：款式选择/脚本/KuanShiXuanZe.js
+   v0.9.1：暖色纸质——纸卡（米黄双线墨框）、当前款墨红印章标、楷体款名。
    ============================================================ */
 
 .wdjg-ks-list {
@@ -9,58 +11,77 @@
     gap: 10px;
 }
 
+/* 款式纸卡：米黄纸底 + 墨框双线 + 硬阴影 */
 .wdjg-ks-card {
     position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 10px 12px;
+    padding: 11px 13px;
     box-sizing: border-box;
     text-align: left;
     border-radius: 12px;
-    border: 1px solid rgba(140, 200, 220, 0.2);
-    background: rgba(140, 200, 220, 0.04);
-    color: inherit;
+    border: 2px solid rgba(91, 61, 34, 0.55);
+    background: linear-gradient(170deg, #fbf5e6, #f3e8cf);
+    box-shadow: inset 0 0 0 3px rgba(248, 240, 220, 0.55), 0 2px 0 rgba(91, 61, 34, 0.45);
+    color: #3b2a1a;
     font-family: inherit;
     cursor: pointer;
-    transition: border-color 0.16s ease, background 0.16s ease;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease, box-shadow 0.12s ease;
     outline: none;
     -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-ks-card:hover,
 .wdjg-ks-card:focus-visible {
-    border-color: rgba(111, 211, 232, 0.6);
-    background: rgba(140, 200, 220, 0.1);
+    border-color: #9a3b26;
+    background: linear-gradient(170deg, #fffaf0, #f8eed8);
 }
 
+.wdjg-ks-card:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 0 0 3px rgba(248, 240, 220, 0.55), 0 0 0 rgba(91, 61, 34, 0.45);
+}
+
+/* 当前款式：墨红边 + 纸白内发光 */
 .wdjg-ks-card.is-current {
-    border-color: rgba(111, 211, 232, 0.75);
-    background: rgba(140, 200, 220, 0.14);
+    border-color: #9a3b26;
+    background: linear-gradient(170deg, #fffaf0, #f9f0dc);
+    box-shadow: inset 0 0 0 3px rgba(154, 59, 38, 0.12), 0 2px 0 #9a3b26;
 }
 
 .wdjg-ks-card.is-todo {
-    opacity: 0.7;
+    opacity: 0.72;
     cursor: default;
+    border-style: dashed;
 }
 
+.wdjg-ks-card.is-todo:hover {
+    border-color: rgba(91, 61, 34, 0.55);
+    background: linear-gradient(170deg, #fbf5e6, #f3e8cf);
+    transform: none;
+}
+
+/* 缩略参考图：纸条画框 */
 .wdjg-ks-thumb {
-    width: 96px;
-    height: 60px;
+    width: 100px;
+    height: 62px;
     flex: 0 0 auto;
     object-fit: cover;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.3);
-    background: rgba(0, 0, 0, 0.25);
+    border: 1.5px solid #5b3d22;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.4);
+    background: #f8f0dc;
 }
 
 .wdjg-ks-thumb-plain {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #a9e9f7;
+    color: #9a3b26;
     font-size: 22px;
+    background: linear-gradient(170deg, #fdf8ec, #f1e5c8);
 }
 
 .wdjg-ks-text {
@@ -68,28 +89,47 @@
     flex: 1 1 auto;
 }
 
+/* 款名：楷体墨色 */
 .wdjg-ks-name {
-    font-size: 14px;
-    font-weight: 600;
-    color: #e6f1f5;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #2a1a0e;
+    line-height: 1.3;
 }
 
 .wdjg-ks-desc {
     margin-top: 3px;
-    font-size: 11px;
-    line-height: 1.4;
-    color: rgba(205, 225, 235, 0.55);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #6f5638;
 }
 
+/* 状态角标：纸条小签 */
 .wdjg-ks-tag {
     flex: 0 0 auto;
+    align-self: flex-start;
     font-size: 11px;
-    padding: 2px 8px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 2px 9px;
     border-radius: 999px;
-    border: 1px solid rgba(111, 211, 232, 0.4);
-    color: #a9e9f7;
+    border: 1.5px solid rgba(154, 59, 38, 0.55);
+    background: rgba(154, 59, 38, 0.07);
+    color: #9a3b26;
 }
 
+/* 当前款：墨红印章标 */
 .wdjg-ks-card.is-current .wdjg-ks-tag {
-    background: rgba(140, 200, 220, 0.2);
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 1.5px 0 #6e2a1a;
+}
+
+.wdjg-ks-card.is-todo .wdjg-ks-tag {
+    border-color: rgba(91, 61, 34, 0.4);
+    background: rgba(91, 61, 34, 0.08);
+    color: #6f5638;
 }

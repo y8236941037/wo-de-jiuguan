@@ -10,6 +10,10 @@
  *   yingYongKuanShi(win, id)          把款式套到主窗口上：主面板加 className，窗口外壳加 shellClass；
  *                                     win 为 null 时只卸载样式（关闭主窗口时用）
  *
+ * 默认款式：暖色纸质（id: 'nuanse'）。v0.9.1 起全插件统一为暖色纸质，
+ * 原来的「经典金棕」(id: 'default') 已移除；旧设置里还存着 'default' 时，
+ * huoQuKuanShi 找不到就自动回落到默认的暖色纸质。
+ *
  * className：加在 #wdjg-view-main 上（主面板）；shellClass：加在主窗口外壳上（边框 / 标题栏 / 底栏）。
  * status：ready = 已实现，可以切换；todo = 只保存了参考图，还没做，不能切换。
  */
@@ -19,19 +23,9 @@ const NUAN_SE_CSS = new URL('../暖色纸质/外观/NuanSeZhiZhi.css', import.me
 
 export const KUAN_SHI_LIST = [
     {
-        id: 'default',
-        name: '经典金棕',
-        desc: '原来的深棕金边风格',
-        status: 'ready',
-        css: '',
-        className: '',
-        shellClass: '',
-        preview: '',
-    },
-    {
         id: 'nuanse',
         name: '暖色纸质',
-        desc: '米黄纸张 · 墨色边框 · 手绘风图标',
+        desc: '米黄纸纹 · 墨色双线框 · 墨红印章 · 手绘插画（当前统一款式）',
         status: 'ready',
         css: NUAN_SE_CSS,
         className: 'wdjg-skin-nuanse',
@@ -52,7 +46,7 @@ export const KUAN_SHI_LIST = [
 
 const MOREN_KUAN_SHI = KUAN_SHI_LIST[0];
 
-/** 按 id 取款式；没有或未实现时返回默认款式 */
+/** 按 id 取款式；没有或未实现时返回默认款式（暖色纸质） */
 export function huoQuKuanShi(id) {
     return KUAN_SHI_LIST.find((k) => k.id === id && k.status === 'ready') || MOREN_KUAN_SHI;
 }

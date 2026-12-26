@@ -2,41 +2,48 @@
    我的酒馆 · 开发者面板 · 顶层签页内的二级签页样式
    位置：插件本体/主面板/开发者/开发者界面本体脚本/外观/
    由 脚本/ZiTab.js 加载（本插件 / 主酒馆 / 其他插件 的「日志 · 发送内容」切换）
+   v0.9.1：暖色纸质——二级签页为小号纸面胶囊，选中墨红。
    ============================================================ */
 
 .wdjg-dv {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 9px;
     height: 100%;
     min-height: 0;
 }
 
 .wdjg-dv-subtabs {
     display: flex;
-    gap: 4px;
+    gap: 6px;
     flex: 0 0 auto;
 }
 
 .wdjg-dv-subtab {
-    padding: 5px 12px;
+    padding: 5px 14px;
     border-radius: 999px;
-    border: 1px solid transparent;
-    background: none;
-    color: var(--wdjg-dev-dim);
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #6f5638;
     cursor: pointer;
     font: inherit;
-    font-size: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.28);
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .wdjg-dv-subtab:hover {
-    color: var(--wdjg-dev-text);
+    color: #2a1a0e;
+    border-color: #9a3b26;
 }
 
 .wdjg-dv-subtab.active {
-    color: var(--wdjg-dev-accent);
-    border-color: var(--wdjg-dev-border);
-    background: var(--wdjg-dev-card);
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    box-shadow: 0 1.5px 0 #6e2a1a;
 }
 
 .wdjg-dv-sub-body {

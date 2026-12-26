@@ -1,6 +1,7 @@
 /* ============================================================
    字符串提取面板样式（位置：插件本体/主面板/设置面板/字符串提取/外观/）
    由 脚本/ZiFuChuanTiQu.js 在打开面板时加载，关闭时卸载
+   v0.9.1：暖色纸质——纸卡片、楷体墨红小标题、纸面输入框、纸签标签。
    ============================================================ */
 
 .wdjg-zf {
@@ -8,7 +9,7 @@
     flex-direction: column;
     gap: 12px;
     padding: 4px 2px 16px;
-    color: #e6f1f5;
+    color: #3b2a1a;
     font-size: 13px;
 }
 
@@ -20,10 +21,21 @@
     gap: 8px;
 }
 
+/* 面板标题：楷体墨色 + 墨红图标 */
 .wdjg-zf-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #2a1a0e;
+}
+
+.wdjg-zf-title i {
+    color: #9a3b26;
     font-size: 15px;
-    font-weight: 600;
-    color: #a9e9f7;
 }
 
 .wdjg-zf-switch {
@@ -31,39 +43,53 @@
     align-items: center;
     gap: 6px;
     font-size: 12px;
-    opacity: 0.9;
+    color: #6f5638;
     cursor: pointer;
 }
 
+.wdjg-zf-switch input {
+    accent-color: #9a3b26;
+    cursor: pointer;
+}
+
+/* 分区纸卡：米黄纸底 + 墨框双线 */
 .wdjg-zf-sec {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 11px 13px;
     border-radius: 12px;
-    border: 1px solid rgba(111, 211, 232, 0.28);
-    background: rgba(140, 200, 220, 0.05);
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: linear-gradient(170deg, #fbf5e6, #f3e8cf);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.55), 0 2px 0 rgba(91, 61, 34, 0.12);
 }
 
+/* 小标题：墨红竖条 + 楷体 */
 .wdjg-zf-sec-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-weight: 600;
-    color: #a9e9f7;
+    padding-left: 8px;
+    border-left: 3px solid #9a3b26;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #2a1a0e;
 }
 
 .wdjg-zf-note {
     font-size: 12px;
     line-height: 1.6;
-    opacity: 0.75;
+    color: #6f5638;
 }
 
 .wdjg-zf-empty {
     font-size: 12px;
-    opacity: 0.6;
+    color: #6f5638;
     padding: 6px 2px;
+    line-height: 1.6;
 }
 
 .wdjg-zf-chips {
@@ -72,73 +98,92 @@
     gap: 6px;
 }
 
+/* 统计纸签 */
 .wdjg-zf-chip {
-    padding: 2px 9px;
+    padding: 2px 10px;
     border-radius: 999px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.25);
     font-size: 12px;
+    font-weight: 600;
+    color: #4a3520;
 }
 
 .wdjg-zf-tag {
     padding: 1px 7px;
     border-radius: 6px;
     font-size: 11px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
-    opacity: 0.85;
+    border: 1px solid rgba(154, 59, 38, 0.38);
+    background: rgba(154, 59, 38, 0.06);
+    color: #9a3b26;
     white-space: nowrap;
 }
 
 .wdjg-zf-tag.ok {
-    border-color: rgba(143, 214, 148, 0.5);
-    color: #bfe8c3;
+    border-color: rgba(79, 122, 50, 0.5);
+    background: rgba(79, 122, 50, 0.08);
+    color: #4f7a32;
 }
 
 .wdjg-zf-tag.warn {
-    border-color: rgba(111, 211, 232, 0.6);
-    color: #6fd3e8;
+    border-color: rgba(154, 59, 38, 0.6);
+    background: rgba(154, 59, 38, 0.08);
+    color: #9a3b26;
 }
 
+/* 折叠分组：纸条框 */
 .wdjg-zf-group {
-    border-radius: 9px;
-    border: 1px solid rgba(140, 200, 220, 0.25);
-    background: rgba(0, 0, 0, 0.18);
+    border-radius: 10px;
+    border: 1.5px solid rgba(91, 61, 34, 0.35);
+    background: linear-gradient(170deg, #fdf8ec, #f6ecd5);
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.2);
     overflow: hidden;
 }
 
 .wdjg-zf-group > summary {
     cursor: pointer;
-    padding: 7px 10px;
-    font-weight: 600;
+    padding: 8px 11px;
+    font-weight: 700;
+    color: #2a1a0e;
+    border-bottom: 1px dashed rgba(91, 61, 34, 0.25);
+}
+
+.wdjg-zf-group:not([open]) > summary {
+    border-bottom: none;
 }
 
 .wdjg-zf-group > summary span {
     font-weight: 400;
-    opacity: 0.7;
+    color: #6f5638;
     margin-left: 4px;
 }
 
 .wdjg-zf-group > summary em {
     font-style: normal;
     font-weight: 400;
-    opacity: 0.6;
+    color: #6f5638;
 }
 
 .wdjg-zf-items {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 0 10px 10px;
+    padding: 8px 10px 10px;
 }
 
+/* 每条提取内容：米白纸票 + 左侧墨红色条 */
 .wdjg-zf-item {
-    padding: 6px 8px;
+    padding: 7px 9px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.2);
-    border-left: 3px solid rgba(111, 211, 232, 0.5);
+    background: linear-gradient(170deg, #fbf5e6, #f5ebd4);
+    border: 1px solid rgba(91, 61, 34, 0.25);
+    border-left: 3px solid rgba(154, 59, 38, 0.45);
 }
 
 .wdjg-zf-item.open {
-    border-left-color: rgba(111, 211, 232, 0.9);
+    border-left-color: #a8321f;
+    background: linear-gradient(170deg, #fdf3ea, #f8e9d4);
 }
 
 .wdjg-zf-item-head {
@@ -147,16 +192,19 @@
     flex-wrap: wrap;
     gap: 6px;
     font-size: 12px;
-    opacity: 0.85;
+    color: #4a3520;
 }
 
 .wdjg-zf-no {
-    opacity: 0.6;
+    color: #6f5638;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
 }
 
 .wdjg-zf-item-text {
-    margin-top: 4px;
-    line-height: 1.6;
+    margin-top: 5px;
+    line-height: 1.65;
+    color: #2a1a0e;
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -172,81 +220,131 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    padding: 5px 8px;
+    padding: 6px 9px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.2);
+    background: linear-gradient(170deg, #fdf8ec, #f6ecd5);
+    border: 1px solid rgba(91, 61, 34, 0.28);
 }
 
 .wdjg-zf-rule-name {
-    font-weight: 600;
+    font-weight: 700;
+    color: #2a1a0e;
 }
 
 .wdjg-zf-rule code {
     font-size: 12px;
-    opacity: 0.85;
+    color: #6f5638;
+    background: rgba(91, 61, 34, 0.07);
+    padding: 0 4px;
+    border-radius: 4px;
 }
 
 .wdjg-zf-del {
     margin-left: auto;
-    background: none;
-    border: none;
-    color: #ff8a7a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(168, 50, 31, 0.45);
+    background: #fdf8ec;
+    color: #a8321f;
+    font: inherit;
+    font-size: 11px;
     cursor: pointer;
-    padding: 2px 6px;
+    outline: none;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wdjg-zf-del:hover {
+    background: #a8321f;
+    border-color: #7a2414;
+    color: #f8f0dc;
 }
 
 .wdjg-zf-form {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    align-items: center;
 }
 
 .wdjg-zf-form input {
     flex: 1 1 140px;
     min-width: 0;
-    padding: 6px 8px;
+    padding: 6px 9px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.3);
-    background: rgba(0, 0, 0, 0.3);
-    color: #e6f1f5;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
     font: inherit;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.wdjg-zf-form input:focus {
+    border-color: #9a3b26;
+    background: #fffcf4;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
+}
+
+.wdjg-zf-form input::placeholder,
+.wdjg-zf-text::placeholder {
+    color: rgba(111, 86, 56, 0.55);
+}
+
+/* 提示词预览：纸白代码块 */
 .wdjg-zf-pre {
     margin: 0;
-    padding: 8px 10px;
+    padding: 9px 11px;
     max-height: 220px;
     overflow: auto;
     white-space: pre-wrap;
     word-break: break-word;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(140, 200, 220, 0.2);
+    background: #fdf8ec;
+    border: 1.5px solid rgba(91, 61, 34, 0.32);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.08);
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     font-size: 12px;
-    line-height: 1.55;
+    line-height: 1.6;
+    color: #3b2a1a;
 }
 
 .wdjg-zf-label {
     font-size: 12px;
-    opacity: 0.8;
+    color: #6f5638;
+    padding-left: 2px;
 }
 
 .wdjg-zf-text {
     width: 100%;
     box-sizing: border-box;
-    padding: 6px 8px;
+    padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.3);
-    background: rgba(0, 0, 0, 0.3);
-    color: #e6f1f5;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
     font: inherit;
+    line-height: 1.5;
+    outline: none;
     resize: vertical;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wdjg-zf-text:focus {
+    border-color: #9a3b26;
+    background: #fffcf4;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
 }
 
 .wdjg-zf-actions {
     display: flex;
     justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
 }

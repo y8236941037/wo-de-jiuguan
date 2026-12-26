@@ -3,16 +3,17 @@
    位置：插件功能区/故事区/物品/框架面板/
    背板 / 卡片 / 边框 / 强调色 / 文字色 / 圆角 由 面板数据样式/面板样式.json 决定
    （脚本启动时写成下面这些 CSS 变量，改 json 后重新打开面板即生效）
+   v0.9.1：默认配色改为暖色纸质（面板样式.json 同步更新），与其它面板同一套视觉。
    ============================================================ */
 
 .wdjg-wp {
     /* 配色引用公共令牌（公共/外观/GongGongYangShi.css 的 --wdjg-c-*），与主面板一致 */
-    --wdjg-wp-bg: var(--wdjg-c-deep, #0a1116);
-    --wdjg-wp-card: rgba(var(--wdjg-c-line-rgb, 140, 200, 220), 0.05);
-    --wdjg-wp-border: rgba(var(--wdjg-c-accent-rgb, 111, 211, 232), 0.28);
-    --wdjg-wp-accent: var(--wdjg-c-accent, #6fd3e8);
-    --wdjg-wp-text: var(--wdjg-c-text, #e6f1f5);
-    --wdjg-wp-radius: 14px;
+    --wdjg-wp-bg: transparent;
+    --wdjg-wp-card: rgba(248, 240, 220, 0.55);
+    --wdjg-wp-border: rgba(91, 61, 34, 0.4);
+    --wdjg-wp-accent: var(--wdjg-c-accent, #9a3b26);
+    --wdjg-wp-text: var(--wdjg-c-text, #3b2a1a);
+    --wdjg-wp-radius: 12px;
 
     position: relative;
     display: flex;
@@ -27,23 +28,24 @@
     background: var(--wdjg-wp-bg);
 }
 
-/* ---------- 签页标签 ---------- */
+/* ---------- 签页标签：纸面签页条，选中为墨红印章 ---------- */
 .wdjg-wp-tabs {
     display: flex;
-    gap: 6px;
+    gap: 4px;
     flex: 0 0 auto;
     overflow-x: auto;
     padding: 4px;
-    border-radius: var(--wdjg-wp-radius);
-    border: 1px solid var(--wdjg-wp-border);
-    background: var(--wdjg-wp-card);
+    border-radius: 12px;
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    background: linear-gradient(180deg, #f4e9d1, #ecddbd);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.12);
     scrollbar-width: thin;
 }
 
 .wdjg-wp-tabs-empty {
     padding: 6px 10px;
     font-size: 12px;
-    opacity: 0.6;
+    color: #6f5638;
 }
 
 .wdjg-wp-tab {
@@ -52,19 +54,19 @@
     align-items: center;
     gap: 6px;
     height: 32px;
-    padding: 0 10px;
-    border: 1px solid transparent;
+    padding: 0 12px;
+    border: 1.5px solid transparent;
     border-radius: 9px;
     background: transparent;
-    color: var(--wdjg-wp-text);
-    opacity: 0.65;
+    color: #6f5638;
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
     white-space: nowrap;
     cursor: pointer;
     outline: none;
-    transition: background 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -79,20 +81,29 @@
     font-size: 11px;
     line-height: 18px;
     text-align: center;
-    background: rgba(140, 200, 220, 0.12);
-    color: var(--wdjg-wp-accent);
+    background: rgba(91, 61, 34, 0.1);
+    color: #9a3b26;
 }
 
 .wdjg-wp-tab:hover {
-    opacity: 1;
-    background: rgba(140, 200, 220, 0.1);
+    color: #2a1a0e;
+    background: rgba(248, 240, 220, 0.85);
 }
 
 .wdjg-wp-tab.active {
-    opacity: 1;
-    border-color: var(--wdjg-wp-accent);
-    background: rgba(140, 200, 220, 0.16);
-    box-shadow: 0 0 0 1px rgba(140, 200, 220, 0.12) inset;
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    box-shadow: inset 0 0 0 1px rgba(248, 240, 220, 0.25), 0 2px 0 rgba(110, 42, 26, 0.55);
+}
+
+.wdjg-wp-tab.active i,
+.wdjg-wp-tab.active b {
+    color: #f8f0dc;
+}
+
+.wdjg-wp-tab.active b {
+    background: rgba(248, 240, 220, 0.2);
 }
 
 /* ---------- 工具栏 ---------- */
@@ -106,9 +117,10 @@
 
 .wdjg-wp-count {
     font-size: 12px;
-    opacity: 0.6;
+    color: #6f5638;
 }
 
+/* 纸按钮 */
 .wdjg-wp-btn {
     display: inline-flex;
     align-items: center;
@@ -116,44 +128,64 @@
     gap: 6px;
     height: 30px;
     padding: 0 12px;
-    border-radius: 9px;
-    border: 1px solid var(--wdjg-wp-border);
-    background: transparent;
-    color: var(--wdjg-wp-text);
+    border-radius: 8px;
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 600;
+    letter-spacing: 0.5px;
     white-space: nowrap;
     cursor: pointer;
     outline: none;
-    transition: background 0.16s ease, border-color 0.16s ease;
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.5);
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease,
+        transform 0.1s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-wp-btn:hover {
-    background: rgba(140, 200, 220, 0.1);
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: #9a3b26;
+    box-shadow: 0 1.5px 0 #6e2a1a;
+}
+
+.wdjg-wp-btn:active {
+    transform: translateY(1px);
+    box-shadow: none;
 }
 
 .wdjg-wp-btn.primary {
-    border-color: var(--wdjg-wp-accent);
-    background: var(--wdjg-wp-accent);
-    color: #0a1116;
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    box-shadow: 0 1.5px 0 #6e2a1a;
 }
 
 .wdjg-wp-btn.primary:hover {
-    filter: brightness(1.08);
+    background: linear-gradient(180deg, #b84c2e, #a94428);
+    color: #f8f0dc;
 }
 
 .wdjg-wp-btn.danger {
-    border-color: rgba(230, 90, 70, 0.7);
-    background: rgba(230, 90, 70, 0.18);
-    color: #ffd6cc;
+    border-color: rgba(168, 50, 31, 0.65);
+    background: linear-gradient(180deg, #fdf2ea, #f6e2d6);
+    color: #8a2a18;
+}
+
+.wdjg-wp-btn.danger:hover {
+    background: #a8321f;
+    border-color: #7a2414;
+    color: #f8f0dc;
+    box-shadow: 0 1.5px 0 #7a2414;
 }
 
 .wdjg-wp-btn.small {
     height: 26px;
     padding: 0 9px;
-    font-size: 11px;
+    font-size: 11.5px;
 }
 
 .wdjg-wp-btn:disabled {
@@ -177,20 +209,29 @@
 }
 
 .wdjg-wp-list::-webkit-scrollbar-thumb {
-    background: rgba(111, 211, 232, 0.3);
+    background: rgba(91, 61, 34, 0.38);
     border-radius: 3px;
 }
 
+/* 物品卡：米白纸条 + 墨线双框 */
 .wdjg-wp-item {
     flex: 0 0 auto;
     border-radius: var(--wdjg-wp-radius);
-    border: 1px solid var(--wdjg-wp-border);
-    background: var(--wdjg-wp-card);
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: linear-gradient(170deg, #fbf5e6, #f2e7ce);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.65), 0 2px 0 rgba(91, 61, 34, 0.12);
     overflow: hidden;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.wdjg-wp-item:hover {
+    border-color: rgba(154, 59, 38, 0.55);
 }
 
 .wdjg-wp-item.open {
-    border-color: var(--wdjg-wp-accent);
+    border-color: #9a3b26;
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.7), 0 2px 0 rgba(110, 42, 26, 0.28),
+        0 0 0 2px rgba(154, 59, 38, 0.12);
 }
 
 .wdjg-wp-item-head {
@@ -201,15 +242,16 @@
     padding: 11px 12px;
     border: 0;
     background: transparent;
-    color: var(--wdjg-wp-text);
+    color: #2a1a0e;
     font-family: inherit;
     text-align: left;
     cursor: pointer;
     outline: none;
+    transition: background 0.15s ease;
 }
 
 .wdjg-wp-item-head:hover {
-    background: rgba(140, 200, 220, 0.05);
+    background: rgba(255, 252, 242, 0.55);
 }
 
 .wdjg-wp-item-name {
@@ -218,20 +260,23 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #2a1a0e;
 }
 
 .wdjg-wp-qty {
     flex: 0 0 auto;
     font-size: 12px;
-    color: var(--wdjg-wp-accent);
+    font-weight: 600;
+    color: #9a3b26;
 }
 
 .wdjg-wp-chev {
     flex: 0 0 auto;
     font-size: 11px;
-    opacity: 0.55;
+    color: #8a7558;
 }
 
 .wdjg-wp-item-body {
@@ -239,18 +284,21 @@
     flex-direction: column;
     gap: 10px;
     padding: 0 12px 12px;
+    border-top: 1px dashed rgba(91, 61, 34, 0.3);
+    padding-top: 10px;
 }
 
 .wdjg-wp-desc {
     margin: 0;
     font-size: 13px;
-    line-height: 1.6;
+    line-height: 1.65;
+    color: #4a3520;
     white-space: pre-wrap;
     word-break: break-word;
 }
 
 .wdjg-wp-desc .muted {
-    opacity: 0.5;
+    color: #8a7558;
 }
 
 .wdjg-wp-attrs {
@@ -264,20 +312,21 @@
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    padding: 6px 8px;
+    padding: 6px 9px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.18);
+    background: rgba(253, 248, 236, 0.8);
+    border: 1px solid rgba(91, 61, 34, 0.22);
     font-size: 12px;
 }
 
 .wdjg-wp-attrs dt {
-    opacity: 0.65;
+    color: #6f5638;
 }
 
 .wdjg-wp-attrs dd {
     margin: 0;
-    font-weight: 600;
-    color: var(--wdjg-wp-accent);
+    font-weight: 700;
+    color: #9a3b26;
     word-break: break-word;
     text-align: right;
 }
@@ -299,12 +348,12 @@
     gap: 8px;
     padding: 16px;
     text-align: center;
-    opacity: 0.85;
+    color: #6f5638;
 }
 
 .wdjg-wp-empty > i {
-    font-size: 28px;
-    color: rgba(111, 211, 232, 0.45);
+    font-size: 30px;
+    color: rgba(154, 59, 38, 0.45);
 }
 
 .wdjg-wp-empty p {
@@ -315,14 +364,14 @@
 .wdjg-wp-hint {
     font-size: 12px !important;
     line-height: 1.7;
-    opacity: 0.6;
+    color: #8a7558;
 }
 
 .wdjg-wp-empty-actions {
     margin-top: 6px;
 }
 
-/* ---------- 编辑表单（盖在列表上） ---------- */
+/* ---------- 编辑表单（盖在列表上）：纸质弹窗 ---------- */
 .wdjg-wp-form-host:empty {
     display: none;
 }
@@ -332,7 +381,7 @@
     inset: 0;
     z-index: 5;
     display: flex;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(43, 27, 12, 0.5);
     backdrop-filter: blur(2px);
     padding: 16px;
     box-sizing: border-box;
@@ -346,18 +395,32 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 16px;
+    padding: 16px 18px;
     box-sizing: border-box;
-    border-radius: var(--wdjg-wp-radius);
-    border: 1px solid var(--wdjg-wp-border);
-    background: var(--wdjg-wp-bg);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+    border-radius: 14px;
+    border: 2px solid #5b3d22;
+    background: linear-gradient(170deg, #fbf5e6, #f1e4c6);
+    box-shadow: inset 0 0 0 3px #f8f0dc, inset 0 0 0 4px rgba(91, 61, 34, 0.22),
+        0 16px 40px rgba(20, 12, 4, 0.45);
 }
 
 .wdjg-wp-form-title {
-    font-size: 15px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 17px;
     font-weight: 700;
-    color: var(--wdjg-wp-accent);
+    letter-spacing: 2px;
+    color: #2a1a0e;
+}
+
+.wdjg-wp-form-title::before {
+    content: "";
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    background: #9a3b26;
 }
 
 .wdjg-wp-field {
@@ -368,26 +431,36 @@
 }
 
 .wdjg-wp-field > span {
-    opacity: 0.75;
+    color: #6f5638;
+    font-weight: 600;
 }
 
 .wdjg-wp input,
 .wdjg-wp textarea {
     width: 100%;
     box-sizing: border-box;
-    padding: 7px 9px;
+    padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid var(--wdjg-wp-border);
-    background: rgba(0, 0, 0, 0.25);
-    color: var(--wdjg-wp-text);
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
     font-family: inherit;
     font-size: 13px;
     outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wdjg-wp input::placeholder,
+.wdjg-wp textarea::placeholder {
+    color: rgba(111, 86, 56, 0.55);
 }
 
 .wdjg-wp input:focus,
 .wdjg-wp textarea:focus {
-    border-color: var(--wdjg-wp-accent);
+    border-color: #9a3b26;
+    background: #fffcf4;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
 }
 
 .wdjg-wp textarea {
@@ -400,7 +473,8 @@
     align-items: center;
     justify-content: space-between;
     font-size: 12px;
-    opacity: 0.8;
+    color: #6f5638;
+    font-weight: 600;
 }
 
 .wdjg-wp-attr-rows {
@@ -420,16 +494,17 @@
     width: 28px;
     height: 28px;
     border-radius: 8px;
-    border: 1px solid var(--wdjg-wp-border);
-    background: transparent;
-    color: var(--wdjg-wp-text);
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    color: #6f5638;
     cursor: pointer;
     font-size: 12px;
 }
 
 .wdjg-wp-icon:hover {
-    border-color: rgba(230, 90, 70, 0.7);
-    color: #ffd6cc;
+    border-color: #7a2414;
+    background: #a8321f;
+    color: #f8f0dc;
 }
 
 .wdjg-wp-form-actions {
