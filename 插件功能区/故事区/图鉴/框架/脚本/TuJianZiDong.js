@@ -3,7 +3,8 @@
  *
  * 常驻系统：酒馆加载时由 插件本体/ZhuRuKou.js 调用 anZhuangTuJian() 挂上事件，之后不依赖面板是否打开。
  * 触发时机（都做了防抖，不会每条消息都重扫）：
- *   · 切换聊天（新存档）：完整识别 = 聊天 + 正在使用的世界书 + 聊天补全预设
+ *   · 开局扫描（设置 tuJian.kaiJuSaoMiao，默认开）：插件加载时，以及切换到新存档时，
+ *     若这份存档本局还没扫过 → 完整识别 = 聊天 + 正在使用的世界书 + 聊天补全预设；同一存档只扫一次
  *   · 收到 / 发出 / 重新渲染 / 编辑 / 切换候选消息：只识别聊天（世界书和预设不重新读）
  *   · 面板里点「立即扫描」：完整识别
  * 同一存档第一次识别一定是完整的；之后同一份内容不会重复发给服务端。
@@ -60,9 +61,10 @@ let zhuangTai = { cunDang: '', zhengZai: false, zuiHou: 0, cuo: '', xinZeng: 0, 
 
 export function huoQuTuJianSheZhi(getSettings) {
     const s = getSettings?.();
-    if (!s) return { ziDongShiBie: true };
+    if (!s) return { ziDongShiBie: true, kaiJuSaoMiao: true };
     if (!s.tuJian || typeof s.tuJian !== 'object') s.tuJian = {};
     if (typeof s.tuJian.ziDongShiBie !== 'boolean') s.tuJian.ziDongShiBie = true;
+    if (typeof s.tuJian.kaiJuSaoMiao !== 'boolean') s.tuJian.kaiJuSaoMiao = true;
     return s.tuJian;
 }
 
@@ -109,10 +111,12 @@ export function anZhuangTuJian(getContext, getSettings) {
     const et = c.eventTypes || {};
     const ming = (k) => et[k] || SHI_JIAN_ZI[k];
 
-    es.on(ming('CHAT_CHANGED'), () => anPai('full', QIE_HUAN_YAN_CHI));
+    es.on(ming('CHAT_CHANGED'), () => anPai('open', QIE_HUAN_YAN_CHI));
     for (const k of LIAO_TIAN_SHI_JIAN) {
         es.on(ming(k), () => anPai('chat', LIAO_TIAN_YAN_CHI));
     }
+    // 插件加载时：如果已经打开了存档，也做一次开局扫描
+    if (huoQuDangQianCunDang(getContext)) anPai('open', QIE_HUAN_YAN_CHI);
     return true;
 }
 
@@ -120,10 +124,15 @@ function kaiQiZiDong() {
     return huoQuTuJianSheZhi(getSettingsFn).ziDongShiBie !== false;
 }
 
+function kaiJuSaoMiao() {
+    return huoQuTuJianSheZhi(getSettingsFn).kaiJuSaoMiao !== false;
+}
+
 /** 防抖排期：full 覆盖 chat */
 function anPai(mode, yanChi) {
     if (!kaiQiZiDong()) return;
-    daiBanMoShi = daiBanMoShi === 'full' || mode === 'full' ? 'full' : 'chat';
+    if (mode === 'open' && !kaiJuSaoMiao()) return;
+    daiBanMoShi = daiBanMoShi === 'full' || mode === 'full' ? 'full' : daiBanMoShi === 'open' || mode === 'open' ? 'open' : 'chat';
     if (dingShiQi) clearTimeout(dingShiQi);
     dingShiQi = setTimeout(() => {
         dingShiQi = null;
@@ -140,7 +149,7 @@ export function zhiXingSaoMiao({ shouDong = true } = {}) {
 
 async function zhiXing({ mode, shouDong = false }) {
     if (zhengZai) {
-        chongPao = chongPao === 'full' || mode === 'full' ? 'full' : 'chat';
+        chongPao = chongPao === 'full' || mode === 'full' ? 'full' : chongPao === 'open' || mode === 'open' ? 'open' : 'chat';
         return { ok: true, paiDui: true };
     }
 
@@ -150,6 +159,10 @@ async function zhiXing({ mode, shouDong = false }) {
         tongZhi();
         return { ok: false, cuo: CUN_DANG_TISHI };
     }
+    // 开局扫描：这份存档本局已经扫过，就什么也不做（不重复读世界书和预设）
+    if (mode === 'open' && yiWanZheng.has(cun.jian)) return { ok: true, yiSao: true };
+    // 「开局」的完整识别与手动完整识别一样，只读一次；之后的聊天消息只识别聊天
+    if (mode === 'open') mode = 'full';
 
     zhengZai = true;
     zhuangTai = { ...zhuangTai, cunDang: cun.jian, zhengZai: true, cuo: '' };

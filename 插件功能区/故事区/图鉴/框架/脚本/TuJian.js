@@ -4,7 +4,7 @@
  *
  * 由主窗口的「世界图鉴」卡片打开（ZhuTi.js 动态加载，关闭主窗口即销毁）。
  * 面板只负责「看」：识别和归档在 TuJianZiDong.js 里常驻运行，面板关着也在工作。
- *   · 顶部：当前存档、自动识别开关、立即扫描、上次识别状态
+ *   · 顶部：当前存档、自动识别 / 开局扫描开关、扫描本局按钮（弹出扫描框架）、上次识别状态
  *   · 页签：物品 / 角色 / 技能（数量来自服务端）
  *   · 列表：可搜索；点一条看详情（内容、来源、首次出现），可以删除这一条
  *
@@ -24,6 +24,7 @@ import {
     dingYueTuJian,
     zhiXingSaoMiao,
 } from './TuJianZiDong.js';
+import { qingQiuAPIFangAn, zhiXingAITiQu } from './TuJianTiQu.js';
 
 const CSS_URL = new URL('../面板/TuJian.css', import.meta.url).href;
 const LIE_BIAO_ZUI_DUO = 500; // 列表最多显示多少条（服务端最多 1000 条，这里再限一下）
@@ -66,11 +67,15 @@ export function mountTuJian(container, ctx = {}) {
                 <div class="wdjg-tj-cun" data-role="cun"></div>
             </div>
             <div class="wdjg-tj-bar">
-                <label class="wdjg-tj-switch" title="打开后，聊天、世界书、预设里带标记的内容会自动归档">
+                <label class="wdjg-tj-switch" title="打开后，聊天消息会自动识别归档">
                     <input type="checkbox" data-role="auto" /> 自动识别
                 </label>
-                <button type="button" class="wdjg-btn" data-act="scan"><i class="fa-solid fa-rotate"></i> 立即扫描</button>
+                <label class="wdjg-tj-switch" title="插件加载或切换存档时，若本局还没扫过这份存档，自动扫描一次">
+                    <input type="checkbox" data-role="kaiju" /> 开局扫描
+                </label>
+                <button type="button" class="wdjg-btn" data-act="scan"><i class="fa-solid fa-rotate"></i> 扫描本局</button>
             </div>
+            <div class="wdjg-tj-dlg" data-role="dlg" hidden></div>
             <div class="wdjg-tj-status" data-role="status"></div>
             <div class="wdjg-tj-tabs" data-role="tabs"></div>
             <div class="wdjg-tj-search"><input type="search" data-role="kw" placeholder="搜索名称或分类" /></div>
@@ -80,6 +85,10 @@ export function mountTuJian(container, ctx = {}) {
 
     const cunEl = container.querySelector('[data-role="cun"]');
     const autoEl = container.querySelector('[data-role="auto"]');
+    const kaiJuEl = container.querySelector('[data-role="kaiju"]');
+    const dlgEl = container.querySelector('[data-role="dlg"]');
+    let dlgAbort = null;
+    let dlgOpen = false;
     const statusEl = container.querySelector('[data-role="status"]');
     const tabsEl = container.querySelector('[data-role="tabs"]');
     const kwEl = container.querySelector('[data-role="kw"]');
@@ -98,7 +107,9 @@ export function mountTuJian(container, ctx = {}) {
     function renderHead() {
         const cun = curCun();
         cunEl.textContent = cun ? `当前存档：${cun.ming}` : '还没有打开聊天存档';
-        autoEl.checked = huoQuTuJianSheZhi(ctx.getSettings).ziDongShiBie !== false;
+        const sz = huoQuTuJianSheZhi(ctx.getSettings);
+        autoEl.checked = sz.ziDongShiBie !== false;
+        kaiJuEl.checked = sz.kaiJuSaoMiao !== false;
     }
 
     function renderStatus() {
@@ -106,7 +117,7 @@ export function mountTuJian(container, ctx = {}) {
         const parts = [];
         if (z.zhengZai) parts.push('正在识别…');
         else if (z.zuiHou) parts.push(`上次识别 ${shiJianWenZi(z.zuiHou)}：新增 ${z.xinZeng} 条，更新 ${z.gengXin} 条`);
-        else parts.push('还没有识别过。打开聊天或发一条消息后会自动识别，也可以点「立即扫描」。');
+        else parts.push('还没有识别过。打开聊天或发一条消息后会自动识别，也可以点「扫描本局」。');
         if (cuo) parts.push('⚠ ' + cuo);
         statusEl.textContent = parts.join('　');
         scanBtn.disabled = !!z.zhengZai;
@@ -248,8 +259,136 @@ export function mountTuJian(container, ctx = {}) {
         } else if (b.dataset.act === 'del' && xiangQing) {
             deleteCurrent();
         } else if (b.dataset.act === 'scan') {
+            openScanDialog();
+        } else if (b.dataset.act === 'dlg-close') {
+            closeScanDialog();
+        } else if (b.dataset.act === 'dlg-rule') {
+            closeScanDialog();
             scanNow();
+        } else if (b.dataset.act === 'dlg-ai') {
+            runAI();
+        } else if (b.dataset.act === 'dlg-cancel') {
+            if (dlgAbort) dlgAbort.abort();
         }
+    }
+
+    /* ---------------- 扫描框架 ---------------- */
+
+    let apiList = null; // 语言 API 库（打开框架时读一次）
+
+    async function openScanDialog() {
+        dlgOpen = true;
+        dlgEl.hidden = false;
+        dlgEl.innerHTML = `
+            <div class="wdjg-tj-dlg-box">
+                <div class="wdjg-tj-dlg-title"><i class="fa-solid fa-wand-magic-sparkles"></i> 扫描本局</div>
+                <div class="wdjg-tj-dlg-sub">用语言 API 提取物品、角色、技能，并整理进图鉴。</div>
+                <div class="wdjg-tj-dlg-h">1. 选择 API（来自「语言 API 库」）</div>
+                <div class="wdjg-tj-dlg-api" data-role="apis"><div class="wdjg-tj-empty">正在读取…</div></div>
+                <div class="wdjg-tj-dlg-h">2. 发送哪些材料</div>
+                <label class="wdjg-tj-chk"><input type="checkbox" data-role="m-liao" checked /> 当前聊天记录（最近的部分）</label>
+                <label class="wdjg-tj-chk"><input type="checkbox" data-role="m-wi" /> 正在使用的世界书</label>
+                <label class="wdjg-tj-chk"><input type="checkbox" data-role="m-yu" /> 聊天补全预设（带上预设里的提示词）</label>
+                <div class="wdjg-tj-dlg-prog" data-role="prog"></div>
+                <div class="wdjg-tj-actions">
+                    <button type="button" class="wdjg-btn" data-act="dlg-ai" data-role="go-ai"><i class="fa-solid fa-robot"></i> 用 API 提取</button>
+                    <button type="button" class="wdjg-btn" data-act="dlg-cancel" data-role="go-cancel" hidden>取消提取</button>
+                    <button type="button" class="wdjg-btn" data-act="dlg-rule"><i class="fa-solid fa-rotate"></i> 只做规则识别</button>
+                    <button type="button" class="wdjg-btn" data-act="dlg-close">关闭</button>
+                </div>
+            </div>`;
+        renderApis();
+        if (!apiList) {
+            try {
+                apiList = await qingQiuAPIFangAn();
+            } catch (err) {
+                apiList = [];
+                setProg('读取 API 库失败：' + (err?.message || err));
+            }
+            if (dlgOpen) renderApis();
+        }
+    }
+
+    function renderApis() {
+        const box = dlgEl.querySelector('[data-role="apis"]');
+        if (!box || !apiList) return;
+        if (!apiList.length) {
+            box.innerHTML = '<div class="wdjg-tj-empty">还没有保存的语言 API。请到「设置 → API 设置 → 语言 API」里保存一个。</div>';
+            return;
+        }
+        const keep = box.dataset.pick || '0';
+        box.innerHTML = apiList
+            .map(
+                (a, i) => `
+            <label class="wdjg-tj-api"><input type="radio" name="wdjg-api" value="${i}" ${String(i) === keep ? 'checked' : ''} />
+                <span class="wdjg-tj-api-name">${esc(a.mingCheng)}</span>
+                <span class="wdjg-tj-api-meta">${esc(a.moXing || '未填模型')}</span>
+            </label>`
+            )
+            .join('');
+        box.dataset.pick = keep;
+        box.onchange = (e) => {
+            if (e.target.name === 'wdjg-api') box.dataset.pick = e.target.value;
+        };
+    }
+
+    function setProg(t) {
+        const el = dlgEl.querySelector('[data-role="prog"]');
+        if (el) el.textContent = t || '';
+    }
+
+    function setBusy(busy) {
+        const go = dlgEl.querySelector('[data-role="go-ai"]');
+        const cancel = dlgEl.querySelector('[data-role="go-cancel"]');
+        if (go) go.disabled = busy;
+        if (cancel) cancel.hidden = !busy;
+        scanBtn.disabled = busy || !!huoQuTuJianZhuangTai().zhengZai;
+    }
+
+    async function runAI() {
+        if (dlgAbort) return;
+        const box = dlgEl.querySelector('[data-role="apis"]');
+        const idx = Number(box?.dataset.pick);
+        const plan = apiList && apiList[idx];
+        if (!plan) {
+            setProg('请先选择一个 API。若列表为空，请先到语言 API 设置里保存一个。');
+            return;
+        }
+        const laiYuan = {
+            liaoTian: !!dlgEl.querySelector('[data-role="m-liao"]').checked,
+            shiJieShu: !!dlgEl.querySelector('[data-role="m-wi"]').checked,
+            yuSe: !!dlgEl.querySelector('[data-role="m-yu"]').checked,
+        };
+        dlgAbort = new AbortController();
+        setBusy(true);
+        setProg(`正在用「${plan.mingCheng}」提取，可能需要几十秒…`);
+        try {
+            const r = await zhiXingAITiQu({
+                plan,
+                laiYuan,
+                getContext: ctx.getContext,
+                getSettings: ctx.getSettings,
+                signal: dlgAbort.signal,
+            });
+            if (destroyed) return;
+            const msg = `提取完成：识别 ${r.shiBie} 条，新增 ${r.xinZeng}，更新 ${r.gengXin}，未变 ${r.weiBian}`;
+            setProg(msg + (r.caiLiao.jieDuan ? '（材料超过上限，只用了最近的部分）' : ''));
+            toast(msg);
+            reload();
+        } catch (err) {
+            if (destroyed) return;
+            setProg(String(err?.message || err));
+        } finally {
+            dlgAbort = null;
+            if (!destroyed) setBusy(false);
+        }
+    }
+
+    function closeScanDialog() {
+        if (dlgAbort) dlgAbort.abort();
+        dlgOpen = false;
+        dlgEl.hidden = true;
+        dlgEl.innerHTML = '';
     }
 
     async function deleteCurrent() {
@@ -288,6 +427,10 @@ export function mountTuJian(container, ctx = {}) {
             huoQuTuJianSheZhi(ctx.getSettings).ziDongShiBie = !!autoEl.checked;
             ctx.persist?.();
             toast(autoEl.checked ? '已开启自动识别' : '已关闭自动识别（仍可手动扫描）');
+        } else if (e.target === kaiJuEl) {
+            huoQuTuJianSheZhi(ctx.getSettings).kaiJuSaoMiao = !!kaiJuEl.checked;
+            ctx.persist?.();
+            toast(kaiJuEl.checked ? '已开启开局扫描' : '已关闭开局扫描');
         }
     }
 
@@ -316,6 +459,7 @@ export function mountTuJian(container, ctx = {}) {
         destroy() {
             if (destroyed) return;
             destroyed = true;
+            if (dlgAbort) dlgAbort.abort();
             unsub();
             if (reloadTimer) clearTimeout(reloadTimer);
             container.removeEventListener('click', onClick);
