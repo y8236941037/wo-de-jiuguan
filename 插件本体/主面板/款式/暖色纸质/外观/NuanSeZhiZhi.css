@@ -1,47 +1,76 @@
 /* ============================================================
    我的酒馆 · 款式：暖色纸质（只作用于主面板，挂在 #wdjg-view-main 上的 .wdjg-skin-nuanse）
    位置：插件本体/主面板/款式/暖色纸质/外观/
-   参考图：../参考图/风格二-暖色纸质.png
+   素材：../素材/（纸纹背景 + 七张手绘插画，插画已去掉米白底）
+   参考：../参考图/风格二-暖色纸质.png
+   v0.8.1：便当格版面（12 列）、手绘插画代替图标、纸纹背景与双线内框。
    ============================================================ */
 
 .wdjg-skin-nuanse {
     --nz-paper: #f1e6cc;
-    --nz-paper-deep: #e6d5ae;
+    --nz-paper-deep: #e4d1a6;
     --nz-ink: #3b2a1a;
-    --nz-ink-soft: #7a6246;
-    --nz-line: #6b4a2b;
+    --nz-ink-soft: #6f5638;
+    --nz-line: #5b3d22;
     --nz-seal: #9a3b26;
     --nz-serif: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
     background:
-        radial-gradient(circle at 12% 8%, rgba(255, 252, 235, 0.55), transparent 42%),
-        radial-gradient(circle at 92% 96%, rgba(150, 110, 60, 0.12), transparent 40%),
-        var(--nz-paper);
+        linear-gradient(rgba(241, 230, 204, 0.86), rgba(241, 230, 204, 0.86)),
+        url("../素材/纸纹.jpg");
+    background-size: auto, 256px 256px;
     border-radius: 0;
+    /* 双线内框：像装裱过的纸 */
+    box-shadow: inset 0 0 0 2px var(--nz-line), inset 0 0 0 5px var(--nz-paper),
+        inset 0 0 0 6px rgba(91, 61, 34, 0.35);
 }
 
 .wdjg-skin-nuanse .wdjg-body {
     color: var(--nz-ink);
+    padding: 22px 24px 18px;
 }
 
-/* 卡片：米黄纸、墨色双线边框，像贴在手账上的纸条 */
+/* ---------- 版面：12 列便当格（窄窗口在下面改成单列） ---------- */
+.wdjg-skin-nuanse .wdjg-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: minmax(118px, auto);
+    gap: 14px;
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="characters"] { grid-column: span 6; min-height: 176px; }
+.wdjg-skin-nuanse .wdjg-card[data-section="worldbook"]  { grid-column: span 3; }
+.wdjg-skin-nuanse .wdjg-card[data-section="items"]      { grid-column: span 3; }
+.wdjg-skin-nuanse .wdjg-card[data-section="tujian"]     { grid-column: span 4; }
+.wdjg-skin-nuanse .wdjg-card[data-section="commands"]   { grid-column: span 4; }
+.wdjg-skin-nuanse .wdjg-card[data-section="theme"]      { grid-column: span 4; }
+.wdjg-skin-nuanse .wdjg-card[data-section="dev"]        { grid-column: 3 / span 8; min-height: 112px; }
+
+/* ---------- 卡片：米黄纸条，墨色双线边框 ---------- */
 .wdjg-skin-nuanse .wdjg-card {
-    background: linear-gradient(170deg, #f7eed8, var(--nz-paper-deep));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 16px 18px 14px;
+    background: linear-gradient(170deg, #f8f0dc, var(--nz-paper-deep));
     border: 2px solid var(--nz-line);
-    border-radius: 12px;
-    box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 4px rgba(107, 74, 43, 0.28),
-        0 3px 0 rgba(107, 74, 43, 0.22);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 4px rgba(91, 61, 34, 0.25),
+        0 3px 0 rgba(91, 61, 34, 0.25);
+    overflow: hidden;
 }
 
 .wdjg-skin-nuanse .wdjg-card::before {
-    background: linear-gradient(90deg, transparent, var(--nz-seal), transparent);
+    display: none;
 }
 
 .wdjg-skin-nuanse .wdjg-card:hover {
-    background: linear-gradient(170deg, #fbf4e2, #ecdcb8);
+    background: linear-gradient(170deg, #fbf5e6, #ecdcb2);
     border-color: var(--nz-seal);
     transform: translateY(-2px);
     box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 4px rgba(154, 59, 38, 0.3),
-        0 6px 0 rgba(107, 74, 43, 0.25);
+        0 6px 0 rgba(91, 61, 34, 0.25);
 }
 
 .wdjg-skin-nuanse .wdjg-card:focus-visible {
@@ -49,42 +78,120 @@
     box-shadow: 0 0 0 3px rgba(154, 59, 38, 0.35);
 }
 
-/* 图标：印章式的方框，颜色统一为墨红 */
+.wdjg-skin-nuanse .wdjg-card-arrow {
+    display: none;
+}
+
+/* ---------- 插画：去掉图标框，直接用手绘图（每张卡一个） ---------- */
 .wdjg-skin-nuanse .wdjg-card-icon {
-    width: 42px;
-    height: 42px;
-    background: #efe2c2;
-    border: 1.5px solid var(--nz-line);
-    border-radius: 8px;
-    color: var(--nz-seal);
-    font-size: 17px;
+    width: 76px;
+    height: 76px;
+    flex: 0 0 auto;
+    background: no-repeat center / contain;
+    border: none;
+    border-radius: 0;
+    background-color: transparent;
+    color: transparent;
+    transition: transform 0.2s ease;
+}
+
+.wdjg-skin-nuanse .wdjg-card-icon i {
+    display: none;
 }
 
 .wdjg-skin-nuanse .wdjg-card:hover .wdjg-card-icon {
-    background: #f7eed8;
-    transform: rotate(-4deg) scale(1.04);
+    background-color: transparent;
+    transform: scale(1.05) rotate(-2deg);
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="characters"] .wdjg-card-icon {
+    background-image: url("../素材/角色库.png");
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    width: 170px;
+    height: 170px;
+    transform: translateY(-50%);
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="characters"]:hover .wdjg-card-icon {
+    transform: translateY(-50%) scale(1.03);
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="characters"] .wdjg-card-text {
+    padding-right: 150px;
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="worldbook"] .wdjg-card-icon { background-image: url("../素材/世界书.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="items"]     .wdjg-card-icon { background-image: url("../素材/物品.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="tujian"]    .wdjg-card-icon { background-image: url("../素材/世界图鉴.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="commands"]  .wdjg-card-icon { background-image: url("../素材/快捷指令.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="theme"]     .wdjg-card-icon { background-image: url("../素材/外观设置.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="dev"]       .wdjg-card-icon { background-image: url("../素材/开发者.png"); }
+
+/* 开发者卡：插画在左，文字在右，横向排 */
+.wdjg-skin-nuanse .wdjg-card[data-section="dev"] {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="dev"] .wdjg-card-icon {
+    width: 64px;
+    height: 64px;
+}
+
+/* ---------- 文字：楷体系 + 墨色 ---------- */
+.wdjg-skin-nuanse .wdjg-card-text {
+    min-width: 0;
+    width: 100%;
 }
 
 .wdjg-skin-nuanse .wdjg-card-title {
     font-family: var(--nz-serif);
-    font-size: 16px;
+    font-size: 19px;
     font-weight: 700;
     color: var(--nz-ink);
-    letter-spacing: 1px;
+    letter-spacing: 3px;
+    line-height: 1.2;
 }
 
 .wdjg-skin-nuanse .wdjg-card-desc {
+    margin-top: 6px;
     font-family: var(--nz-serif);
     font-size: 12px;
     color: var(--nz-ink-soft);
+    -webkit-line-clamp: 2;
 }
 
-.wdjg-skin-nuanse .wdjg-card-arrow {
-    color: var(--nz-line);
-    opacity: 0.55;
+/* 标题前的墨红小印章，像手账的标记 */
+.wdjg-skin-nuanse .wdjg-card-title::before {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    height: 3px;
+    margin: 0 8px 4px 0;
+    vertical-align: middle;
+    background: var(--nz-seal);
+    border-radius: 2px;
 }
 
-.wdjg-skin-nuanse .wdjg-card:hover .wdjg-card-arrow {
-    color: var(--nz-seal);
-    opacity: 1;
+/* ---------- 窄窗口：单列 ---------- */
+@media (max-width: 560px) {
+    .wdjg-skin-nuanse .wdjg-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .wdjg-skin-nuanse .wdjg-card[data-section] {
+        grid-column: auto;
+    }
+
+    .wdjg-skin-nuanse .wdjg-card[data-section="characters"] .wdjg-card-icon {
+        width: 120px;
+        height: 120px;
+    }
+
+    .wdjg-skin-nuanse .wdjg-card[data-section="characters"] .wdjg-card-text {
+        padding-right: 100px;
+    }
 }
