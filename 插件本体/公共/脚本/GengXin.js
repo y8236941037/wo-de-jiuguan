@@ -16,6 +16,8 @@
  *     → { gengXinLe, dangQianBanBen, jiuBanBen?, xinBanBen?, shengJiShiBai? }
  *   zhiJianJianCha(dangQianBanBen)     只直接检查（不升级）
  *     → { youGengXin, dangQianBanBen, xinBanBen }
+ *   shengJiDao()                       只执行升级（手动流程：用户在确认框点「更新」后调用）
+ *     → { gengXinLe, dangQianBanBen, jiuBanBen?, xinBanBen? }
  *   zidongJianCha(settings, persist, dangQianBanBen) 启动时调用：节流 + 开关 + 自动升级
  *   tiXingShuaXin(banBen)             弹出「已升级，点此刷新」提示
  */
@@ -176,6 +178,20 @@ export async function jianChaBingShengJi(dangQianBanBen) {
     if (!jian.youGengXin) {
         return { gengXinLe: false, dangQianBanBen: jian.dangQianBanBen || dangQian, xinBanBen };
     }
+    const sheng = await qingQiu('/update/apply', 'POST');
+    return {
+        gengXinLe: !!sheng.gengXinLe,
+        dangQianBanBen: sheng.gengXinLe ? sheng.xinBanBen : sheng.dangQianBanBen,
+        jiuBanBen: sheng.jiuBanBen,
+        xinBanBen: sheng.xinBanBen,
+    };
+}
+
+/**
+ * 只执行升级（不再检查版本）：手动检查发现新版本后，用户在确认框里点「更新」才调用。
+ * 返回：{ gengXinLe, dangQianBanBen, jiuBanBen?, xinBanBen? }
+ */
+export async function shengJiDao() {
     const sheng = await qingQiu('/update/apply', 'POST');
     return {
         gengXinLe: !!sheng.gengXinLe,

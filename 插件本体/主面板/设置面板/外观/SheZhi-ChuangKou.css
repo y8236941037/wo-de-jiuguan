@@ -132,3 +132,66 @@
     transform: translateX(18px);
     background: #ffe2a8;
 }
+
+/* ---------- 更新确认框（发现新版本 → 立即更新 → 更新中） ---------- */
+.wdjg-up-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 10002;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.wdjg-up-mask.show {
+    opacity: 1;
+}
+
+.wdjg-up-box {
+    width: min(360px, 88vw);
+    padding: 18px 20px 16px;
+    border-radius: 12px;
+    background: rgba(26, 15, 7, 0.97);
+    border: 1px solid rgba(240, 190, 90, 0.5);
+    color: #ffe6bd;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.wdjg-up-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+.wdjg-up-text {
+    font-size: 13px;
+    line-height: 1.7;
+    color: #e8d3a8;
+}
+
+.wdjg-up-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.wdjg-up-primary {
+    color: #fff1d6;
+    border-color: rgba(255, 200, 110, 0.7);
+    background: rgba(255, 190, 90, 0.18);
+}
+
+.wdjg-up-spin {
+    display: inline-block;
+    animation: wdjg-up-spin 1s linear infinite;
+}
+
+@keyframes wdjg-up-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
