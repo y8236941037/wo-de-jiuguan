@@ -15,10 +15,21 @@
     --nz-seal: #9a3b26;
     --nz-serif: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
     background:
+        /* 四角墨线角花：边缘不再空旷 */
+        linear-gradient(var(--nz-line), var(--nz-line)) left 12px top 12px / 46px 2px no-repeat,
+        linear-gradient(var(--nz-line), var(--nz-line)) left 12px top 12px / 2px 46px no-repeat,
+        linear-gradient(var(--nz-line), var(--nz-line)) right 12px top 12px / 46px 2px no-repeat,
+        linear-gradient(var(--nz-line), var(--nz-line)) right 12px top 12px / 2px 46px no-repeat,
+        linear-gradient(var(--nz-line), var(--nz-line)) left 12px bottom 12px / 46px 2px no-repeat,
+        linear-gradient(var(--nz-line), var(--nz-line)) left 12px bottom 12px / 2px 46px no-repeat,
+        linear-gradient(var(--nz-line), var(--nz-line)) right 12px bottom 12px / 46px 2px no-repeat,
+        linear-gradient(var(--nz-line), var(--nz-line)) right 12px bottom 12px / 2px 46px no-repeat,
+        radial-gradient(ellipse at center, rgba(241, 230, 204, 0) 55%, rgba(91, 61, 34, 0.22) 100%),
         linear-gradient(rgba(241, 230, 204, 0.86), rgba(241, 230, 204, 0.86)),
         url("../素材/纸纹.jpg");
-    background-size: auto, 256px 256px;
+    background-size: 46px 2px, 2px 46px, 46px 2px, 2px 46px, 46px 2px, 2px 46px, 46px 2px, 2px 46px, auto, auto, 256px 256px;
     border-radius: 0;
+    position: relative;
     /* 双线内框：像装裱过的纸 */
     box-shadow: inset 0 0 0 2px var(--nz-line), inset 0 0 0 5px var(--nz-paper),
         inset 0 0 0 6px rgba(91, 61, 34, 0.35);
@@ -27,6 +38,17 @@
 .wdjg-skin-nuanse .wdjg-body {
     color: var(--nz-ink);
     padding: 22px 24px 18px;
+}
+
+/* 内框细线：离边 6px，把空白边缘收成一个装裱框 */
+.wdjg-skin-nuanse::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px solid var(--nz-line);
+    border-radius: 8px;
+    opacity: 0.6;
+    pointer-events: none;
 }
 
 /* ---------- 版面：12 列便当格（窄窗口在下面改成单列） ---------- */
@@ -198,77 +220,138 @@
 
 /* ============================================================
    外壳（窗口边框 / 标题栏 / 底栏 / 按钮）：挂在 .wdjg-window 上的 .wdjg-skin-nuanse-shell
-   其他视图（角色库、物品等）保持原来的深色，不跟着变成纸底，免得浅色字看不清。
+   v0.8.3：标题重做（墨色 + 印章）、按钮改实色方框、边框加粗。
+   选择器带上 .wdjg-window 前缀，压过公共样式里的浅色默认值，避免“看不见”。
+   其他视图（角色库、物品等）保持原来的深色，不跟着变成纸底。
    ============================================================ */
 
 .wdjg-window.wdjg-skin-nuanse-shell {
     background: linear-gradient(170deg, #f5ecd6, var(--nz-paper-deep));
-    border: 2px solid var(--nz-line);
-    border-radius: 14px;
-    box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 4px rgba(91, 61, 34, 0.3),
+    border: 3px solid var(--nz-line);
+    border-radius: 16px;
+    box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 5px rgba(91, 61, 34, 0.35),
         0 24px 60px rgba(20, 12, 4, 0.6);
     color: var(--nz-ink);
 }
 
-/* 顶部细线：从金色流光改成墨红 */
+/* 顶部细线：墨红 */
 .wdjg-window.wdjg-skin-nuanse-shell::before {
     background: linear-gradient(90deg, transparent, var(--nz-seal), transparent);
     opacity: 0.7;
 }
 
 /* 其他视图保持原样（深色底） */
-.wdjg-skin-nuanse-shell .wdjg-view:not(#wdjg-view-main) {
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-view:not(#wdjg-view-main) {
     background: linear-gradient(160deg, #2a1a0e 0%, #1a0f07 60%, #120a05 100%);
 }
 
-.wdjg-skin-nuanse-shell .wdjg-header {
-    background: linear-gradient(180deg, #ecdcb4, #e4d1a6);
+/* ---------- 标题栏 ---------- */
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-header {
+    padding: 14px 18px 12px;
+    background: linear-gradient(180deg, #f3e8cc, #e6d3a8);
     border-bottom: 2px solid var(--nz-line);
+    box-shadow: inset 0 -3px 0 var(--nz-paper), inset 0 -4px 0 rgba(91, 61, 34, 0.25);
 }
 
-.wdjg-skin-nuanse-shell .wdjg-logo {
-    background: #efe2c2;
-    border: 1.5px solid var(--nz-line);
-    box-shadow: none;
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-logo {
+    background: #f1e6cc;
+    border: 2px solid var(--nz-line);
+    border-radius: 10px;
+    box-shadow: 0 2px 0 var(--nz-line);
 }
 
-.wdjg-skin-nuanse-shell .wdjg-title {
+/* 标题：墨色大字 + 墨红印章 */
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-family: var(--nz-serif);
-    color: var(--nz-ink);
-    text-shadow: none;
-    letter-spacing: 3px;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 5px;
+    color: #2a1a0e;
+    text-shadow: 0 1px 0 rgba(255, 250, 235, 0.7);
 }
 
-.wdjg-skin-nuanse-shell .wdjg-subtitle {
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-title::before {
+    content: "酒";
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    border-radius: 4px;
+    background: var(--nz-seal);
+    color: #f8f0dc;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 26px;
+    text-align: center;
+    letter-spacing: 0;
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.45), 0 1px 0 rgba(42, 26, 14, 0.4);
+}
+
+/* 副标题：小字 + 两侧短线，像印章下的落款 */
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-subtitle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-family: var(--nz-serif);
+    font-size: 10px;
+    letter-spacing: 2px;
     color: var(--nz-ink-soft);
 }
 
-.wdjg-skin-nuanse-shell .wdjg-footer {
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-subtitle::before,
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-subtitle::after {
+    content: "";
+    flex: 0 0 auto;
+    width: 14px;
+    height: 1px;
+    background: var(--nz-line);
+}
+
+/* ---------- 头部按钮：实色方框，清楚可见 ---------- */
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-icon-btn {
+    width: 36px;
+    height: 36px;
+    background: #f8f0dc;
+    border: 2px solid var(--nz-line);
+    border-radius: 6px;
+    color: #2a1a0e;
+    font-size: 15px;
+    box-shadow: 0 2px 0 var(--nz-line);
+}
+
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-icon-btn:hover,
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-icon-btn.active {
+    background: var(--nz-seal);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 1px 0 #6e2a1a;
+}
+
+/* ---------- 底栏 ---------- */
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-footer {
     background: linear-gradient(180deg, #e4d1a6, #d9c293);
     border-top: 2px solid var(--nz-line);
     color: var(--nz-ink-soft);
+    font-family: var(--nz-serif);
+    letter-spacing: 2px;
 }
 
-.wdjg-skin-nuanse-shell .wdjg-dot {
+.wdjg-window.wdjg-skin-nuanse-shell .wdjg-dot {
     background: var(--nz-seal);
-}
-
-/* 头部的设置 / 关闭按钮：印章式方框 */
-.wdjg-skin-nuanse-shell .wdjg-icon-btn {
-    background: #f1e6cc;
-    border: 1.5px solid var(--nz-line);
-    border-radius: 8px;
-    color: var(--nz-ink);
-}
-
-.wdjg-skin-nuanse-shell .wdjg-icon-btn:hover,
-.wdjg-skin-nuanse-shell .wdjg-icon-btn.active {
-    background: #f8f0dc;
-    border-color: var(--nz-seal);
-    color: var(--nz-seal);
 }
 
 /* 主面板滚动条：墨色 */
 .wdjg-skin-nuanse .wdjg-body::-webkit-scrollbar-thumb {
     background: rgba(91, 61, 34, 0.4);
+}
+
+/* ---------- 窄窗口：标题略小 ---------- */
+@media (max-width: 560px) {
+    .wdjg-window.wdjg-skin-nuanse-shell .wdjg-title {
+        font-size: 20px;
+        letter-spacing: 3px;
+    }
 }
