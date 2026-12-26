@@ -32,6 +32,8 @@ const NEI_RONG_JIE_DUAN = 300;
 export const NEI_ZHI_GUI_ZE = Object.freeze([
     Object.freeze({ id: 'wupin', 名称: '物品', 开始: '<物品>', 结束: '</物品>', 子规则: 'wupin-zhonglei', 内置: true }),
     Object.freeze({ id: 'wupin-zhonglei', 名称: '物品种类', 开始: '<物品种类>', 结束: '</物品种类>', 内置: true }),
+    Object.freeze({ id: 'juese', 名称: '角色', 开始: '<角色>', 结束: '</角色>', 内置: true }),
+    Object.freeze({ id: 'jineng', 名称: '技能', 开始: '<技能>', 结束: '</技能>', 内置: true }),
 ]);
 
 function ctxOf(getContext) {
@@ -181,6 +183,15 @@ export function shengChengTiShi(rules, fuJia = '') {
         if (zhonglei) {
             lines.push(`  示例：${wupin.开始}${zhonglei.开始}食物${zhonglei.结束}苹果：脆甜多汁。${wupin.结束}`);
         }
+    }
+
+    const juese = guiZe.find((g) => g.id === 'juese');
+    if (juese) {
+        lines.push(`- 角色：生成新登场或需要记录的角色时，整段用 ${juese.开始} 与 ${juese.结束} 包裹，第一行写名称，之后写简介。`);
+    }
+    const jineng = guiZe.find((g) => g.id === 'jineng');
+    if (jineng) {
+        lines.push(`- 技能：生成角色可以使用的技能时，整段用 ${jineng.开始} 与 ${jineng.结束} 包裹，第一行写名称，之后写效果。`);
     }
 
     for (const g of guiZe) {

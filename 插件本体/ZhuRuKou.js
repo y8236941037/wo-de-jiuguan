@@ -27,9 +27,10 @@ import { jiaZaiMoKuai } from './公共/脚本/AnXuJiaZai.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 import { anZhuangJianCe } from './公共/开发者监测/脚本/ChuanRuJianCe.js';
 import { anZhuangZiFuTiShi } from './公共/字符串规则/脚本/ZiFuGuiZe.js';
+import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚本/TuJianZiDong.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
@@ -105,6 +106,9 @@ jQuery(async () => {
 
     // 字符串规则提示词：启动时就按已保存的设置注入（面板关闭也继续生效）
     anZhuangZiFuTiShi(getContext, getSettings);
+
+    // 世界图鉴：挂上聊天事件，之后自动识别并归档（只挂事件，启动时不做网络请求）
+    anZhuangTuJian(getContext, getSettings);
 
     const tryInit = () => {
         if (!document.getElementById('top-settings-holder')) {

@@ -15,6 +15,9 @@
  *   物品面板（WuPin.mjs，接口说明见该文件头部）：
  *   GET  /api/plugins/wo-de-jiuguan/items/state | items/list?签页=…
  *   POST /api/plugins/wo-de-jiuguan/items/save | items/delete | items/tab/create | items/tab/delete
+ *   世界图鉴（TuJian.mjs，接口说明见该文件头部）：
+ *   GET  /api/plugins/wo-de-jiuguan/tujian/state | tujian/list?种类=…
+ *   POST /api/plugins/wo-de-jiuguan/tujian/save | tujian/delete
  *
  *   GET  /api/plugins/wo-de-jiuguan/update/check
  *        → { ok, keYong, dangQianBanBen, zuiXinBanBen, youGengXin }   （git fetch 后比较版本）
@@ -33,6 +36,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { qingXiWenJianMing } from './GongJu.mjs';
 import { chuLiWuPin } from './WuPin.mjs';
+import { chuLiTuJian } from './TuJian.mjs';
 
 export { qingXiWenJianMing };
 
@@ -416,4 +420,20 @@ export function init(router) {
     router.post('/items/delete', wuPin('POST', '/items/delete'));
     router.post('/items/tab/create', wuPin('POST', '/items/tab/create'));
     router.post('/items/tab/delete', wuPin('POST', '/items/tab/delete'));
+
+    /* 世界图鉴（TuJian.mjs）：按存档分开，每个种类一个文件夹，每条记录一个 JSON */
+    const tuJian = (fangFa, lu) =>
+        jie((req) =>
+            chuLiTuJian({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+            })
+        );
+    router.get('/tujian/state', tuJian('GET', '/state'));
+    router.get('/tujian/list', tuJian('GET', '/list'));
+    router.post('/tujian/save', tuJian('POST', '/save'));
+    router.post('/tujian/delete', tuJian('POST', '/delete'));
 }

@@ -16,6 +16,7 @@
 import { faSong } from './KaiFaRiZhi.js';
 import { loadCss, xieZaiCss } from './YangShiJiaZai.js';
 import { huoQuDangQianCunDang, dingYueCunDang, CUN_DANG_TISHI } from './CunDang.js';
+import { qingQiuChaJian, saoMiaoJiuGuanShiJieShu, zhuCeZhenDuanFuWu } from './JiuGuanShuJu.js';
 import { jiaZaiMoKuai } from './AnXuJiaZai.js';
 import { zhiXingQingLi } from './ZhuTiQingLi.js';
 import { initFloatingWindow } from './ChuangKou.js';
@@ -31,12 +32,7 @@ const JIAO_SE_KU_JS = new URL('../../../插件功能区/故事区/人物/界面�
 const SHI_JIE_SHU_JS = new URL('../../../插件功能区/故事区/世界书/界面框架/世界书.js', import.meta.url).href;
 const WU_PIN_JS = new URL('../../../插件功能区/故事区/物品/脚本/WuPin.js', import.meta.url).href;
 const WU_PIN_CSS = new URL('../../../插件功能区/故事区/物品/框架面板/物品面板.css', import.meta.url).href;
-/* 酒馆 public/ 根目录：本文件在 <酒馆>/public/scripts/extensions/third-party/wo-de-jiuguan/插件本体/公共/脚本/，往上 7 层才到 public/
- * （注意：world-info.js / power-user.js 在 scripts/ 下面，script.js 在 public/ 根上；层数错了会 404） */
-const JIU_GUAN_GEN = new URL('../../../../../../../', import.meta.url);
-const JIU_GUAN_SHI_JIE_SHU_MOD = new URL('scripts/world-info.js', JIU_GUAN_GEN).href;
-const JIU_GUAN_SCRIPT_MOD = new URL('script.js', JIU_GUAN_GEN).href;
-const JIU_GUAN_POWER_USER_MOD = new URL('scripts/power-user.js', JIU_GUAN_GEN).href;
+const TU_JIAN_JS = new URL('../../../插件功能区/故事区/图鉴/框架/脚本/TuJian.js', import.meta.url).href;
 const KAI_FA_ZHE_JS = new URL('../../主面板/开发者/开发者框架面板/脚本/KaiFaKuangJia.js', import.meta.url).href;
 
 /** 面板版本号（qiDongZhuTi 时写入），用来和服务端插件启动时的版本比对 */
@@ -62,75 +58,6 @@ const SHU_XING_LEI_BIE_CI = [
     '剑意', '魔力', '魔法', '经验', '等级', '攻击', '防御', '速度',
     '暴击', '闪避',
 ];
-
-let huanCunDeTou = null;
-
-/** 酒馆的请求头（带 CSRF 令牌）；拿不到就返回空对象 */
-async function jiuGuanTou() {
-    if (huanCunDeTou) return huanCunDeTou;
-    try {
-        const m = await import(JIU_GUAN_SCRIPT_MOD);
-        huanCunDeTou = typeof m.getRequestHeaders === 'function' ? m.getRequestHeaders() || {} : {};
-    } catch {
-        huanCunDeTou = {};
-    }
-    return huanCunDeTou;
-}
-
-/** 请求酒馆接口；失败抛中文错误 */
-async function qingQiuJiuGuan(luJing, shuJu, fangFa = 'POST') {
-    const tou = { Accept: 'application/json' };
-    if (shuJu !== undefined) {
-        Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
-    }
-    let res;
-    try {
-        res = await faSong('酒馆接口', luJing, {
-            method: fangFa,
-            headers: tou,
-            body: shuJu === undefined ? undefined : JSON.stringify(shuJu),
-            cache: 'no-store',
-        });
-    } catch {
-        throw new Error('连不上酒馆服务，请确认酒馆还在运行');
-    }
-    if (!res.ok) throw new Error(`酒馆接口 ${luJing} 返回 ${res.status}`);
-    try {
-        return await res.json();
-    } catch {
-        throw new Error(`酒馆接口 ${luJing} 返回的不是 JSON`);
-    }
-}
-
-/** 请求本扩展的服务端插件（/api/plugins/wo-de-jiuguan/…）。
- *  失败时优先显示服务端返回的中文原因（{ ok:false, cuo }），没装服务端插件时给出安装提示 */
-async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST') {
-    const tou = { Accept: 'application/json' };
-    if (fangFa !== 'GET') Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
-    let res;
-    try {
-        res = await faSong('服务端插件', '/api/plugins/wo-de-jiuguan' + luJing, {
-            method: fangFa,
-            headers: tou,
-            body: fangFa === 'GET' || shuJu === undefined ? undefined : JSON.stringify(shuJu),
-            cache: 'no-store',
-        });
-    } catch {
-        throw new Error('连不上酒馆服务，请确认酒馆还在运行');
-    }
-    let data = null;
-    try {
-        data = await res.json();
-    } catch {
-        /* 不是 JSON：多半是服务端插件没装（酒馆回的是 404 页面） */
-    }
-    if (!data) {
-        if (res.status === 404) throw new Error(await zhenDuanFuWu());
-        throw new Error(`酒馆接口返回 ${res.status}`);
-    }
-    if (!res.ok || data.ok === false) throw new Error(data.cuo || `酒馆接口返回 ${res.status}`);
-    return data;
-}
 
 /** 版本号比较：a 比 b 旧返回 true（只比数字段，解析失败按不旧处理） */
 function banBenHenJiu(a, b) {
@@ -179,6 +106,9 @@ async function zhenDuanFuWu() {
     // ping 能通，但这个接口 404：服务端代码比面板旧（没有这个接口），重启酒馆即可
     return `服务端插件缺少这个接口。${fuWuBanBenShuoMing(data.banBen)}`;
 }
+
+// 把诊断函数交给 JiuGuanShuJu：服务端 404 时由它说明原因（图鉴等不在 ZhuTi 里的请求也能用）
+zhuCeZhenDuanFuWu(zhenDuanFuWu);
 
 /** 开发者面板的「检查服务端」：返回版本对比结果，不抛错 */
 async function jianChaFuWu() {
@@ -238,6 +168,8 @@ export function qiDongZhuTi(options = {}) {
     let worldBook = null;
     let loadingWorldBook = false;
     let itemPanel = null;
+    let tuJianPanel = null;
+    let loadingTuJian = false;
     let loadingItemPanel = false;
     let zifuPanel = null;
     let loadingZiFu = false;
@@ -299,6 +231,7 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-items"></div>
                 <div class="wdjg-view" id="wdjg-view-dev"></div>
                 <div class="wdjg-view" id="wdjg-view-zifu"></div>
+                <div class="wdjg-view" id="wdjg-view-tujian"></div>
                 <footer class="wdjg-footer">
                     <span class="wdjg-ver">v${version}</span>
                     <span class="wdjg-dot"></span>
@@ -314,6 +247,7 @@ export function qiDongZhuTi(options = {}) {
             openCharacters: dakaiJiaoSeKu,
             openWorldBook: dakaiShiJieShu,
             openItems: dakaiWuPin,
+            openTuJian: dakaiTuJian,
             openDev: dakaiKaiFaZhe,
         });
 
@@ -477,62 +411,6 @@ export function qiDongZhuTi(options = {}) {
 
     /* ---------------- 世界书（按需加载） ---------------- */
 
-    /** 扫描酒馆当前正在使用的世界书（与酒馆组装提示词时的来源一致）：
-     *  全局选中 / 当前聊天绑定 / 当前角色主世界书与额外世界书 / 玩家人设世界书 */
-    async function saoMiaoJiuGuanShiJieShu() {
-        const [wi, sc, pu] = await Promise.all([
-            import(JIU_GUAN_SHI_JIE_SHU_MOD),
-            import(JIU_GUAN_SCRIPT_MOD),
-            import(JIU_GUAN_POWER_USER_MOD),
-        ]);
-
-        /** 名称 → 来源列表（同一本书可能来自多处） */
-        const laiYuan = new Map();
-        const jia = (name, from) => {
-            if (!name || typeof name !== 'string') return;
-            if (!laiYuan.has(name)) laiYuan.set(name, []);
-            const list = laiYuan.get(name);
-            if (!list.includes(from)) list.push(from);
-        };
-
-        (wi.selected_world_info || []).forEach((n) => jia(n, '全局'));
-        jia(sc.chat_metadata?.[wi.METADATA_KEY], '当前聊天');
-
-        const ch = sc.characters?.[sc.this_chid];
-        jia(ch?.data?.extensions?.world, '当前角色');
-        const fileName = ch?.avatar ? String(ch.avatar).replace(/\.[^/.]+$/, '') : '';
-        const extra = wi.world_info?.charLore?.find((e) => e.name === fileName);
-        (extra?.extraBooks || []).forEach((n) => jia(n, '当前角色'));
-
-        jia(pu.power_user?.persona_description_lorebook, '玩家人设');
-
-        // 只保留酒馆里真实存在的世界书（已删除的引用直接忽略）
-        const exist = Array.isArray(wi.world_names) && wi.world_names.length ? new Set(wi.world_names) : null;
-
-        const result = [];
-        for (const [name, from] of laiYuan) {
-            if (exist && !exist.has(name)) continue;
-            const desc = '来源：' + from.join(' · ');
-            try {
-                const full = await qingQiuJiuGuan('/api/worldinfo/get', { name });
-                const raw = full?.entries && typeof full.entries === 'object' ? Object.values(full.entries) : [];
-                const entries = raw.map((e) => {
-                    const keys = Array.isArray(e?.key) ? e.key.join(', ') : String(e?.key || '');
-                    return {
-                        key: keys || e?.comment || '未命名条目',
-                        content: e?.content || '',
-                        enabled: !e?.disable,
-                    };
-                });
-                result.push({ name, desc, enabled: true, entries });
-            } catch {
-                /* 单本读取失败也保留在列表里，只是没有条目 */
-                result.push({ name, desc, enabled: true, entries: [] });
-            }
-        }
-        return result;
-    }
-
     async function dakaiShiJieShu() {
         if (!win || destroyed || currentView === 'worldbook') return;
         if (worldBook) {
@@ -573,6 +451,34 @@ export function qiDongZhuTi(options = {}) {
         },
         toast,
     };
+
+    /* ---------------- 世界图鉴（按需加载；识别在 TuJianZiDong.js 里常驻，不依赖这里） ---------------- */
+
+    async function dakaiTuJian() {
+        if (!win || destroyed || currentView === 'tujian') return;
+        if (!tuJianPanel) {
+            if (loadingTuJian) return;
+            loadingTuJian = true;
+            try {
+                const m = await jiaZaiMoKuai(TU_JIAN_JS);
+                if (!win || destroyed) return;
+                tuJianPanel = m.mountTuJian(win.querySelector('#wdjg-view-tujian'), {
+                    getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    getSettings,
+                    persist,
+                    toast,
+                });
+            } catch (err) {
+                toast('世界图鉴加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingTuJian = false;
+            }
+        } else {
+            tuJianPanel.reload?.();
+        }
+        showView('tujian');
+    }
 
     async function dakaiWuPin() {
         if (!win || destroyed || currentView === 'items') return;
@@ -664,9 +570,10 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-items').classList.toggle('active', name === 'items');
         win.querySelector('#wdjg-view-dev').classList.toggle('active', name === 'dev');
         win.querySelector('#wdjg-view-zifu').classList.toggle('active', name === 'zifu');
+        win.querySelector('#wdjg-view-tujian').classList.toggle('active', name === 'tujian');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items', 'dev', 'zifu'].includes(name) ? '' : 'none';
+        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items', 'dev', 'zifu', 'tujian'].includes(name) ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -703,6 +610,9 @@ export function qiDongZhuTi(options = {}) {
 
         zifuPanel?.destroy?.();
         zifuPanel = null;
+
+        tuJianPanel?.destroy?.();
+        tuJianPanel = null;
 
         devPanel?.destroy?.();
         devPanel = null;
