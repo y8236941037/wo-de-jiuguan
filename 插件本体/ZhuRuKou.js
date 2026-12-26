@@ -30,7 +30,7 @@ import { anZhuangZiFuTiShi } from './公共/字符串规则/脚本/ZiFuGuiZe.js'
 import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚本/TuJianZiDong.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;

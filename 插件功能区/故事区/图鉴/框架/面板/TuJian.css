@@ -208,3 +208,21 @@
     display: flex;
     justify-content: flex-end;
 }
+
+/* ---------- 扫描本局框架（TuJian.js 的 openScanDialog） ---------- */
+.wdjg-tj-dlg { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.wdjg-tj-dlg[hidden] { display: none; }
+.wdjg-tj-dlg-box { background: var(--SmartThemeBlurTintColor, #1e1e1e); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px; padding: 14px; width: min(460px, 100%); max-height: 90%; overflow: auto; }
+.wdjg-tj-dlg-title { font-weight: 600; font-size: 1.05em; margin-bottom: 4px; }
+.wdjg-tj-dlg-sub { opacity: 0.7; font-size: 0.9em; margin-bottom: 10px; }
+.wdjg-tj-dlg-h { margin: 10px 0 4px; font-size: 0.9em; opacity: 0.85; }
+.wdjg-tj-dlg-api { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; }
+.wdjg-tj-api { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.wdjg-tj-api:hover { background: rgba(255, 255, 255, 0.06); }
+.wdjg-tj-api-name { flex: 1; }
+.wdjg-tj-api-meta { opacity: 0.6; font-size: 0.85em; }
+.wdjg-tj-chk { display: flex; gap: 6px; align-items: center; padding: 2px 0; cursor: pointer; }
+.wdjg-tj-dlg-prog { min-height: 1.4em; margin-top: 8px; font-size: 0.9em; white-space: pre-wrap; }
+.wdjg-tj-dlg .wdjg-tj-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+.wdjg-tj { position: relative; }
