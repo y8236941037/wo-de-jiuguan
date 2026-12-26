@@ -10,6 +10,7 @@
  * 导出：mountWorldBook(container, ctx) → { destroy }
  *   ctx.toast?.(text)                          小提示（可选）
  *   ctx.loadJiuGuanBooks?.()                   扫描酒馆当前正在使用的世界书（可选，返回 Promise）
+ *   reload()  切换存档后由 ZhuTi.js 调用，重新扫描当前存档正在用的世界书
  *                                             返回: Array<{ name, desc?, enabled?, entries? }>
  *                                             enabled 缺省视为已启用；entries: [{ key, content, enabled }]
  *                                             「酒馆加载的世界书」标签页每次打开 / 点「重新扫描」都会调用
@@ -287,6 +288,10 @@ export function mountWorldBook(container, ctx = {}) {
     render(activeTab);
 
     return {
+        reload() {
+            if (destroyed) return;
+            render(activeTab, { rescan: true });
+        },
         destroy() {
             if (destroyed) return;
             destroyed = true;
