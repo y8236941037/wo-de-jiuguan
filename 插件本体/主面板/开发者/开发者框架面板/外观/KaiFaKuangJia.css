@@ -1,21 +1,22 @@
 /* ============================================================
    我的酒馆 · 开发者面板 · 框架样式
    位置：插件本体/主面板/开发者/开发者框架面板/外观/
-   由 脚本/KaiFaKuangJia.js 加载（颜色与物品面板一致，琥珀色）
+   由 脚本/KaiFaKuangJia.js 加载（v0.9.0 起与主面板同一套冷色调：青蓝强调 + 石墨深底）
    其余签页的样式在各自文件夹的 外观/ 里；颜色变量定义在这里的 .wdjg-dev 上，子元素都继承。
    ============================================================ */
 
 .wdjg-dev {
-    --wdjg-dev-text: #f3e2c6;
-    --wdjg-dev-dim: rgba(243, 226, 198, 0.62);
-    --wdjg-dev-accent: #e2aa4a;
-    --wdjg-dev-border: rgba(226, 170, 74, 0.28);
-    --wdjg-dev-card: rgba(255, 190, 90, 0.05);
-    --wdjg-dev-surface: #1d1107;
-    --wdjg-dev-ok: #8fd694;
-    --wdjg-dev-bad: #ff8a7a;
-    --wdjg-dev-warn: #f0c35a;
-    --wdjg-dev-pending: #e2aa4a;
+    /* 配色引用公共令牌（公共/外观/GongGongYangShi.css 的 --wdjg-c-*），与主面板一致 */
+    --wdjg-dev-text: var(--wdjg-c-text, #e6f1f5);
+    --wdjg-dev-dim: rgba(var(--wdjg-c-dim-rgb, 205, 225, 235), 0.62);
+    --wdjg-dev-accent: var(--wdjg-c-accent, #6fd3e8);
+    --wdjg-dev-border: rgba(var(--wdjg-c-accent-rgb, 111, 211, 232), 0.28);
+    --wdjg-dev-card: rgba(var(--wdjg-c-line-rgb, 140, 200, 220), 0.05);
+    --wdjg-dev-surface: var(--wdjg-c-deep, #0a1116);
+    --wdjg-dev-ok: var(--wdjg-c-ok, #8fe0a8);
+    --wdjg-dev-bad: var(--wdjg-c-danger, #ff9a8a);
+    --wdjg-dev-warn: #f2c46b;   /* 琥珀色是语义色（警告），保留暖色 */
+    --wdjg-dev-pending: #a9e9f7;
 
     position: relative; /* 详情弹窗以它为定位基准 */
     display: flex;
@@ -96,7 +97,7 @@
 }
 
 .wdjg-dev-btn-gold {
-    border-color: rgba(226, 170, 74, 0.6);
+    border-color: rgba(111, 211, 232, 0.6);
     color: var(--wdjg-dev-accent);
 }
 
@@ -190,7 +191,7 @@
 .wdjg-dev-kv th,
 .wdjg-dev-kv td {
     padding: 5px 8px;
-    border-bottom: 1px solid rgba(226, 170, 74, 0.14);
+    border-bottom: 1px solid rgba(140, 200, 220, 0.14);
     vertical-align: top;
     text-align: left;
 }
@@ -217,7 +218,7 @@
     justify-content: center;
     padding: 14px;
     box-sizing: border-box;
-    background: rgba(8, 4, 1, 0.66);
+    background: rgba(10, 17, 22, 0.66);
 }
 
 .wdjg-dev-dialog {

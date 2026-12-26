@@ -21,8 +21,8 @@
     padding: 4px;
     flex: 0 0 auto;
     border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.2);
-    background: rgba(255, 190, 90, 0.04);
+    border: 1px solid rgba(140, 200, 220, 0.2);
+    background: rgba(140, 200, 220, 0.04);
 }
 
 .wdjg-sjs-tab {
@@ -36,7 +36,7 @@
     border: 1px solid transparent;
     border-radius: 9px;
     background: transparent;
-    color: rgba(243, 226, 198, 0.6);
+    color: rgba(205, 225, 235, 0.6);
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
@@ -54,19 +54,19 @@
 }
 
 .wdjg-sjs-tab:hover {
-    color: #ffe6bd;
-    background: rgba(255, 190, 90, 0.1);
+    color: #e6f1f5;
+    background: rgba(140, 200, 220, 0.1);
 }
 
 .wdjg-sjs-tab.active {
-    color: #ffe6bd;
-    border-color: rgba(255, 200, 110, 0.55);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.28), rgba(255, 190, 90, 0.08));
-    box-shadow: 0 0 14px rgba(240, 160, 50, 0.18), inset 0 1px 0 rgba(255, 220, 160, 0.12);
+    color: #e6f1f5;
+    border-color: rgba(111, 211, 232, 0.55);
+    background: linear-gradient(135deg, rgba(111, 211, 232, 0.28), rgba(140, 200, 220, 0.08));
+    box-shadow: 0 0 14px rgba(140, 200, 220, 0.18), inset 0 1px 0 rgba(169, 233, 247, 0.12);
 }
 
 .wdjg-sjs-tab.active i {
-    color: #ffcf85;
+    color: #a9e9f7;
 }
 
 /* ---------- 内容区 ---------- */
@@ -81,7 +81,7 @@
 }
 
 .wdjg-sjs-body::-webkit-scrollbar-thumb {
-    background: rgba(226, 170, 74, 0.3);
+    background: rgba(111, 211, 232, 0.3);
     border-radius: 3px;
 }
 
@@ -94,14 +94,14 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    color: rgba(243, 226, 198, 0.45);
+    color: rgba(205, 225, 235, 0.45);
     font-size: 13px;
     text-align: center;
 }
 
 .wdjg-sjs-empty i {
     font-size: 28px;
-    color: rgba(226, 170, 74, 0.45);
+    color: rgba(111, 211, 232, 0.45);
 }
 
 /* ---------- 世界书列表 ---------- */
@@ -117,15 +117,15 @@
     align-items: center;
     gap: 10px 12px;
     padding: 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.18);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.07), rgba(255, 190, 90, 0.02));
+    border-radius: 14px;
+    border: 1px solid rgba(140, 200, 220, 0.18);
+    background: linear-gradient(135deg, rgba(140, 200, 220, 0.07), rgba(140, 200, 220, 0.02));
     transition: border-color 0.18s ease, background 0.18s ease;
 }
 
 .wdjg-sjs-item:hover {
-    border-color: rgba(255, 200, 110, 0.6);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.16), rgba(255, 190, 90, 0.05));
+    border-color: rgba(111, 211, 232, 0.6);
+    background: linear-gradient(135deg, rgba(140, 200, 220, 0.16), rgba(140, 200, 220, 0.05));
 }
 
 .wdjg-sjs-icon {
@@ -136,9 +136,9 @@
     align-items: center;
     justify-content: center;
     border-radius: 10px;
-    border: 1px solid rgba(240, 190, 90, 0.35);
-    background: radial-gradient(circle at 50% 35%, rgba(255, 200, 110, 0.25), rgba(255, 170, 60, 0.05));
-    color: #ffcf85;
+    border: 1px solid rgba(111, 211, 232, 0.35);
+    background: radial-gradient(circle at 50% 35%, rgba(140, 200, 220, 0.25), rgba(140, 200, 220, 0.05));
+    color: #a9e9f7;
     font-size: 16px;
 }
 
@@ -150,7 +150,7 @@
 .wdjg-sjs-name {
     font-size: 14px;
     font-weight: 600;
-    color: #ffe6bd;
+    color: #e6f1f5;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -159,7 +159,7 @@
 .wdjg-sjs-desc {
     margin-top: 3px;
     font-size: 11px;
-    color: rgba(243, 226, 198, 0.5);
+    color: rgba(205, 225, 235, 0.5);
     line-height: 1.35;
     white-space: nowrap;
     overflow: hidden;
@@ -192,15 +192,15 @@
 }
 
 .wdjg-sjs-badge.off {
-    color: rgba(243, 226, 198, 0.4);
-    border-color: rgba(243, 226, 198, 0.18);
-    background: rgba(243, 226, 198, 0.06);
+    color: rgba(205, 225, 235, 0.4);
+    border-color: rgba(205, 225, 235, 0.18);
+    background: rgba(205, 225, 235, 0.06);
 }
 
 .wdjg-sjs-badge.count {
-    color: rgba(255, 215, 150, 0.75);
-    border-color: rgba(240, 190, 90, 0.28);
-    background: rgba(255, 190, 90, 0.08);
+    color: rgba(169, 233, 247, 0.75);
+    border-color: rgba(111, 211, 232, 0.28);
+    background: rgba(140, 200, 220, 0.08);
 }
 
 /* ---------- 操作按钮 ---------- */
@@ -214,9 +214,9 @@
     height: 28px;
     padding: 0 12px;
     border-radius: 8px;
-    border: 1px solid rgba(226, 170, 74, 0.3);
-    background: rgba(255, 190, 90, 0.06);
-    color: rgba(243, 226, 198, 0.75);
+    border: 1px solid rgba(111, 211, 232, 0.3);
+    background: rgba(140, 200, 220, 0.06);
+    color: rgba(205, 225, 235, 0.75);
     font-family: inherit;
     font-size: 12px;
     cursor: pointer;
@@ -225,19 +225,19 @@
 }
 
 .wdjg-sjs-btn:hover {
-    color: #ffe6bd;
-    border-color: rgba(255, 200, 110, 0.6);
-    background: rgba(255, 190, 90, 0.16);
+    color: #e6f1f5;
+    border-color: rgba(111, 211, 232, 0.6);
+    background: rgba(140, 200, 220, 0.16);
 }
 
 .wdjg-sjs-btn.primary {
-    color: #2a1a0e;
-    border-color: rgba(255, 200, 110, 0.7);
-    background: linear-gradient(135deg, #ffce85, #f0a846);
+    color: #0a1116;
+    border-color: rgba(111, 211, 232, 0.7);
+    background: linear-gradient(135deg, #a9e9f7, #6fd3e8);
 }
 
 .wdjg-sjs-btn.primary:hover {
-    background: linear-gradient(135deg, #ffe0a0, #f7b45a);
+    background: linear-gradient(135deg, #a9e9f7, #6fd3e8);
 }
 
 /* ---------- 条目展开区 ---------- */
@@ -248,7 +248,7 @@
     gap: 6px;
     margin-top: 2px;
     padding-top: 10px;
-    border-top: 1px dashed rgba(226, 170, 74, 0.25);
+    border-top: 1px dashed rgba(140, 200, 220, 0.25);
 }
 
 .wdjg-sjs-entry {
@@ -257,7 +257,7 @@
     gap: 10px;
     padding: 8px 10px;
     border-radius: 9px;
-    background: rgba(26, 15, 7, 0.45);
+    background: rgba(10, 17, 22, 0.45);
 }
 
 .wdjg-sjs-entry-text {
@@ -268,7 +268,7 @@
 .wdjg-sjs-entry-key {
     font-size: 12px;
     font-weight: 600;
-    color: #ffd9a0;
+    color: #a9e9f7;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -277,7 +277,7 @@
 .wdjg-sjs-entry-content {
     margin-top: 2px;
     font-size: 11px;
-    color: rgba(243, 226, 198, 0.5);
+    color: rgba(205, 225, 235, 0.5);
     line-height: 1.35;
     white-space: nowrap;
     overflow: hidden;
@@ -309,8 +309,8 @@
     width: 30px;
     height: 16px;
     border-radius: 8px;
-    background: rgba(243, 226, 198, 0.15);
-    border: 1px solid rgba(226, 170, 74, 0.3);
+    background: rgba(205, 225, 235, 0.15);
+    border: 1px solid rgba(111, 211, 232, 0.3);
     transition: background 0.18s ease, border-color 0.18s ease;
 }
 
@@ -322,7 +322,7 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: rgba(243, 226, 198, 0.6);
+    background: rgba(205, 225, 235, 0.6);
     transition: transform 0.18s ease, background 0.18s ease;
 }
 
@@ -345,8 +345,8 @@
     margin-bottom: 10px;
     padding: 8px 10px;
     border-radius: 10px;
-    border: 1px dashed rgba(226, 170, 74, 0.3);
-    background: rgba(255, 190, 90, 0.04);
+    border: 1px dashed rgba(111, 211, 232, 0.3);
+    background: rgba(140, 200, 220, 0.04);
 }
 
 .wdjg-sjs-scanbar .wdjg-sjs-btn i {
@@ -358,7 +358,7 @@
     flex: 1 1 auto;
     min-width: 0;
     font-size: 12px;
-    color: rgba(243, 226, 198, 0.6);
+    color: rgba(205, 225, 235, 0.6);
 }
 
 /* 勾选框：放在每行最左边，点击区域即复选框本身 */
@@ -377,11 +377,11 @@
     height: 16px;
     margin: 0;
     cursor: pointer;
-    accent-color: #e0a64a;
+    accent-color: #6fd3e8;
 }
 
 .wdjg-sjs-item.picked {
-    border-color: rgba(255, 200, 110, 0.6);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.18), rgba(255, 190, 90, 0.06));
-    box-shadow: 0 0 12px rgba(240, 160, 50, 0.12);
+    border-color: rgba(111, 211, 232, 0.6);
+    background: linear-gradient(135deg, rgba(140, 200, 220, 0.18), rgba(140, 200, 220, 0.06));
+    box-shadow: 0 0 12px rgba(140, 200, 220, 0.12);
 }

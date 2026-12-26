@@ -8,7 +8,7 @@
     flex-direction: column;
     gap: 10px;
     padding: 4px 2px 16px;
-    color: #f3e2c6;
+    color: #e6f1f5;
     font-size: 13px;
 }
 
@@ -23,7 +23,7 @@
 .wdjg-tj-title {
     font-size: 15px;
     font-weight: 600;
-    color: #ffd58a;
+    color: #a9e9f7;
 }
 
 .wdjg-tj-cun {
@@ -62,17 +62,17 @@
 .wdjg-tj-tab {
     padding: 5px 10px;
     border-radius: 999px;
-    border: 1px solid rgba(226, 170, 74, 0.35);
+    border: 1px solid rgba(111, 211, 232, 0.35);
     background: transparent;
-    color: #f3e2c6;
+    color: #e6f1f5;
     cursor: pointer;
     font: inherit;
 }
 
 .wdjg-tj-tab.active {
-    background: rgba(226, 170, 74, 0.2);
-    border-color: #e2aa4a;
-    color: #ffd58a;
+    background: rgba(140, 200, 220, 0.2);
+    border-color: #6fd3e8;
+    color: #a9e9f7;
 }
 
 .wdjg-tj-tab span {
@@ -85,9 +85,9 @@
     box-sizing: border-box;
     padding: 6px 8px;
     border-radius: 8px;
-    border: 1px solid rgba(226, 170, 74, 0.3);
+    border: 1px solid rgba(111, 211, 232, 0.3);
     background: rgba(0, 0, 0, 0.3);
-    color: #f3e2c6;
+    color: #e6f1f5;
     font: inherit;
 }
 
@@ -103,16 +103,16 @@
     gap: 3px;
     text-align: left;
     padding: 8px 10px;
-    border-radius: 10px;
-    border: 1px solid rgba(226, 170, 74, 0.25);
-    background: rgba(255, 190, 90, 0.05);
-    color: #f3e2c6;
+    border-radius: 12px;
+    border: 1px solid rgba(140, 200, 220, 0.25);
+    background: rgba(140, 200, 220, 0.05);
+    color: #e6f1f5;
     cursor: pointer;
     font: inherit;
 }
 
 .wdjg-tj-card:hover {
-    border-color: rgba(226, 170, 74, 0.6);
+    border-color: rgba(111, 211, 232, 0.6);
 }
 
 .wdjg-tj-card-name {
@@ -139,7 +139,7 @@
     padding: 1px 7px;
     border-radius: 6px;
     font-size: 11px;
-    border: 1px solid rgba(226, 170, 74, 0.35);
+    border: 1px solid rgba(111, 211, 232, 0.35);
     white-space: nowrap;
 }
 
@@ -155,9 +155,9 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.28);
-    background: rgba(255, 190, 90, 0.05);
+    border-radius: 14px;
+    border: 1px solid rgba(111, 211, 232, 0.28);
+    background: rgba(140, 200, 220, 0.05);
 }
 
 .wdjg-tj-detail[hidden] {
@@ -167,7 +167,7 @@
 .wdjg-tj-dt-name {
     font-size: 15px;
     font-weight: 600;
-    color: #ffd58a;
+    color: #a9e9f7;
 }
 
 .wdjg-tj-meta-row {
@@ -212,13 +212,13 @@
 /* ---------- 扫描本局框架（TuJian.js 的 openScanDialog） ---------- */
 .wdjg-tj-dlg { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .wdjg-tj-dlg[hidden] { display: none; }
-.wdjg-tj-dlg-box { background: var(--SmartThemeBlurTintColor, #1e1e1e); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px; padding: 14px; width: min(460px, 100%); max-height: 90%; overflow: auto; }
+.wdjg-tj-dlg-box { background: rgba(10, 17, 22, 0.97); border: 1px solid rgba(140, 200, 220, 0.25); border-radius: 12px; padding: 14px; width: min(460px, 100%); max-height: 90%; overflow: auto; }
 .wdjg-tj-dlg-title { font-weight: 600; font-size: 1.05em; margin-bottom: 4px; }
 .wdjg-tj-dlg-sub { opacity: 0.7; font-size: 0.9em; margin-bottom: 10px; }
 .wdjg-tj-dlg-h { margin: 10px 0 4px; font-size: 0.9em; opacity: 0.85; }
 .wdjg-tj-dlg-api { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; }
 .wdjg-tj-api { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
-.wdjg-tj-api:hover { background: rgba(255, 255, 255, 0.06); }
+.wdjg-tj-api:hover { background: rgba(140, 200, 220, 0.1); }
 .wdjg-tj-api-name { flex: 1; }
 .wdjg-tj-api-meta { opacity: 0.6; font-size: 0.85em; }
 .wdjg-tj-chk { display: flex; gap: 6px; align-items: center; padding: 2px 0; cursor: pointer; }

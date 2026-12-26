@@ -19,8 +19,8 @@
     box-sizing: border-box;
     text-align: left;
     border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.2);
-    background: rgba(255, 190, 90, 0.04);
+    border: 1px solid rgba(140, 200, 220, 0.2);
+    background: rgba(140, 200, 220, 0.04);
     color: inherit;
     font-family: inherit;
     cursor: pointer;
@@ -31,13 +31,13 @@
 
 .wdjg-ks-card:hover,
 .wdjg-ks-card:focus-visible {
-    border-color: rgba(255, 200, 110, 0.6);
-    background: rgba(255, 190, 90, 0.1);
+    border-color: rgba(111, 211, 232, 0.6);
+    background: rgba(140, 200, 220, 0.1);
 }
 
 .wdjg-ks-card.is-current {
-    border-color: rgba(255, 200, 110, 0.75);
-    background: rgba(255, 190, 90, 0.14);
+    border-color: rgba(111, 211, 232, 0.75);
+    background: rgba(140, 200, 220, 0.14);
 }
 
 .wdjg-ks-card.is-todo {
@@ -51,7 +51,7 @@
     flex: 0 0 auto;
     object-fit: cover;
     border-radius: 8px;
-    border: 1px solid rgba(226, 170, 74, 0.3);
+    border: 1px solid rgba(111, 211, 232, 0.3);
     background: rgba(0, 0, 0, 0.25);
 }
 
@@ -59,7 +59,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #ffcf85;
+    color: #a9e9f7;
     font-size: 22px;
 }
 
@@ -71,14 +71,14 @@
 .wdjg-ks-name {
     font-size: 14px;
     font-weight: 600;
-    color: #ffe6bd;
+    color: #e6f1f5;
 }
 
 .wdjg-ks-desc {
     margin-top: 3px;
     font-size: 11px;
     line-height: 1.4;
-    color: rgba(243, 226, 198, 0.55);
+    color: rgba(205, 225, 235, 0.55);
 }
 
 .wdjg-ks-tag {
@@ -86,10 +86,10 @@
     font-size: 11px;
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid rgba(226, 170, 74, 0.4);
-    color: #ffd27a;
+    border: 1px solid rgba(111, 211, 232, 0.4);
+    color: #a9e9f7;
 }
 
 .wdjg-ks-card.is-current .wdjg-ks-tag {
-    background: rgba(255, 190, 90, 0.2);
+    background: rgba(140, 200, 220, 0.2);
 }

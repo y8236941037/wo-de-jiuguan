@@ -13,7 +13,7 @@
 .wdjg-set-group-title {
     font-size: 11px;
     letter-spacing: 2px;
-    color: rgba(243, 226, 198, 0.45);
+    color: rgba(205, 225, 235, 0.45);
     margin-bottom: 8px;
     padding-left: 2px;
 }
@@ -24,9 +24,9 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(226, 170, 74, 0.16);
-    background: rgba(255, 190, 90, 0.04);
+    border-radius: 12px;
+    border: 1px solid rgba(140, 200, 220, 0.16);
+    background: rgba(140, 200, 220, 0.04);
     margin-bottom: 8px;
 }
 
@@ -42,14 +42,14 @@
 .wdjg-set-row-title {
     font-size: 14px;
     font-weight: 600;
-    color: #ffe6bd;
+    color: #e6f1f5;
     line-height: 1.3;
 }
 
 .wdjg-set-row-desc {
     margin-top: 3px;
     font-size: 11px;
-    color: rgba(243, 226, 198, 0.5);
+    color: rgba(205, 225, 235, 0.5);
     line-height: 1.35;
 }
 
@@ -60,9 +60,9 @@
     justify-content: center;
     padding: 7px 14px;
     border-radius: 9px;
-    border: 1px solid rgba(226, 170, 74, 0.35);
-    background: rgba(255, 190, 90, 0.08);
-    color: #ffe6bd;
+    border: 1px solid rgba(111, 211, 232, 0.35);
+    background: rgba(140, 200, 220, 0.08);
+    color: #e6f1f5;
     font-size: 13px;
     font-family: inherit;
     line-height: 1.4;
@@ -76,9 +76,9 @@
 }
 
 .wdjg-btn:hover {
-    background: rgba(255, 190, 90, 0.2);
-    border-color: rgba(255, 200, 110, 0.7);
-    color: #fff1d6;
+    background: rgba(140, 200, 220, 0.2);
+    border-color: rgba(111, 211, 232, 0.7);
+    color: #e6f1f5;
 }
 
 .wdjg-btn:active {
@@ -106,7 +106,7 @@
     inset: 0;
     border-radius: 11px;
     background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(226, 170, 74, 0.3);
+    border: 1px solid rgba(111, 211, 232, 0.3);
     cursor: pointer;
     transition: background 0.18s ease, border-color 0.18s ease;
 }
@@ -119,18 +119,18 @@
     left: 2px;
     top: 2px;
     border-radius: 50%;
-    background: #c9a36b;
+    background: #6fd3e8;
     transition: transform 0.18s ease, background 0.18s ease;
 }
 
 .wdjg-switch input:checked + .wdjg-slider {
-    background: rgba(240, 180, 90, 0.45);
-    border-color: rgba(255, 200, 110, 0.7);
+    background: rgba(111, 211, 232, 0.45);
+    border-color: rgba(111, 211, 232, 0.7);
 }
 
 .wdjg-switch input:checked + .wdjg-slider::before {
     transform: translateX(18px);
-    background: #ffe2a8;
+    background: #a9e9f7;
 }
 
 /* ---------- 更新确认框（发现新版本 → 立即更新 → 更新中） ---------- */
@@ -154,9 +154,9 @@
     width: min(360px, 88vw);
     padding: 18px 20px 16px;
     border-radius: 12px;
-    background: rgba(26, 15, 7, 0.97);
-    border: 1px solid rgba(240, 190, 90, 0.5);
-    color: #ffe6bd;
+    background: rgba(10, 17, 22, 0.97);
+    border: 1px solid rgba(111, 211, 232, 0.5);
+    color: #e6f1f5;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
@@ -169,7 +169,7 @@
 .wdjg-up-text {
     font-size: 13px;
     line-height: 1.7;
-    color: #e8d3a8;
+    color: #a9e9f7;
 }
 
 .wdjg-up-actions {
@@ -180,9 +180,9 @@
 }
 
 .wdjg-up-primary {
-    color: #fff1d6;
-    border-color: rgba(255, 200, 110, 0.7);
-    background: rgba(255, 190, 90, 0.18);
+    color: #e6f1f5;
+    border-color: rgba(111, 211, 232, 0.7);
+    background: rgba(140, 200, 220, 0.18);
 }
 
 .wdjg-up-spin {
