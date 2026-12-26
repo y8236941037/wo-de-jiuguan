@@ -34,6 +34,7 @@ const YU_YAN_CHAO_SHI = 8000; // 预演没等到事件就把标记清掉，别�
 const jiLu = [];
 let yuYanJi = null; // 最近一次预演（不属于真实发送记录，单独存）
 let yuYanDeng = false; // 正在等这一趟 dryRun 的事件
+let yuYanShiJian = []; // 这一趟预演期间收到过的事件名（失败时用来说明酒馆走到了哪一步）
 const dingYue = new Set();
 let xuHao = 0;
 let daiDing = null; // 正在生成中的这一次
@@ -175,6 +176,15 @@ function shouHuo(getContext, leiXing, shuJu) {
     tongZhi();
 }
 
+/** 预演收尾：酒馆没发出 SETTINGS_READY / GENERATE_AFTER_DATA（只拼了消息列表）时，
+ *  用已经收集到的消息、世界书、预设、上下文凑出一条预演记录。 */
+function qiangZhiShouHuoYuYan(getContext) {
+    if (!yuYanDeng || !daiDing) return false;
+    const leiXing = daiDing.类型 || '聊天补全';
+    shouHuo(getContext, leiXing, {});
+    return !!yuYanJi;
+}
+
 /** 事件字符串兜底（照抄酒馆 public/scripts/events.js）。拿不到 eventTypes 时才不会听错名字 */
 const SHI_JIAN_ZI = {
     GENERATION_STARTED: 'generation_started',
@@ -203,6 +213,7 @@ export function anZhuangFaSongJianCe(getContext) {
     const shiJian = (name) => et?.[name] || SHI_JIAN_ZI[name] || name;
     const yingShe = (name) => es.on(shiJian(name), (...args) => {
         try {
+            if (yuYanDeng) yuYanShiJian.push(name);
             handlers[name](...args);
         } catch (err) {
             console.warn('[我的酒馆] 记录发送内容时出错：', err);
@@ -274,6 +285,7 @@ export function shiFouZaiYuYan() {
  */
 export async function yuYanFaSong(getCtx) {
     const c = typeof getCtx === 'function' ? getCtx?.() : getCtx;
+    const yuanYuYan = yuYanJi; // 记下旧预演，判断这一趟是否真的产生了新的
     if (!c || typeof c.generate !== 'function') {
         return { ok: false, cuo: '酒馆没提供 generate()，这个版本没法预演' };
     }
@@ -286,6 +298,7 @@ export async function yuYanFaSong(getCtx) {
         /* 读不到就当不在生成 */
     }
     yuYanDeng = true;
+    yuYanShiJian = [];
     const chaoShi = setTimeout(() => {
         yuYanDeng = false;
         tongZhi();
@@ -293,17 +306,24 @@ export async function yuYanFaSong(getCtx) {
     try {
         await c.generate('normal', {}, true);
         // dryRun 不返回内容，靠事件收尾；给收尾一个极短的宽限
-        for (let i = 0; i < 20 && yuYanDeng && !yuYanJi; i++) {
+        for (let i = 0; i < 20 && yuYanDeng && yuYanJi === yuanYuYan; i++) {
             await new Promise((r) => setTimeout(r, 50));
         }
+        // 酒馆没走到发送前那步的收尾事件，但已经拼出了消息：用已有数据收尾
+        if (yuYanDeng && yuYanJi === yuanYuYan) qiangZhiShouHuoYuYan(getCtx);
     } catch (err) {
         return { ok: false, cuo: '预演失败：' + (err?.message || err) };
     } finally {
         clearTimeout(chaoShi);
         yuYanDeng = false;
+        if (daiDing?.预演) daiDing = null; // 只清预演留下的半成品，不动真实生成
     }
-    if (!yuYanJi) {
-        return { ok: false, cuo: '这一趟没拼出内容（没选角色、聊天为空，或酒馆没走到发送前那步）' };
+    if (!yuYanJi || yuYanJi === yuanYuYan) {
+        const shiJianWen = yuYanShiJian.length ? [...new Set(yuYanShiJian)].join('、') : '无';
+        return {
+            ok: false,
+            cuo: `这一趟没拼出内容（没选角色、聊天为空，或酒馆没走到发送前那步）。收到的事件：${shiJianWen}`,
+        };
     }
     tongZhi();
     return { ok: true, id: yuYanJi.id };
