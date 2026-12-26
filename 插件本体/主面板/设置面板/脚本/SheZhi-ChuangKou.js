@@ -5,6 +5,7 @@
  */
 import { loadCss } from '../../../公共/脚本/YangShiJiaZai.js';
 import { zhiJianJianCha, shengJiDao, tiXingShuaXin } from '../../../公共/脚本/GengXin.js';
+import { huoQuKuanShi } from '../../款式/脚本/KuanShi.js';
 
 function escHtml(s) {
     return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -84,6 +85,16 @@ export function mountSettingsView(container, ctx = {}) {
 
     container.innerHTML = `
         <div class="wdjg-body">
+            <div class="wdjg-set-group">
+                <div class="wdjg-set-group-title">外 观</div>
+                <div class="wdjg-set-row">
+                    <div class="wdjg-set-row-text">
+                        <div class="wdjg-set-row-title">界面款式</div>
+                        <div class="wdjg-set-row-desc">当前：${escHtml(huoQuKuanShi(settings.skin).name)} · 点进去选择另一套</div>
+                    </div>
+                    <button type="button" class="wdjg-btn" id="wdjg-set-skin">选择</button>
+                </div>
+            </div>
             <div class="wdjg-set-group">
                 <div class="wdjg-set-group-title">窗 口</div>
                 <div class="wdjg-set-row">
@@ -166,6 +177,11 @@ export function mountSettingsView(container, ctx = {}) {
     // 语言 API 设置 → 打开语言 API 库
     container.querySelector('#wdjg-set-api').addEventListener('click', () => {
         ctx.openApiLib?.('yuyan');
+    });
+
+    // 界面款式 → 打开款式选择视图（主窗口里的一个视图）
+    container.querySelector('#wdjg-set-skin').addEventListener('click', () => {
+        ctx.openKuanShi?.();
     });
 
     // 字符串提取 → 打开字符串提取面板（主窗口里的一个视图）
