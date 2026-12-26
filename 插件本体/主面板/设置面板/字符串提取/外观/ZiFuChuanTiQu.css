@@ -1,0 +1,252 @@
+/* ============================================================
+   字符串提取面板样式（位置：插件本体/主面板/设置面板/字符串提取/外观/）
+   由 脚本/ZiFuChuanTiQu.js 在打开面板时加载，关闭时卸载
+   ============================================================ */
+
+.wdjg-zf {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 2px 16px;
+    color: #f3e2c6;
+    font-size: 13px;
+}
+
+.wdjg-zf-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wdjg-zf-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffd58a;
+}
+
+.wdjg-zf-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    opacity: 0.9;
+    cursor: pointer;
+}
+
+.wdjg-zf-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(226, 170, 74, 0.28);
+    background: rgba(255, 190, 90, 0.05);
+}
+
+.wdjg-zf-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+    color: #ffd58a;
+}
+
+.wdjg-zf-note {
+    font-size: 12px;
+    line-height: 1.6;
+    opacity: 0.75;
+}
+
+.wdjg-zf-empty {
+    font-size: 12px;
+    opacity: 0.6;
+    padding: 6px 2px;
+}
+
+.wdjg-zf-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-zf-chip {
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(226, 170, 74, 0.35);
+    font-size: 12px;
+}
+
+.wdjg-zf-tag {
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    border: 1px solid rgba(226, 170, 74, 0.35);
+    opacity: 0.85;
+    white-space: nowrap;
+}
+
+.wdjg-zf-tag.ok {
+    border-color: rgba(143, 214, 148, 0.5);
+    color: #bfe8c3;
+}
+
+.wdjg-zf-tag.warn {
+    border-color: rgba(240, 195, 90, 0.6);
+    color: #f0c35a;
+}
+
+.wdjg-zf-group {
+    border-radius: 9px;
+    border: 1px solid rgba(226, 170, 74, 0.25);
+    background: rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+}
+
+.wdjg-zf-group > summary {
+    cursor: pointer;
+    padding: 7px 10px;
+    font-weight: 600;
+}
+
+.wdjg-zf-group > summary span {
+    font-weight: 400;
+    opacity: 0.7;
+    margin-left: 4px;
+}
+
+.wdjg-zf-group > summary em {
+    font-style: normal;
+    font-weight: 400;
+    opacity: 0.6;
+}
+
+.wdjg-zf-items {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 10px 10px;
+}
+
+.wdjg-zf-item {
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border-left: 3px solid rgba(226, 170, 74, 0.5);
+}
+
+.wdjg-zf-item.open {
+    border-left-color: rgba(240, 195, 90, 0.9);
+}
+
+.wdjg-zf-item-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.wdjg-zf-no {
+    opacity: 0.6;
+}
+
+.wdjg-zf-item-text {
+    margin-top: 4px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.wdjg-zf-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wdjg-zf-rule {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.wdjg-zf-rule-name {
+    font-weight: 600;
+}
+
+.wdjg-zf-rule code {
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.wdjg-zf-del {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: #ff8a7a;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.wdjg-zf-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-zf-form input {
+    flex: 1 1 140px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.3);
+    background: rgba(0, 0, 0, 0.3);
+    color: #f3e2c6;
+    font: inherit;
+}
+
+.wdjg-zf-pre {
+    margin: 0;
+    padding: 8px 10px;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(226, 170, 74, 0.2);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.wdjg-zf-label {
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+.wdjg-zf-text {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(226, 170, 74, 0.3);
+    background: rgba(0, 0, 0, 0.3);
+    color: #f3e2c6;
+    font: inherit;
+    resize: vertical;
+}
+
+.wdjg-zf-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+}

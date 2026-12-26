@@ -26,6 +26,7 @@ import { saveSettingsDebounced } from '../../../../../script.js';
 import { jiaZaiMoKuai } from './公共/脚本/AnXuJiaZai.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 import { anZhuangJianCe } from './公共/开发者监测/脚本/ChuanRuJianCe.js';
+import { anZhuangZiFuTiShi } from './公共/字符串规则/脚本/ZiFuGuiZe.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
 const VERSION = '0.5.0';
@@ -101,6 +102,9 @@ jQuery(async () => {
 
     // 开发者监测：报错、酒馆提示、请求、即将发给 API 的内容（只记录，不加载界面）
     anZhuangJianCe(getContext);
+
+    // 字符串规则提示词：启动时就按已保存的设置注入（面板关闭也继续生效）
+    anZhuangZiFuTiShi(getContext, getSettings);
 
     const tryInit = () => {
         if (!document.getElementById('top-settings-holder')) {
