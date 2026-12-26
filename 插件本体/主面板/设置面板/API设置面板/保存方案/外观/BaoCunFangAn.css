@@ -2,6 +2,7 @@
    我的酒馆 · 「保存为方案」子面板
    位置：插件本体/主面板/设置面板/API设置面板/保存方案/外观/
    对应脚本：保存方案/脚本/BaoCunFangAn.js
+   v0.9.1：暖色纸质——纸面弹窗（墨框双线）、楷体标题、纸面输入框、纸按钮。
    ============================================================ */
 
 .wdjg-api-save-mask {
@@ -12,23 +13,25 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(10, 17, 22, 0.72);
+    background: rgba(43, 27, 12, 0.55);
 }
 
 .wdjg-api-save-mask.show {
     display: flex;
 }
 
+/* 纸面弹窗：米黄纸底 + 2px 墨框 + 纸白内框 */
 .wdjg-api-save-panel {
-    width: 260px;
+    width: 270px;
     max-width: 100%;
     box-sizing: border-box;
-    padding: 16px 16px 14px;
+    padding: 18px 18px 15px;
     border-radius: 14px;
-    background: linear-gradient(160deg, #131f28 0%, #0d1720 70%, #0a1116 100%);
-    border: 1px solid rgba(111, 211, 232, 0.55);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), 0 0 30px rgba(140, 200, 220, 0.18);
-    color: #e6f1f5;
+    background: linear-gradient(170deg, #fbf5e6, #f1e4c6);
+    border: 2px solid #5b3d22;
+    box-shadow: inset 0 0 0 3px #f8f0dc, inset 0 0 0 4px rgba(91, 61, 34, 0.22),
+        0 18px 46px rgba(20, 12, 4, 0.5);
+    color: #3b2a1a;
     animation: wdjg-api-save-in 0.16s ease-out;
 }
 
@@ -43,84 +46,114 @@
     }
 }
 
+/* 楷体标题 + 下方墨红细线 */
 .wdjg-api-save-title {
-    font-size: 15px;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif);
+    font-size: 18px;
     font-weight: 700;
-    letter-spacing: 2px;
-    color: #a9e9f7;
+    letter-spacing: 3px;
+    color: #2a1a0e;
     text-align: center;
 }
 
 .wdjg-api-save-line {
-    height: 1px;
-    margin: 10px 0 12px;
-    background: linear-gradient(90deg, transparent, rgba(111, 211, 232, 0.7), transparent);
+    height: 1.5px;
+    margin: 10px 2px 12px;
+    background: linear-gradient(90deg, transparent, rgba(154, 59, 38, 0.7) 20%, rgba(154, 59, 38, 0.7) 80%, transparent);
 }
 
+/* 纸面输入框 */
 .wdjg-api-save-input {
     width: 100%;
     box-sizing: border-box;
     padding: 8px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.3);
-    background: rgba(0, 0, 0, 0.38);
-    color: #e6f1f5;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
     font-size: 13px;
     font-family: inherit;
     outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.wdjg-api-save-input::placeholder {
+    color: rgba(111, 86, 56, 0.55);
 }
 
 .wdjg-api-save-input:focus {
-    border-color: rgba(111, 211, 232, 0.75);
-    box-shadow: 0 0 0 2px rgba(140, 200, 220, 0.15);
+    border-color: #9a3b26;
+    background: #fffcf4;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
 }
 
 .wdjg-api-save-err {
     min-height: 16px;
     margin-top: 6px;
     font-size: 11px;
-    color: #ff8a7a;
+    color: #a8321f;
     line-height: 1.4;
 }
 
 .wdjg-api-save-actions {
     display: flex;
     gap: 8px;
-    margin-top: 6px;
+    margin-top: 8px;
 }
 
+/* 纸按钮：米白纸面 + 墨线 + 硬阴影；悬停墨红底纸白字 */
 .wdjg-api-save-btn {
     flex: 1 1 0;
     padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
-    background: rgba(140, 200, 220, 0.08);
-    color: #e6f1f5;
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
     font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
     font-family: inherit;
+    line-height: 1.4;
     cursor: pointer;
     outline: none;
-    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.55);
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease,
+        box-shadow 0.12s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-api-save-btn:hover {
-    background: rgba(140, 200, 220, 0.2);
-    border-color: rgba(111, 211, 232, 0.7);
-    color: #e6f1f5;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
 }
 
 .wdjg-api-save-btn:active {
-    transform: scale(0.97);
+    transform: translateY(1px);
+    box-shadow: none;
 }
 
 .wdjg-api-save-btn:disabled {
     opacity: 0.55;
     cursor: default;
+    transform: none;
 }
 
+/* 确认键：墨红实底印章 */
 .wdjg-api-save-btn[data-act='ok'] {
-    background: rgba(140, 200, 220, 0.22);
-    border-color: rgba(111, 211, 232, 0.65);
-    font-weight: 600;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    font-weight: 700;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-api-save-btn[data-act='ok']:hover {
+    background: linear-gradient(180deg, #b8502f, #a3432b);
+}
+
+.wdjg-api-save-btn[data-act='ok']:active {
+    box-shadow: none;
 }

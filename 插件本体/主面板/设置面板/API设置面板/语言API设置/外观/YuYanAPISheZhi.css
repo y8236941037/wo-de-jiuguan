@@ -2,6 +2,7 @@
    我的酒馆 · 语言 API 设置面板
    位置：插件本体/主面板/设置面板/API设置面板/语言API设置/外观/
    对应脚本：语言API设置/脚本/YuYanAPISheZhi.js
+   v0.9.1：暖色纸质——纸面输入框、纸下拉列表（墨框弹窗感）、纸按钮、纸面结果弹窗。
    ============================================================ */
 
 /* 保存方案 / 结果浮层靠它定位 */
@@ -25,33 +26,37 @@
 }
 
 .wdjg-api-label {
-    font-size: 11px;
+    font-size: 11.5px;
+    font-weight: 600;
     letter-spacing: 1px;
-    color: rgba(205, 225, 235, 0.55);
+    color: #6f5638;
     padding-left: 2px;
 }
 
+/* 纸面输入框 */
 .wdjg-api-input {
     width: 100%;
     box-sizing: border-box;
     padding: 8px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.28);
-    background: rgba(0, 0, 0, 0.36);
-    color: #e6f1f5;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
     font-size: 13px;
     font-family: inherit;
     outline: none;
-    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .wdjg-api-input::placeholder {
-    color: rgba(205, 225, 235, 0.3);
+    color: rgba(111, 86, 56, 0.55);
 }
 
 .wdjg-api-input:focus {
-    border-color: rgba(111, 211, 232, 0.75);
-    box-shadow: 0 0 0 2px rgba(140, 200, 220, 0.14);
+    border-color: #9a3b26;
+    background: #fffcf4;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
 }
 
 /* ---------- 模型列表（下拉输入框 + 刷新按钮） ---------- */
@@ -74,20 +79,28 @@
     align-items: center;
     justify-content: center;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.28);
-    background: rgba(140, 200, 220, 0.08);
-    color: #a9e9f7;
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #9a3b26;
     font-size: 13px;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.55);
     cursor: pointer;
     outline: none;
-    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease,
+        box-shadow 0.12s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-api-combo-btn:hover {
-    background: rgba(140, 200, 220, 0.2);
-    border-color: rgba(111, 211, 232, 0.7);
-    color: #e6f1f5;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-api-combo-btn:active {
+    transform: translateY(1px);
+    box-shadow: none;
 }
 
 /* 状态提示行（拉取中 / 成功 / 失败原因） */
@@ -95,20 +108,20 @@
     font-size: 10.5px;
     line-height: 1.45;
     padding-left: 2px;
-    color: rgba(205, 225, 235, 0.42);
+    color: #6f5638;
     word-break: break-word;
 }
 
 .wdjg-api-hint.ok {
-    color: #9fd68a;
+    color: #4f7a32;
 }
 
 .wdjg-api-hint.err {
-    color: #ff8a7a;
+    color: #a8321f;
 }
 
 .wdjg-api-hint.loading {
-    color: #6fd3e8;
+    color: #9a3b26;
 }
 
 /* 下拉列表：挂在 body 上，用 fixed 定位，不被窗口 overflow 裁掉 */
@@ -118,12 +131,12 @@
     display: none;
     flex-direction: column;
     box-sizing: border-box;
-    padding: 4px;
+    padding: 5px;
     overflow-y: auto;
     border-radius: 10px;
-    border: 1px solid rgba(111, 211, 232, 0.55);
-    background: linear-gradient(160deg, #131f28 0%, #0d1720 70%, #0a1116 100%);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(140, 200, 220, 0.16);
+    border: 2px solid #5b3d22;
+    background: linear-gradient(170deg, #fbf5e6, #f4e9d2);
+    box-shadow: inset 0 0 0 2px #f8f0dc, 0 16px 40px rgba(20, 12, 4, 0.45);
 }
 
 .wdjg-api-combo-list.show {
@@ -135,7 +148,7 @@
 }
 
 .wdjg-api-combo-list::-webkit-scrollbar-thumb {
-    background: rgba(111, 211, 232, 0.3);
+    background: rgba(91, 61, 34, 0.38);
     border-radius: 3px;
 }
 
@@ -144,12 +157,12 @@
     text-align: left;
     padding: 6px 9px;
     border: none;
-    border-radius: 7px;
+    border-radius: 6px;
     background: transparent;
-    color: #e6f1f5;
+    color: #2a1a0e;
     font-size: 12.5px;
     font-family: inherit;
-    line-height: 1.4;
+    line-height: 1.45;
     cursor: pointer;
     outline: none;
     white-space: nowrap;
@@ -159,45 +172,49 @@
 }
 
 .wdjg-api-combo-item:hover {
-    background: rgba(140, 200, 220, 0.18);
-    color: #e6f1f5;
+    background: rgba(91, 61, 34, 0.12);
+    color: #2a1a0e;
 }
 
 .wdjg-api-combo-item.active {
-    background: rgba(140, 200, 220, 0.24);
-    color: #a9e9f7;
-    font-weight: 600;
+    background: rgba(154, 59, 38, 0.12);
+    color: #9a3b26;
+    font-weight: 700;
 }
 
 .wdjg-api-combo-tip {
     padding: 8px 9px;
     font-size: 11.5px;
     line-height: 1.5;
-    color: rgba(205, 225, 235, 0.55);
+    color: #6f5638;
     word-break: break-word;
 }
 
 .wdjg-api-combo-tip.err {
-    color: #ff8a7a;
+    color: #a8321f;
 }
 
+/* 重试：小纸按钮 */
 .wdjg-api-combo-retry {
     margin: 2px 9px 6px;
-    padding: 5px 10px;
+    padding: 5px 11px;
     align-self: flex-start;
     border-radius: 7px;
-    border: 1px solid rgba(111, 211, 232, 0.4);
-    background: rgba(140, 200, 220, 0.1);
-    color: #e6f1f5;
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
     font-size: 11.5px;
+    font-weight: 600;
     font-family: inherit;
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.55);
     cursor: pointer;
     outline: none;
 }
 
 .wdjg-api-combo-retry:hover {
-    background: rgba(140, 200, 220, 0.22);
-    border-color: rgba(111, 211, 232, 0.7);
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
 }
 
 /* ---------- 按钮 ---------- */
@@ -212,33 +229,41 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* 纸按钮：米白纸面 + 墨线 + 硬阴影；悬停墨红底纸白字 */
 .wdjg-api-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 5px;
     padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
-    background: rgba(140, 200, 220, 0.08);
-    color: #e6f1f5;
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
     font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
     font-family: inherit;
     line-height: 1.4;
     cursor: pointer;
     white-space: nowrap;
     outline: none;
-    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.55);
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease,
+        box-shadow 0.12s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-api-btn:hover {
-    background: rgba(140, 200, 220, 0.2);
-    border-color: rgba(111, 211, 232, 0.7);
-    color: #e6f1f5;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
 }
 
 .wdjg-api-btn:active {
-    transform: scale(0.96);
+    transform: translateY(1px);
+    box-shadow: none;
 }
 
 .wdjg-api-btn:disabled {
@@ -247,10 +272,24 @@
     transform: none;
 }
 
+/* 主按钮（原「金色」→ 墨红印章） */
 .wdjg-api-btn-gold {
-    background: rgba(140, 200, 220, 0.22);
-    border-color: rgba(111, 211, 232, 0.65);
-    font-weight: 600;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    font-weight: 700;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-api-btn-gold:hover {
+    background: linear-gradient(180deg, #b8502f, #a3432b);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-api-btn-gold:active {
+    box-shadow: none;
 }
 
 /* ---------- 头部图标按钮（关闭） ---------- */
@@ -260,20 +299,28 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(140, 200, 220, 0.25);
-    border-radius: 9px;
-    background: rgba(140, 200, 220, 0.05);
-    color: #a9e9f7;
+    box-sizing: border-box;
+    border: 2px solid #5b3d22;
+    border-radius: 6px;
+    background: #f8f0dc;
+    color: #2a1a0e;
+    box-shadow: 0 2px 0 #5b3d22;
     cursor: pointer;
     outline: none;
-    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
     -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-api-icon-btn:hover {
-    background: rgba(140, 200, 220, 0.18);
-    border-color: rgba(111, 211, 232, 0.6);
-    color: #e6f1f5;
+    background: #9a3b26;
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 1px 0 #6e2a1a;
+}
+
+.wdjg-api-icon-btn:active {
+    transform: translateY(1px);
+    box-shadow: none;
 }
 
 /* ---------- 测试结果浮层 ---------- */
@@ -285,13 +332,14 @@
     align-items: center;
     justify-content: center;
     padding: 14px;
-    background: rgba(10, 17, 22, 0.72);
+    background: rgba(43, 27, 12, 0.55);
 }
 
 .wdjg-api-result-mask.show {
     display: flex;
 }
 
+/* 纸面弹窗：米黄纸底 + 2px 墨框 + 纸白内框 */
 .wdjg-api-result-panel {
     width: 100%;
     max-width: 380px;
@@ -299,33 +347,50 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    padding: 14px;
+    padding: 16px 18px 14px;
     border-radius: 14px;
-    background: linear-gradient(160deg, #131f28 0%, #0d1720 70%, #0a1116 100%);
-    border: 1px solid rgba(111, 211, 232, 0.55);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), 0 0 30px rgba(140, 200, 220, 0.18);
-    color: #e6f1f5;
+    background: linear-gradient(170deg, #fbf5e6, #f1e4c6);
+    border: 2px solid #5b3d22;
+    box-shadow: inset 0 0 0 3px #f8f0dc, inset 0 0 0 4px rgba(91, 61, 34, 0.22),
+        0 18px 46px rgba(20, 12, 4, 0.5);
+    color: #3b2a1a;
 }
 
+/* 楷体标题 + 墨红竖条 */
 .wdjg-api-result-title {
-    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif);
+    font-size: 17px;
     font-weight: 700;
-    letter-spacing: 1px;
-    color: #a9e9f7;
-    margin-bottom: 8px;
+    letter-spacing: 2px;
+    color: #2a1a0e;
+    margin-bottom: 9px;
     flex: 0 0 auto;
 }
 
+.wdjg-api-result-title::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 4px;
+    height: 1em;
+    border-radius: 2px;
+    background: #9a3b26;
+}
+
+/* 结果内容：纸白代码块 */
 .wdjg-api-result-text {
     margin: 0;
-    padding: 10px;
+    padding: 10px 11px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.38);
-    border: 1px solid rgba(140, 200, 220, 0.18);
-    color: #e6f1f5;
+    background: #fdf8ec;
+    border: 1.5px solid rgba(91, 61, 34, 0.32);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.08);
+    color: #2a1a0e;
     font-size: 12px;
     font-family: inherit;
-    line-height: 1.6;
+    line-height: 1.65;
     white-space: pre-wrap;
     word-break: break-word;
     overflow-y: auto;
@@ -337,6 +402,6 @@
 .wdjg-api-result-actions {
     display: flex;
     justify-content: flex-end;
-    margin-top: 10px;
+    margin-top: 12px;
     flex: 0 0 auto;
 }

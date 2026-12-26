@@ -9,7 +9,7 @@
  *   ctx: { getSettings, persist, toast, onApply(id) }
  */
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
-import { KUAN_SHI_LIST } from '../../../款式/脚本/KuanShi.js';
+import { KUAN_SHI_LIST, huoQuKuanShi } from '../../../款式/脚本/KuanShi.js';
 
 const CSS_URL = new URL('../外观/KuanShiXuanZe.css', import.meta.url).href;
 
@@ -21,8 +21,9 @@ export function mountKuanShiView(container, ctx = {}) {
     loadCss(CSS_URL);
     let destroyed = false;
 
+    // 实际生效的款式 id：旧设置里的 'default'（已移除的经典金棕）会自动回落到暖色纸质
     function dangQian() {
-        return ctx.getSettings?.()?.skin || 'default';
+        return huoQuKuanShi(ctx.getSettings?.()?.skin).id;
     }
 
     function render() {

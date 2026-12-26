@@ -1,27 +1,41 @@
 /* ============================================================
-   我的酒馆 · 公共样式（窗口壳 / 头部 / 底部 / 缩放手柄 / 提示）
+   我的酒馆 · 公共样式（窗口壳 / 头部 / 底部 / 视图装饰 / 缩放手柄 / 提示）
    位置：插件本体/公共/外观/
+   主题：暖色纸质（米黄纸底 + 纸纹 + 墨色双层线框 + 墨红印章）
    · 顶栏启动按钮样式 → 按钮样式/外观/QiDongAnNiu.css
-   · 头部图标按钮（设置 / 关闭）样式 → 主面板/外观/Zhu-ChuangKou.css
+   · 主面板卡片样式 → 主面板/款式/暖色纸质/外观/NuanSeZhiZhi.css
+   v0.9.1：全插件统一为暖色纸质主题，配色令牌、窗口壳、各视图装饰都在这里定义。
    ============================================================ */
 
 /* ---------- 浮动窗口壳 ---------- */
 .wdjg-window {
-    /* ---------- 统一配色令牌 ----------
-       全插件（主面板 + 各视图）只认这一套颜色，取自主面板 v0.7.1 的冷色调：
-       青蓝强调色 #6fd3e8、石墨深底 #0a1116、正文 #e6f1f5、次要文字 rgba(205, 225, 235, α)。
-       细线用 rgba(var(--wdjg-c-line-rgb), α)，强调色浅底用 rgba(var(--wdjg-c-accent-rgb), α)。
+    /* ---------- 统一配色令牌（暖色纸质） ----------
+       全插件（主面板 + 各视图）只认这一套颜色：
+       纸底 #f1e6cc / 纸白 #f8f0dc / 纸深 #e4d1a6 / 墨 #3b2a1a / 墨线 #5b3d22 / 墨红 #9a3b26。
+       细线用 rgba(var(--wdjg-c-line-rgb), α)，强调色底用 rgba(var(--wdjg-c-accent-rgb), α)。
        改配色时先改这里，再改各视图中同值的字面量。 */
-    --wdjg-c-accent: #6fd3e8;
-    --wdjg-c-accent-rgb: 111, 211, 232;
-    --wdjg-c-accent-hi: #a9e9f7;
-    --wdjg-c-line-rgb: 140, 200, 220;
-    --wdjg-c-text: #e6f1f5;
-    --wdjg-c-dim-rgb: 205, 225, 235;
-    --wdjg-c-deep: #0a1116;
-    --wdjg-c-card: #122029;
-    --wdjg-c-danger: #ff9a8a;
-    --wdjg-c-ok: #8fe0a8;
+    --wdjg-c-accent: #9a3b26;
+    --wdjg-c-accent-rgb: 154, 59, 38;
+    --wdjg-c-accent-hi: #b8502f;
+    --wdjg-c-line-rgb: 91, 61, 34;
+    --wdjg-c-text: #3b2a1a;
+    --wdjg-c-dim-rgb: 94, 70, 46;
+    --wdjg-c-deep: #f1e6cc;
+    --wdjg-c-card: #f8f0dc;
+    --wdjg-c-danger: #a8321f;
+    --wdjg-c-ok: #4f7a32;
+    --wdjg-c-warn: #a86a1c;
+
+    /* 纸质主题专用令牌 */
+    --wdjg-paper: #f1e6cc;
+    --wdjg-paper-lite: #f8f0dc;
+    --wdjg-paper-deep: #e4d1a6;
+    --wdjg-ink: #3b2a1a;
+    --wdjg-ink-soft: #6f5638;
+    --wdjg-line: #5b3d22;
+    --wdjg-seal: #9a3b26;
+    --wdjg-serif: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    --wdjg-ui-font: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
 
     position: fixed;
     z-index: 9999;
@@ -29,17 +43,28 @@
     flex-direction: column;
     box-sizing: border-box;
     overflow: hidden;
-    background: linear-gradient(160deg, #2a1a0e 0%, #1a0f07 60%, #120a05 100%);
-    border: 1px solid rgba(226, 170, 74, 0.35);
-    border-radius: 18px;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 200, 100, 0.06),
-        0 0 60px rgba(240, 150, 40, 0.12);
-    color: #f3e2c6;
-    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+        radial-gradient(ellipse at center, rgba(241, 230, 204, 0) 52%, rgba(91, 61, 34, 0.2) 100%),
+        linear-gradient(rgba(241, 230, 204, 0.88), rgba(241, 230, 204, 0.88)),
+        url("../资源/纸纹.jpg");
+    background-size: auto, auto, 256px 256px;
+    border: 3px solid var(--wdjg-line);
+    border-radius: 16px;
+    box-shadow: inset 0 0 0 3px var(--wdjg-paper), inset 0 0 0 4px rgba(91, 61, 34, 0.3),
+        0 24px 60px rgba(20, 12, 4, 0.55);
+    color: var(--wdjg-c-text);
+    font-family: var(--wdjg-serif);
     text-align: left;
 
     /* ★ 防模糊关键：窗口本身绝不能加 transform / scale / filter。
        缩放靠内层 .wdjg-zoom 的 CSS zoom —— 重新排版、按新字号渲染，放大也不会糊。 */
+}
+
+/* 表单控件用清楚的无衬线，长文本 / 密钥更好认 */
+.wdjg-window input,
+.wdjg-window textarea,
+.wdjg-window select {
+    font-family: var(--wdjg-ui-font);
 }
 
 /* 内容层：固定基准尺寸（JS 会再设一次），缩放时只改 zoom，内容整体等比放大缩小 */
@@ -66,15 +91,16 @@
     }
 }
 
-/* 顶部一条金色流光 */
+/* 顶部一条墨红细线（像装裱的压条） */
 .wdjg-window::before {
     content: "";
     position: absolute;
-    left: 22px;
-    right: 22px;
+    left: 16px;
+    right: 16px;
     top: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, #f0b45a, #ffe2a8, #f0b45a, transparent);
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, transparent, var(--wdjg-seal), #c46a4a, var(--wdjg-seal), transparent);
     opacity: 0.85;
     pointer-events: none;
     z-index: 3;
@@ -86,8 +112,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 16px 16px 12px;
-    border-bottom: 1px solid rgba(226, 170, 74, 0.14);
+    padding: 14px 18px 12px;
+    background: linear-gradient(180deg, #f6eed9, #ead9b3);
+    border-bottom: 2px solid var(--wdjg-line);
+    box-shadow: inset 0 -3px 0 var(--wdjg-paper), inset 0 -4px 0 rgba(91, 61, 34, 0.22);
     flex: 0 0 auto;
     cursor: grab;
     user-select: none;
@@ -107,14 +135,14 @@
 }
 
 .wdjg-logo {
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     flex: 0 0 auto;
-    border-radius: 12px;
+    border-radius: 10px;
     overflow: hidden;
-    border: 1px solid rgba(240, 190, 90, 0.5);
-    box-shadow: 0 0 18px rgba(240, 160, 50, 0.3);
-    background: #2a1a0e;
+    border: 2px solid var(--wdjg-line);
+    box-shadow: inset 0 0 0 2px var(--wdjg-paper-lite), 0 2px 0 var(--wdjg-line);
+    background: var(--wdjg-paper-lite);
 }
 
 .wdjg-logo img {
@@ -130,22 +158,56 @@
 }
 
 .wdjg-title {
-    font-size: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--wdjg-serif);
+    font-size: 25px;
     font-weight: 700;
-    letter-spacing: 2px;
-    color: #ffd9a0;
-    line-height: 1.2;
-    text-shadow: 0 0 18px rgba(255, 180, 70, 0.35);
+    letter-spacing: 5px;
+    color: #2a1a0e;
+    line-height: 1.15;
+    text-shadow: 0 1px 0 rgba(255, 250, 235, 0.75);
+}
+
+/* 标题前的墨红印章（「酒」） */
+.wdjg-title::before {
+    content: "酒";
+    flex: 0 0 auto;
+    width: 27px;
+    height: 27px;
+    border-radius: 4px;
+    background: var(--wdjg-seal);
+    color: #f8f0dc;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 27px;
+    text-align: center;
+    letter-spacing: 0;
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.45), 0 1px 0 rgba(42, 26, 14, 0.4);
 }
 
 .wdjg-subtitle {
-    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-family: var(--wdjg-serif);
     font-size: 10px;
-    letter-spacing: 1.6px;
-    color: rgba(243, 226, 198, 0.45);
+    letter-spacing: 2px;
+    color: var(--wdjg-ink-soft);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.wdjg-subtitle::before,
+.wdjg-subtitle::after {
+    content: "";
+    flex: 0 0 auto;
+    width: 14px;
+    height: 1px;
+    background: var(--wdjg-line);
 }
 
 .wdjg-header-actions {
@@ -155,42 +217,123 @@
     flex: 0 0 auto;
 }
 
+/* ---------- 头部图标按钮（设置 / 返回 / 关闭）：米白实框 + 墨线 ---------- */
+.wdjg-icon-btn {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: var(--wdjg-paper-lite);
+    border: 2px solid var(--wdjg-line);
+    border-radius: 6px;
+    color: #2a1a0e;
+    font-size: 15px;
+    box-shadow: 0 2px 0 var(--wdjg-line);
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-icon-btn:hover,
+.wdjg-icon-btn.active {
+    background: var(--wdjg-seal);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 1px 0 #6e2a1a;
+}
+
+.wdjg-icon-btn:active {
+    transform: translateY(1px);
+    box-shadow: none;
+}
+
+#wdjg-btn-close:hover {
+    transform: rotate(90deg);
+}
+
 /* ---------- 视图容器 ---------- */
 .wdjg-view {
+    position: relative;
     display: none;
     flex: 1 1 auto;
     min-height: 0;
     flex-direction: column;
-    /* 所有视图共用主面板的正文色，各面板样式不必再各写一遍 */
-    color: var(--wdjg-c-text, #e6f1f5);
+    /* 所有视图共用正文墨色，各面板样式不必再各写一遍 */
+    color: var(--wdjg-c-text, #3b2a1a);
 }
 
 .wdjg-view.active {
     display: flex;
 }
 
-/* 选中文字：与主面板强调色一致 */
+/* 四角墨线角花：所有视图统一，边缘不空旷 */
+.wdjg-view::before {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) left top / 42px 2px no-repeat,
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) left top / 2px 42px no-repeat,
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) right top / 42px 2px no-repeat,
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) right top / 2px 42px no-repeat,
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) left bottom / 42px 2px no-repeat,
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) left bottom / 2px 42px no-repeat,
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) right bottom / 42px 2px no-repeat,
+        linear-gradient(rgba(91, 61, 34, 0.55), rgba(91, 61, 34, 0.55)) right bottom / 2px 42px no-repeat;
+}
+
+/* 内框细线：离边 6px，把边缘收成装裱框 */
+.wdjg-view::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px solid rgba(91, 61, 34, 0.42);
+    border-radius: 10px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* 选中文字：墨红半透明底，保持墨字清楚 */
 .wdjg-view ::selection {
-    background: rgba(111, 211, 232, 0.3);
-    color: #ffffff;
+    background: rgba(154, 59, 38, 0.24);
+    color: #2a1a0e;
 }
 
 /* ---------- 主体 ---------- */
 .wdjg-body {
-    padding: 16px;
-    margin-right: 8px; /* 给右侧滚动条让出位置，别被缩放手柄盖住 */
+    padding: 16px 18px 14px;
+    margin-right: 6px; /* 给右侧滚动条让出位置，别被缩放手柄盖住 */
     overflow-y: auto;
     flex: 1 1 auto;
     min-height: 0;
+    box-sizing: border-box;
 }
 
-.wdjg-body::-webkit-scrollbar {
+.wdjg-body::-webkit-scrollbar,
+.wdjg-view ::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
 }
 
-.wdjg-body::-webkit-scrollbar-thumb {
-    background: rgba(226, 170, 74, 0.3);
+.wdjg-body::-webkit-scrollbar-track,
+.wdjg-view ::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.wdjg-body::-webkit-scrollbar-thumb,
+.wdjg-view ::-webkit-scrollbar-thumb {
+    background: rgba(91, 61, 34, 0.38);
     border-radius: 3px;
+}
+
+.wdjg-body::-webkit-scrollbar-thumb:hover,
+.wdjg-view ::-webkit-scrollbar-thumb:hover {
+    background: rgba(91, 61, 34, 0.58);
 }
 
 /* ---------- 底部 ---------- */
@@ -199,19 +342,22 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 11px 16px 13px;
-    border-top: 1px solid rgba(226, 170, 74, 0.12);
+    padding: 10px 16px 12px;
+    background: linear-gradient(180deg, #e8d7b0, #dcc596);
+    border-top: 2px solid var(--wdjg-line);
+    box-shadow: inset 0 3px 0 var(--wdjg-paper), inset 0 4px 0 rgba(91, 61, 34, 0.2);
+    font-family: var(--wdjg-serif);
     font-size: 11px;
-    letter-spacing: 1px;
-    color: rgba(243, 226, 198, 0.38);
+    letter-spacing: 2px;
+    color: var(--wdjg-ink-soft);
     flex: 0 0 auto;
 }
 
 .wdjg-dot {
-    width: 3px;
-    height: 3px;
+    width: 4px;
+    height: 4px;
     border-radius: 50%;
-    background: rgba(226, 170, 74, 0.55);
+    background: var(--wdjg-seal);
 }
 
 /* ---------- 缩放手柄（8 条边 / 角，贴在窗口内侧，不超出边框） ---------- */
@@ -292,21 +438,25 @@ body.wdjg-resizing {
     -webkit-user-select: none;
 }
 
-/* ---------- 小提示 ---------- */
+/* ---------- 小提示：一张小纸条 ---------- */
 .wdjg-toast {
     position: fixed;
     left: 50%;
     bottom: 36px;
     z-index: 10001;
     transform: translate(-50%, 12px);
-    padding: 10px 18px;
+    padding: 10px 20px;
     border-radius: 10px;
-    background: rgba(26, 15, 7, 0.95);
-    border: 1px solid rgba(240, 190, 90, 0.5);
-    color: #ffe6bd;
-    font-size: 13px;
-    letter-spacing: 0.5px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 22px rgba(240, 160, 50, 0.18);
+    background:
+        linear-gradient(rgba(248, 240, 220, 0.94), rgba(248, 240, 220, 0.94)),
+        url("../资源/纸纹.jpg") 0 0 / 200px 200px;
+    border: 2px solid #5b3d22;
+    color: #3b2a1a;
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 14px;
+    letter-spacing: 1px;
+    box-shadow: inset 0 0 0 2px #f1e6cc, inset 0 0 0 3px rgba(91, 61, 34, 0.3),
+        0 8px 22px rgba(20, 12, 4, 0.35);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s ease, transform 0.2s ease;
@@ -320,7 +470,15 @@ body.wdjg-resizing {
 /* ---------- 移动端 ---------- */
 @media (max-width: 560px) {
     .wdjg-title {
-        font-size: 18px;
+        font-size: 20px;
+        letter-spacing: 3px;
+    }
+
+    .wdjg-title::before {
+        width: 23px;
+        height: 23px;
+        line-height: 23px;
+        font-size: 12px;
     }
 
     .wdjg-logo {
@@ -329,10 +487,175 @@ body.wdjg-resizing {
     }
 
     .wdjg-header {
-        padding: 14px 12px 10px;
+        padding: 12px 14px 10px;
+    }
+
+    .wdjg-icon-btn {
+        width: 32px;
+        height: 32px;
     }
 
     .wdjg-body {
         padding: 12px;
     }
+}
+
+/* ============================================================
+   通用纸按钮 / 纸开关（设置、图鉴、字符串提取等面板共用）
+   没打开设置面板时（例如直接进图鉴）也能用到同一套按钮与开关。
+   ============================================================ */
+.wdjg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    font-family: inherit;
+    line-height: 1.4;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.55);
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease,
+        box-shadow 0.12s ease;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-btn:hover {
+    background: #9a3b26;
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-btn:active {
+    transform: translateY(1px);
+    box-shadow: none;
+}
+
+.wdjg-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.wdjg-btn.danger {
+    border-color: rgba(168, 50, 31, 0.65);
+    color: #8a2a18;
+}
+
+.wdjg-btn.danger:hover {
+    background: #a8321f;
+    border-color: #7a2414;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #7a2414;
+}
+
+/* 主按钮：墨红实底印章（保存 / 添加 等） */
+.wdjg-btn.primary {
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-btn.primary:hover {
+    background: linear-gradient(180deg, #b8502f, #a3432b);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-btn.primary:active {
+    box-shadow: none;
+}
+
+.wdjg-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+    transform: none;
+}
+
+/* 纸开关：米白纸槽 + 墨红圆点 */
+.wdjg-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    flex: 0 0 auto;
+}
+
+.wdjg-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.wdjg-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 11px;
+    background: #f3e8cf;
+    border: 1.5px solid rgba(91, 61, 34, 0.55);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.16);
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.wdjg-slider::before {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    left: 2px;
+    top: 2px;
+    border-radius: 50%;
+    background: #6f5638;
+    box-shadow: 0 1px 0 rgba(43, 27, 12, 0.3);
+    transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.wdjg-switch input:checked + .wdjg-slider {
+    background: #9a3b26;
+    border-color: #6e2a1a;
+}
+
+.wdjg-switch input:checked + .wdjg-slider::before {
+    transform: translateX(18px);
+    background: #f8f0dc;
+}
+
+/* 输入框（通用纸面输入框） */
+.wdjg-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wdjg-input::placeholder {
+    color: rgba(111, 86, 56, 0.55);
+}
+
+.wdjg-input:focus {
+    border-color: #9a3b26;
+    background: #fffcf4;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
 }

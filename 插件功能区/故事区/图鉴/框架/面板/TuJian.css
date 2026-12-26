@@ -1,14 +1,21 @@
 /* ============================================================
    世界图鉴面板样式（位置：插件功能区/故事区/图鉴/框架/面板/）
    由 脚本/TuJian.js 在打开面板时加载，关闭时卸载
+   v0.9.1：暖色纸质——纸面签页、米白纸卡、纸面弹窗，与其他面板统一。
    ============================================================ */
 
 .wdjg-tj {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 4px 2px 16px;
-    color: #e6f1f5;
+    padding: 16px 16px 16px;
+    margin-right: 0;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    color: #3b2a1a;
     font-size: 13px;
 }
 
@@ -20,15 +27,26 @@
     gap: 6px;
 }
 
+/* 标题：楷体墨色 + 墨红竖条 */
 .wdjg-tj-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: #a9e9f7;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #2a1a0e;
+}
+
+.wdjg-tj-title i {
+    color: #9a3b26;
+    font-size: 17px;
 }
 
 .wdjg-tj-cun {
     font-size: 12px;
-    opacity: 0.75;
+    color: #6f5638;
 }
 
 .wdjg-tj-bar {
@@ -44,15 +62,22 @@
     align-items: center;
     gap: 6px;
     font-size: 12px;
+    color: #4a3520;
+    cursor: pointer;
+}
+
+.wdjg-tj-switch input {
+    accent-color: #9a3b26;
     cursor: pointer;
 }
 
 .wdjg-tj-status {
     font-size: 12px;
     line-height: 1.6;
-    opacity: 0.75;
+    color: #6f5638;
 }
 
+/* ---------- 种类签页：纸面胶囊，选中墨红 ---------- */
 .wdjg-tj-tabs {
     display: flex;
     gap: 6px;
@@ -60,41 +85,70 @@
 }
 
 .wdjg-tj-tab {
-    padding: 5px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 13px;
     border-radius: 999px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
-    background: transparent;
-    color: #e6f1f5;
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #4a3520;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
     cursor: pointer;
-    font: inherit;
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.3);
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wdjg-tj-tab:hover {
+    border-color: #9a3b26;
+    color: #2a1a0e;
 }
 
 .wdjg-tj-tab.active {
-    background: rgba(140, 200, 220, 0.2);
-    border-color: #6fd3e8;
-    color: #a9e9f7;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 1.5px 0 #6e2a1a;
 }
 
 .wdjg-tj-tab span {
-    opacity: 0.7;
-    margin-left: 2px;
+    opacity: 0.8;
+    font-size: 11px;
 }
 
+/* 搜索框 */
 .wdjg-tj-search input {
     width: 100%;
     box-sizing: border-box;
-    padding: 6px 8px;
+    padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.3);
-    background: rgba(0, 0, 0, 0.3);
-    color: #e6f1f5;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: #fdf8ec;
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
     font: inherit;
+    font-size: 12.5px;
+    outline: none;
 }
 
+.wdjg-tj-search input::placeholder {
+    color: rgba(111, 86, 56, 0.55);
+}
+
+.wdjg-tj-search input:focus {
+    border-color: #9a3b26;
+    background: #fffcf4;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.16);
+}
+
+/* ---------- 条目列表：米白纸卡 ---------- */
 .wdjg-tj-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
 }
 
 .wdjg-tj-card {
@@ -102,21 +156,28 @@
     flex-direction: column;
     gap: 3px;
     text-align: left;
-    padding: 8px 10px;
+    padding: 9px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(140, 200, 220, 0.25);
-    background: rgba(140, 200, 220, 0.05);
-    color: #e6f1f5;
+    border: 1.5px solid rgba(91, 61, 34, 0.4);
+    background: linear-gradient(170deg, #fbf5e6, #f2e7ce);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.6), 0 2px 0 rgba(91, 61, 34, 0.1);
+    color: #2a1a0e;
     cursor: pointer;
     font: inherit;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .wdjg-tj-card:hover {
-    border-color: rgba(111, 211, 232, 0.6);
+    border-color: rgba(154, 59, 38, 0.6);
+    background: linear-gradient(170deg, #fdf9ee, #f6ecd6);
+    transform: translateY(-1px);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.7), 0 3px 0 rgba(91, 61, 34, 0.12);
 }
 
 .wdjg-tj-card-name {
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.5px;
 }
 
 .wdjg-tj-card-meta {
@@ -124,40 +185,45 @@
     gap: 6px;
     align-items: center;
     font-size: 11px;
-    opacity: 0.7;
+    color: #6f5638;
 }
 
 .wdjg-tj-card-desc {
     font-size: 12px;
-    opacity: 0.8;
+    color: #6f5638;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .wdjg-tj-tag {
-    padding: 1px 7px;
+    padding: 1px 8px;
     border-radius: 6px;
     font-size: 11px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
+    border: 1px solid rgba(154, 59, 38, 0.38);
+    background: rgba(154, 59, 38, 0.06);
+    color: #9a3b26;
     white-space: nowrap;
 }
 
 .wdjg-tj-empty {
     font-size: 12px;
-    opacity: 0.65;
+    color: #6f5638;
     padding: 10px 2px;
     line-height: 1.6;
+    text-align: center;
 }
 
+/* ---------- 详情卡 ---------- */
 .wdjg-tj-detail {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px 12px;
-    border-radius: 14px;
-    border: 1px solid rgba(111, 211, 232, 0.28);
-    background: rgba(140, 200, 220, 0.05);
+    padding: 13px 14px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    background: linear-gradient(170deg, #fbf5e6, #f2e7ce);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.65), 0 2px 0 rgba(91, 61, 34, 0.12);
 }
 
 .wdjg-tj-detail[hidden] {
@@ -165,9 +231,11 @@
 }
 
 .wdjg-tj-dt-name {
-    font-size: 15px;
-    font-weight: 600;
-    color: #a9e9f7;
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #2a1a0e;
 }
 
 .wdjg-tj-meta-row {
@@ -179,17 +247,20 @@
 .wdjg-tj-dt-text {
     white-space: pre-wrap;
     word-break: break-word;
-    line-height: 1.6;
-    padding: 8px 10px;
+    line-height: 1.7;
+    padding: 9px 11px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.25);
+    background: #fdf8ec;
+    border: 1px solid rgba(91, 61, 34, 0.25);
+    color: #3b2a1a;
     max-height: 320px;
     overflow: auto;
 }
 
 .wdjg-tj-dt-sub {
     font-size: 12px;
-    opacity: 0.75;
+    font-weight: 700;
+    color: #9a3b26;
 }
 
 .wdjg-tj-src {
@@ -197,32 +268,142 @@
     padding-left: 18px;
     font-size: 12px;
     line-height: 1.6;
+    color: #4a3520;
 }
 
 .wdjg-tj-dt-time {
     font-size: 11px;
-    opacity: 0.6;
+    color: #8a7558;
 }
 
 .wdjg-tj-actions {
     display: flex;
     justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
-/* ---------- 扫描本局框架（TuJian.js 的 openScanDialog） ---------- */
-.wdjg-tj-dlg { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
-.wdjg-tj-dlg[hidden] { display: none; }
-.wdjg-tj-dlg-box { background: rgba(10, 17, 22, 0.97); border: 1px solid rgba(140, 200, 220, 0.25); border-radius: 12px; padding: 14px; width: min(460px, 100%); max-height: 90%; overflow: auto; }
-.wdjg-tj-dlg-title { font-weight: 600; font-size: 1.05em; margin-bottom: 4px; }
-.wdjg-tj-dlg-sub { opacity: 0.7; font-size: 0.9em; margin-bottom: 10px; }
-.wdjg-tj-dlg-h { margin: 10px 0 4px; font-size: 0.9em; opacity: 0.85; }
-.wdjg-tj-dlg-api { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; }
-.wdjg-tj-api { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
-.wdjg-tj-api:hover { background: rgba(140, 200, 220, 0.1); }
-.wdjg-tj-api-name { flex: 1; }
-.wdjg-tj-api-meta { opacity: 0.6; font-size: 0.85em; }
-.wdjg-tj-chk { display: flex; gap: 6px; align-items: center; padding: 2px 0; cursor: pointer; }
-.wdjg-tj-dlg-prog { min-height: 1.4em; margin-top: 8px; font-size: 0.9em; white-space: pre-wrap; }
-.wdjg-tj-dlg .wdjg-tj-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+/* ---------- 扫描本局框架（TuJian.js 的 openScanDialog）：纸质弹窗 ---------- */
+.wdjg-tj-dlg {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: rgba(43, 27, 12, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+}
 
-.wdjg-tj { position: relative; }
+.wdjg-tj-dlg[hidden] {
+    display: none;
+}
+
+.wdjg-tj-dlg-box {
+    background: linear-gradient(170deg, #fbf5e6, #f1e4c6);
+    border: 2px solid #5b3d22;
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 3px #f8f0dc, inset 0 0 0 4px rgba(91, 61, 34, 0.22),
+        0 18px 44px rgba(20, 12, 4, 0.45);
+    padding: 16px 18px;
+    width: min(460px, 100%);
+    max-height: 90%;
+    overflow: auto;
+    box-sizing: border-box;
+}
+
+.wdjg-tj-dlg-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: 2px;
+    color: #2a1a0e;
+    margin-bottom: 4px;
+}
+
+.wdjg-tj-dlg-title i {
+    color: #9a3b26;
+}
+
+.wdjg-tj-dlg-sub {
+    color: #6f5638;
+    font-size: 12px;
+    margin-bottom: 10px;
+}
+
+.wdjg-tj-dlg-h {
+    margin: 12px 0 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #9a3b26;
+    letter-spacing: 0.5px;
+}
+
+.wdjg-tj-dlg-api {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 180px;
+    overflow: auto;
+}
+
+.wdjg-tj-api {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+}
+
+.wdjg-tj-api:hover {
+    background: rgba(253, 248, 236, 0.85);
+    border-color: rgba(91, 61, 34, 0.25);
+}
+
+.wdjg-tj-api input {
+    accent-color: #9a3b26;
+}
+
+.wdjg-tj-api-name {
+    flex: 1;
+    color: #2a1a0e;
+    font-weight: 600;
+}
+
+.wdjg-tj-api-meta {
+    color: #8a7558;
+    font-size: 11px;
+}
+
+.wdjg-tj-chk {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 3px 0;
+    color: #3b2a1a;
+    cursor: pointer;
+}
+
+.wdjg-tj-chk input {
+    accent-color: #9a3b26;
+}
+
+.wdjg-tj-dlg-prog {
+    min-height: 1.4em;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #6f5638;
+    white-space: pre-wrap;
+}
+
+.wdjg-tj-dlg .wdjg-tj-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}

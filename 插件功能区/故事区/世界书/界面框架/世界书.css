@@ -1,6 +1,7 @@
 /* ============================================================
    我的酒馆 · 世界书面板外观（两个标签页 + 世界书列表 + 条目展开）
    位置：插件功能区/故事区/世界书/界面框架/
+   v0.9.1：暖色纸质——与角色库同一套：纸面签页（选中墨红印章）、米白纸卡、纸按钮。
    ============================================================ */
 
 .wdjg-sjs {
@@ -21,8 +22,9 @@
     padding: 4px;
     flex: 0 0 auto;
     border-radius: 12px;
-    border: 1px solid rgba(140, 200, 220, 0.2);
-    background: rgba(140, 200, 220, 0.04);
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    background: linear-gradient(180deg, #f4e9d1, #ecddbd);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.12);
 }
 
 .wdjg-sjs-tab {
@@ -33,14 +35,14 @@
     gap: 7px;
     height: 34px;
     padding: 0 6px;
-    border: 1px solid transparent;
+    border: 1.5px solid transparent;
     border-radius: 9px;
     background: transparent;
-    color: rgba(205, 225, 235, 0.6);
+    color: #6f5638;
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
     white-space: nowrap;
     cursor: pointer;
     outline: none;
@@ -54,19 +56,20 @@
 }
 
 .wdjg-sjs-tab:hover {
-    color: #e6f1f5;
-    background: rgba(140, 200, 220, 0.1);
+    color: #2a1a0e;
+    background: rgba(248, 240, 220, 0.85);
 }
 
+/* 选中：墨红印章，纸白字 */
 .wdjg-sjs-tab.active {
-    color: #e6f1f5;
-    border-color: rgba(111, 211, 232, 0.55);
-    background: linear-gradient(135deg, rgba(111, 211, 232, 0.28), rgba(140, 200, 220, 0.08));
-    box-shadow: 0 0 14px rgba(140, 200, 220, 0.18), inset 0 1px 0 rgba(169, 233, 247, 0.12);
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    box-shadow: inset 0 0 0 1px rgba(248, 240, 220, 0.25), 0 2px 0 rgba(110, 42, 26, 0.55);
 }
 
 .wdjg-sjs-tab.active i {
-    color: #a9e9f7;
+    color: #f8f0dc;
 }
 
 /* ---------- 内容区 ---------- */
@@ -74,6 +77,7 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    padding-right: 2px;
 }
 
 .wdjg-sjs-body::-webkit-scrollbar {
@@ -81,7 +85,7 @@
 }
 
 .wdjg-sjs-body::-webkit-scrollbar-thumb {
-    background: rgba(111, 211, 232, 0.3);
+    background: rgba(91, 61, 34, 0.38);
     border-radius: 3px;
 }
 
@@ -94,14 +98,14 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    color: rgba(205, 225, 235, 0.45);
+    color: #6f5638;
     font-size: 13px;
     text-align: center;
 }
 
 .wdjg-sjs-empty i {
-    font-size: 28px;
-    color: rgba(111, 211, 232, 0.45);
+    font-size: 30px;
+    color: rgba(154, 59, 38, 0.45);
 }
 
 /* ---------- 世界书列表 ---------- */
@@ -111,21 +115,26 @@
     gap: 10px;
 }
 
+/* 条目卡：米白纸条 + 墨线双框 */
 .wdjg-sjs-item {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px 12px;
-    padding: 12px;
-    border-radius: 14px;
-    border: 1px solid rgba(140, 200, 220, 0.18);
-    background: linear-gradient(135deg, rgba(140, 200, 220, 0.07), rgba(140, 200, 220, 0.02));
-    transition: border-color 0.18s ease, background 0.18s ease;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: linear-gradient(170deg, #fbf5e7, #f2e7ce);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.65), 0 2px 0 rgba(91, 61, 34, 0.12);
+    transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .wdjg-sjs-item:hover {
-    border-color: rgba(111, 211, 232, 0.6);
-    background: linear-gradient(135deg, rgba(140, 200, 220, 0.16), rgba(140, 200, 220, 0.05));
+    border-color: rgba(154, 59, 38, 0.6);
+    background: linear-gradient(170deg, #fdf9ee, #f6ecd6);
+    transform: translateY(-1px);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.7), 0 3px 0 rgba(91, 61, 34, 0.14),
+        0 6px 14px rgba(43, 27, 12, 0.12);
 }
 
 .wdjg-sjs-icon {
@@ -136,9 +145,10 @@
     align-items: center;
     justify-content: center;
     border-radius: 10px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
-    background: radial-gradient(circle at 50% 35%, rgba(140, 200, 220, 0.25), rgba(140, 200, 220, 0.05));
-    color: #a9e9f7;
+    border: 1.5px solid rgba(91, 61, 34, 0.5);
+    background: radial-gradient(circle at 50% 35%, #fffaf0, #eddfc0);
+    box-shadow: 0 1px 0 rgba(91, 61, 34, 0.3);
+    color: #9a3b26;
     font-size: 16px;
 }
 
@@ -148,9 +158,10 @@
 }
 
 .wdjg-sjs-name {
-    font-size: 14px;
-    font-weight: 600;
-    color: #e6f1f5;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #2a1a0e;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -158,9 +169,9 @@
 
 .wdjg-sjs-desc {
     margin-top: 3px;
-    font-size: 11px;
-    color: rgba(205, 225, 235, 0.5);
-    line-height: 1.35;
+    font-size: 11.5px;
+    color: #6f5638;
+    line-height: 1.4;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -179,31 +190,31 @@
     height: 20px;
     padding: 0 8px;
     border-radius: 10px;
-    font-size: 10px;
+    font-size: 10.5px;
     letter-spacing: 1px;
     border: 1px solid transparent;
     white-space: nowrap;
 }
 
 .wdjg-sjs-badge.on {
-    color: #8fe0a8;
-    border-color: rgba(120, 220, 160, 0.4);
-    background: rgba(80, 190, 130, 0.12);
+    color: #3f6428;
+    border-color: rgba(79, 122, 50, 0.5);
+    background: rgba(79, 122, 50, 0.12);
 }
 
 .wdjg-sjs-badge.off {
-    color: rgba(205, 225, 235, 0.4);
-    border-color: rgba(205, 225, 235, 0.18);
-    background: rgba(205, 225, 235, 0.06);
+    color: #8a7558;
+    border-color: rgba(91, 61, 34, 0.3);
+    background: rgba(248, 240, 220, 0.6);
 }
 
 .wdjg-sjs-badge.count {
-    color: rgba(169, 233, 247, 0.75);
-    border-color: rgba(111, 211, 232, 0.28);
-    background: rgba(140, 200, 220, 0.08);
+    color: #9a3b26;
+    border-color: rgba(154, 59, 38, 0.38);
+    background: rgba(154, 59, 38, 0.07);
 }
 
-/* ---------- 操作按钮 ---------- */
+/* ---------- 操作按钮：小纸票 ---------- */
 .wdjg-sjs-actions {
     display: flex;
     gap: 6px;
@@ -214,30 +225,42 @@
     height: 28px;
     padding: 0 12px;
     border-radius: 8px;
-    border: 1px solid rgba(111, 211, 232, 0.3);
-    background: rgba(140, 200, 220, 0.06);
-    color: rgba(205, 225, 235, 0.75);
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
     cursor: pointer;
     outline: none;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    box-shadow: 0 1.5px 0 rgba(91, 61, 34, 0.5);
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease,
+        transform 0.1s ease;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-sjs-btn:hover {
-    color: #e6f1f5;
-    border-color: rgba(111, 211, 232, 0.6);
-    background: rgba(140, 200, 220, 0.16);
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: #9a3b26;
+    box-shadow: 0 1.5px 0 #6e2a1a;
+}
+
+.wdjg-sjs-btn:active {
+    transform: translateY(1px);
+    box-shadow: none;
 }
 
 .wdjg-sjs-btn.primary {
-    color: #0a1116;
-    border-color: rgba(111, 211, 232, 0.7);
-    background: linear-gradient(135deg, #a9e9f7, #6fd3e8);
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    box-shadow: 0 1.5px 0 #6e2a1a;
 }
 
 .wdjg-sjs-btn.primary:hover {
-    background: linear-gradient(135deg, #a9e9f7, #6fd3e8);
+    background: linear-gradient(180deg, #b84c2e, #a94428);
 }
 
 /* ---------- 条目展开区 ---------- */
@@ -248,7 +271,7 @@
     gap: 6px;
     margin-top: 2px;
     padding-top: 10px;
-    border-top: 1px dashed rgba(140, 200, 220, 0.25);
+    border-top: 1px dashed rgba(91, 61, 34, 0.35);
 }
 
 .wdjg-sjs-entry {
@@ -257,7 +280,8 @@
     gap: 10px;
     padding: 8px 10px;
     border-radius: 9px;
-    background: rgba(10, 17, 22, 0.45);
+    background: rgba(253, 248, 236, 0.72);
+    border: 1px solid rgba(91, 61, 34, 0.2);
 }
 
 .wdjg-sjs-entry-text {
@@ -266,9 +290,9 @@
 }
 
 .wdjg-sjs-entry-key {
-    font-size: 12px;
-    font-weight: 600;
-    color: #a9e9f7;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #9a3b26;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -276,15 +300,15 @@
 
 .wdjg-sjs-entry-content {
     margin-top: 2px;
-    font-size: 11px;
-    color: rgba(205, 225, 235, 0.5);
-    line-height: 1.35;
+    font-size: 11.5px;
+    color: #6f5638;
+    line-height: 1.4;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-/* ---------- 开关 ---------- */
+/* ---------- 开关（纸槽 + 墨红圆点，与设置页一致） ---------- */
 .wdjg-sjs-switch {
     position: relative;
     flex: 0 0 auto;
@@ -309,31 +333,32 @@
     width: 30px;
     height: 16px;
     border-radius: 8px;
-    background: rgba(205, 225, 235, 0.15);
-    border: 1px solid rgba(111, 211, 232, 0.3);
+    background: #f3e8cf;
+    border: 1.5px solid rgba(91, 61, 34, 0.55);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.14);
     transition: background 0.18s ease, border-color 0.18s ease;
 }
 
 .wdjg-sjs-switch-track::after {
     content: "";
     position: absolute;
-    top: 2px;
-    left: 2px;
+    top: 1.5px;
+    left: 1.5px;
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: rgba(205, 225, 235, 0.6);
+    background: #6f5638;
     transition: transform 0.18s ease, background 0.18s ease;
 }
 
 .wdjg-sjs-switch input:checked ~ .wdjg-sjs-switch-track {
-    background: rgba(120, 220, 160, 0.3);
-    border-color: rgba(120, 220, 160, 0.55);
+    background: #9a3b26;
+    border-color: #6e2a1a;
 }
 
 .wdjg-sjs-switch input:checked ~ .wdjg-sjs-switch-track::after {
     transform: translateX(14px);
-    background: #8fe0a8;
+    background: #f8f0dc;
 }
 
 /* ---------- 酒馆标签页：扫描栏 + 勾选 ---------- */
@@ -345,8 +370,8 @@
     margin-bottom: 10px;
     padding: 8px 10px;
     border-radius: 10px;
-    border: 1px dashed rgba(111, 211, 232, 0.3);
-    background: rgba(140, 200, 220, 0.04);
+    border: 1.5px dashed rgba(91, 61, 34, 0.42);
+    background: rgba(248, 240, 220, 0.55);
 }
 
 .wdjg-sjs-scanbar .wdjg-sjs-btn i {
@@ -358,7 +383,7 @@
     flex: 1 1 auto;
     min-width: 0;
     font-size: 12px;
-    color: rgba(205, 225, 235, 0.6);
+    color: #6f5638;
 }
 
 /* 勾选框：放在每行最左边，点击区域即复选框本身 */
@@ -377,11 +402,12 @@
     height: 16px;
     margin: 0;
     cursor: pointer;
-    accent-color: #6fd3e8;
+    accent-color: #9a3b26;
 }
 
 .wdjg-sjs-item.picked {
-    border-color: rgba(111, 211, 232, 0.6);
-    background: linear-gradient(135deg, rgba(140, 200, 220, 0.18), rgba(140, 200, 220, 0.06));
-    box-shadow: 0 0 12px rgba(140, 200, 220, 0.12);
+    border-color: #9a3b26;
+    background: linear-gradient(170deg, #fdf6e6, #f7ecd8);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.7), 0 2px 0 rgba(110, 42, 26, 0.32),
+        0 0 0 2px rgba(154, 59, 38, 0.14);
 }

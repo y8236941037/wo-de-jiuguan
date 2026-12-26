@@ -1,33 +1,59 @@
 /* ============================================================
    我的酒馆 · 设置视图
+   位置：插件本体/主面板/设置面板/外观/
+   v0.9.1：暖色纸质——分组标题带墨红小印，设置项是米白纸卡，按钮 / 开关 / 弹窗同为墨线纸面。
    ============================================================ */
 
 .wdjg-set-group {
-    margin-bottom: 16px;
+    margin-bottom: 18px;
 }
 
 .wdjg-set-group:last-child {
     margin-bottom: 0;
 }
 
+/* 分组标题：墨红小印 + 楷体墨字 */
 .wdjg-set-group-title {
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: rgba(205, 225, 235, 0.45);
-    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 9px;
     padding-left: 2px;
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: #5b3d22;
 }
 
+.wdjg-set-group-title::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 4px;
+    height: 14px;
+    border-radius: 2px;
+    background: #9a3b26;
+    box-shadow: 1px 1px 0 rgba(91, 61, 34, 0.25);
+}
+
+/* 设置项：米白纸条，墨线双框，轻投影 */
 .wdjg-set-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px;
+    padding: 11px 14px;
     border-radius: 12px;
-    border: 1px solid rgba(140, 200, 220, 0.16);
-    background: rgba(140, 200, 220, 0.04);
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    background: linear-gradient(170deg, #fbf5e6, #f2e7ce);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.7), 0 2px 0 rgba(91, 61, 34, 0.14);
     margin-bottom: 8px;
+    transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.wdjg-set-row:hover {
+    border-color: rgba(154, 59, 38, 0.55);
+    background: linear-gradient(170deg, #fdf9ee, #f6ecd6);
 }
 
 .wdjg-set-row:last-child {
@@ -40,52 +66,59 @@
 }
 
 .wdjg-set-row-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #e6f1f5;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #2a1a0e;
     line-height: 1.3;
 }
 
 .wdjg-set-row-desc {
     margin-top: 3px;
-    font-size: 11px;
-    color: rgba(205, 225, 235, 0.5);
-    line-height: 1.35;
+    font-size: 12px;
+    color: #6f5638;
+    line-height: 1.4;
 }
 
-/* ---------- 普通按钮 ---------- */
+/* ---------- 普通按钮：纸面墨线，悬停变墨红 ---------- */
 .wdjg-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 7px 14px;
-    border-radius: 9px;
-    border: 1px solid rgba(111, 211, 232, 0.35);
-    background: rgba(140, 200, 220, 0.08);
-    color: #e6f1f5;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1.5px solid #5b3d22;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
     font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
     font-family: inherit;
     line-height: 1.4;
     text-decoration: none;
     cursor: pointer;
     white-space: nowrap;
     flex: 0 0 auto;
-    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.55);
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease,
+        box-shadow 0.12s ease;
     outline: none;
     -webkit-tap-highlight-color: transparent;
 }
 
 .wdjg-btn:hover {
-    background: rgba(140, 200, 220, 0.2);
-    border-color: rgba(111, 211, 232, 0.7);
-    color: #e6f1f5;
+    background: #9a3b26;
+    border-color: #6e2a1a;
+    color: #f8f0dc;
+    box-shadow: 0 2px 0 #6e2a1a;
 }
 
 .wdjg-btn:active {
-    transform: scale(0.96);
+    transform: translateY(1px);
+    box-shadow: none;
 }
 
-/* ---------- 开关 ---------- */
+/* ---------- 开关：纸槽 + 墨红圆点 ---------- */
 .wdjg-switch {
     position: relative;
     display: inline-block;
@@ -105,8 +138,9 @@
     position: absolute;
     inset: 0;
     border-radius: 11px;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(111, 211, 232, 0.3);
+    background: #f3e8cf;
+    border: 1.5px solid rgba(91, 61, 34, 0.55);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.16);
     cursor: pointer;
     transition: background 0.18s ease, border-color 0.18s ease;
 }
@@ -114,23 +148,24 @@
 .wdjg-slider::before {
     content: "";
     position: absolute;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     left: 2px;
     top: 2px;
     border-radius: 50%;
-    background: #6fd3e8;
+    background: #6f5638;
+    box-shadow: 0 1px 0 rgba(43, 27, 12, 0.3);
     transition: transform 0.18s ease, background 0.18s ease;
 }
 
 .wdjg-switch input:checked + .wdjg-slider {
-    background: rgba(111, 211, 232, 0.45);
-    border-color: rgba(111, 211, 232, 0.7);
+    background: #9a3b26;
+    border-color: #6e2a1a;
 }
 
 .wdjg-switch input:checked + .wdjg-slider::before {
     transform: translateX(18px);
-    background: #a9e9f7;
+    background: #f8f0dc;
 }
 
 /* ---------- 更新确认框（发现新版本 → 立即更新 → 更新中） ---------- */
@@ -141,7 +176,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(43, 27, 12, 0.55);
     opacity: 0;
     transition: opacity 0.2s ease;
 }
@@ -150,26 +185,31 @@
     opacity: 1;
 }
 
+/* 弹窗：纸底 + 墨线双框 */
 .wdjg-up-box {
     width: min(360px, 88vw);
-    padding: 18px 20px 16px;
-    border-radius: 12px;
-    background: rgba(10, 17, 22, 0.97);
-    border: 1px solid rgba(111, 211, 232, 0.5);
-    color: #e6f1f5;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    padding: 20px 22px 16px;
+    border-radius: 14px;
+    background: linear-gradient(170deg, #fbf5e6, #f1e4c6);
+    border: 2px solid #5b3d22;
+    color: #3b2a1a;
+    box-shadow: inset 0 0 0 3px #f8f0dc, inset 0 0 0 4px rgba(91, 61, 34, 0.25),
+        0 18px 46px rgba(20, 12, 4, 0.5);
 }
 
 .wdjg-up-title {
-    font-size: 15px;
-    font-weight: 600;
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #2a1a0e;
     margin-bottom: 10px;
 }
 
 .wdjg-up-text {
     font-size: 13px;
     line-height: 1.7;
-    color: #a9e9f7;
+    color: #6f5638;
 }
 
 .wdjg-up-actions {
@@ -180,9 +220,16 @@
 }
 
 .wdjg-up-primary {
-    color: #e6f1f5;
-    border-color: rgba(111, 211, 232, 0.7);
-    background: rgba(140, 200, 220, 0.18);
+    color: #f8f0dc;
+    border-color: #6e2a1a;
+    background: #9a3b26;
+    box-shadow: 0 2px 0 #6e2a1a;
+}
+
+.wdjg-up-primary:hover {
+    background: #b0452c;
+    border-color: #6e2a1a;
+    color: #f8f0dc;
 }
 
 .wdjg-up-spin {
