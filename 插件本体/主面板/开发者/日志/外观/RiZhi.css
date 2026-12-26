@@ -30,7 +30,7 @@
 
 .wdjg-rz-filter {
     padding: 4px 11px;
-    border-radius: 999px;
+    border-radius: 3px;
     border: 1.5px solid rgba(91, 61, 34, 0.42);
     background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
     color: #6f5638;
@@ -97,7 +97,7 @@
 .wdjg-rz-item {
     border: 1.5px solid rgba(91, 61, 34, 0.4);
     border-left-width: 4px;
-    border-radius: 10px;
+    border-radius: 4px;
     background: linear-gradient(170deg, #fbf5e6, #f3e8cf);
     box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.55), 0 2px 0 rgba(91, 61, 34, 0.1);
     overflow: hidden;
@@ -140,7 +140,7 @@
 .wdjg-rz-kind {
     flex: 0 0 auto;
     padding: 1px 7px;
-    border-radius: 6px;
+    border-radius: 2px;
     font-size: 11px;
     font-weight: 600;
     color: var(--wdjg-dev-dim);
@@ -158,7 +158,7 @@
     flex: 0 0 auto;
     max-width: 140px;
     padding: 1px 7px;
-    border-radius: 6px;
+    border-radius: 2px;
     background: rgba(253, 248, 236, 0.85);
     border: 1px solid rgba(91, 61, 34, 0.22);
     font-size: 11px;

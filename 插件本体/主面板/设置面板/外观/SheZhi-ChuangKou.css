@@ -43,7 +43,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 11px 14px;
-    border-radius: 12px;
+    border-radius: 5px;
     border: 1.5px solid rgba(91, 61, 34, 0.45);
     background: linear-gradient(170deg, #fbf5e6, #f2e7ce);
     box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.7), 0 2px 0 rgba(91, 61, 34, 0.14);
@@ -86,7 +86,7 @@
     align-items: center;
     justify-content: center;
     padding: 6px 14px;
-    border-radius: 8px;
+    border-radius: 3px;
     border: 1.5px solid #5b3d22;
     background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
     color: #2a1a0e;
@@ -189,7 +189,7 @@
 .wdjg-up-box {
     width: min(360px, 88vw);
     padding: 20px 22px 16px;
-    border-radius: 14px;
+    border-radius: 6px;
     background: linear-gradient(170deg, #fbf5e6, #f1e4c6);
     border: 2px solid #5b3d22;
     color: #3b2a1a;
@@ -241,4 +241,57 @@
     to {
         transform: rotate(360deg);
     }
+}
+
+/* ============================================================
+   v0.9.2 · 纸韵：设置面板专属背景（文房）+ 设置行图标
+   素材：../素材/（背景-文房、图标-*）；公共图标：../../../公共/素材/
+   ============================================================ */
+#wdjg-view-settings {
+    background:
+        linear-gradient(rgba(241, 230, 204, 0.44), rgba(241, 230, 204, 0.52)),
+        url("../素材/背景-文房.jpg") right bottom / cover no-repeat;
+}
+
+/* 设置项改成微透纸卡，让底下的文房图透一点出来 */
+.wdjg-set-row {
+    background-image: linear-gradient(170deg, rgba(251, 245, 230, 0.92), rgba(242, 230, 205, 0.88));
+}
+
+.wdjg-set-row[data-icon] {
+    --set-ico: none;
+    padding-left: 52px;
+    background-image: var(--set-ico), linear-gradient(170deg, rgba(251, 245, 230, 0.92), rgba(242, 230, 205, 0.88));
+    background-repeat: no-repeat, no-repeat;
+    background-size: 30px 30px, auto;
+    background-position: 12px center, 0 0;
+}
+
+.wdjg-set-row[data-icon]:hover {
+    background-image: var(--set-ico), linear-gradient(170deg, rgba(253, 249, 238, 0.96), rgba(247, 238, 219, 0.92));
+}
+
+.wdjg-set-row[data-icon="折扇"] { --set-ico: url("../素材/图标-折扇.png"); }
+.wdjg-set-row[data-icon="窗棂"] { --set-ico: url("../素材/图标-窗棂.png"); }
+.wdjg-set-row[data-icon="卷轴"] { --set-ico: url("../素材/图标-卷轴.png"); }
+.wdjg-set-row[data-icon="毛笔"] { --set-ico: url("../素材/图标-毛笔.png"); }
+.wdjg-set-row[data-icon="画笔"] { --set-ico: url("../素材/图标-画笔.png"); }
+.wdjg-set-row[data-icon="放大镜"] { --set-ico: url("../素材/图标-放大镜.png"); }
+.wdjg-set-row[data-icon="青云"] { --set-ico: url("../素材/图标-青云.png"); }
+.wdjg-set-row[data-icon="铜铃"] { --set-ico: url("../素材/图标-铜铃.png"); }
+.wdjg-set-row[data-icon="酒坛"] { --set-ico: url("../素材/图标-酒坛.png"); }
+
+/* 分组标题：左边的小印换成公共图标 */
+.wdjg-set-group-title[data-icon] { --grp-ico: none; }
+.wdjg-set-group-title[data-icon="朱印"] { --grp-ico: url("../../../公共/素材/图标-朱印.png"); }
+.wdjg-set-group-title[data-icon="沙漏"] { --grp-ico: url("../../../公共/素材/图标-沙漏.png"); }
+.wdjg-set-group-title[data-icon="书卷"] { --grp-ico: url("../../../公共/素材/图标-书卷.png"); }
+.wdjg-set-group-title[data-icon="齿轮"] { --grp-ico: url("../../../公共/素材/图标-齿轮.png"); }
+
+.wdjg-set-group-title[data-icon]::before {
+    width: 20px;
+    height: 20px;
+    border-radius: 0;
+    background: var(--grp-ico) center / contain no-repeat;
+    box-shadow: none;
 }
