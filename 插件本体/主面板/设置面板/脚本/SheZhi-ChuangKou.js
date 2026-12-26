@@ -4,7 +4,78 @@
  * 样式：主面板/设置面板/外观/SheZhi-ChuangKou.css
  */
 import { loadCss } from '../../../公共/脚本/YangShiJiaZai.js';
-import { jianChaBingShengJi, tiXingShuaXin } from '../../../公共/脚本/GengXin.js';
+import { zhiJianJianCha, shengJiDao, tiXingShuaXin } from '../../../公共/脚本/GengXin.js';
+
+function escHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+/**
+ * 发现新版本时的确认框：「立即更新」→「更新中…」→ 成功提示重启 / 失败显示原因。
+ * 更新进行中不能关掉，避免用户以为没反应又重复点。
+ */
+function xianShiGengXinQueRen(xinBanBen, dangQianBanBen, ctx) {
+    const mask = document.createElement('div');
+    mask.className = 'wdjg-up-mask';
+    mask.innerHTML = `
+        <div class="wdjg-up-box" role="dialog" aria-modal="true">
+            <div class="wdjg-up-title" data-role="title">发现新版本</div>
+            <div class="wdjg-up-text" data-role="text">「我的酒馆」v${escHtml(xinBanBen)} 已发布，当前为 v${escHtml(dangQianBanBen)}。是否现在更新？</div>
+            <div class="wdjg-up-actions" data-role="actions">
+                <button type="button" class="wdjg-btn" data-act="later">以后再说</button>
+                <button type="button" class="wdjg-btn wdjg-up-primary" data-act="go">立即更新</button>
+            </div>
+        </div>`;
+    document.body.appendChild(mask);
+    requestAnimationFrame(() => mask.classList.add('show'));
+
+    let busy = false;
+    const titleEl = mask.querySelector('[data-role="title"]');
+    const textEl = mask.querySelector('[data-role="text"]');
+    const actEl = mask.querySelector('[data-role="actions"]');
+
+    function close() {
+        if (busy) return;
+        mask.classList.remove('show');
+        setTimeout(() => mask.remove(), 200);
+    }
+
+    function showActions(html) {
+        actEl.innerHTML = html;
+        actEl.querySelector('[data-act="close"]')?.addEventListener('click', close);
+    }
+
+    async function geng() {
+        busy = true;
+        titleEl.textContent = '正在更新…';
+        textEl.innerHTML = `<i class="fa-solid fa-rotate wdjg-up-spin"></i> 正在把「我的酒馆」更新到 v${escHtml(xinBanBen)}，请稍候（不要关闭酒馆）`;
+        actEl.innerHTML = '';
+        try {
+            const r = await shengJiDao();
+            busy = false;
+            if (r.gengXinLe) {
+                mask.classList.remove('show');
+                setTimeout(() => mask.remove(), 200);
+                tiXingShuaXin(r.xinBanBen || xinBanBen);
+            } else {
+                titleEl.textContent = '没有更新';
+                textEl.textContent = '服务端插件认为当前已是最新版本，没有做任何改动。';
+                showActions('<button type="button" class="wdjg-btn" data-act="close">关闭</button>');
+            }
+        } catch (err) {
+            busy = false;
+            titleEl.textContent = '更新失败';
+            textEl.textContent = err?.message || String(err);
+            showActions('<button type="button" class="wdjg-btn" data-act="close">关闭</button>');
+        }
+    }
+
+    actEl.querySelector('[data-act="later"]').addEventListener('click', close);
+    actEl.querySelector('[data-act="go"]').addEventListener('click', geng);
+    mask.addEventListener('click', (e) => {
+        if (e.target === mask) close();
+    });
+}
 
 export function mountSettingsView(container, ctx = {}) {
     loadCss(new URL('../外观/SheZhi-ChuangKou.css', import.meta.url).href);
@@ -104,29 +175,27 @@ export function mountSettingsView(container, ctx = {}) {
         ctx.toast?.(autoUpdate.checked ? '已开启：自动检查并升级' : '已关闭：自动检查并升级');
     });
 
-    // 手动检查更新（直接连 GitHub 检查 + 有新版本就升级）
+    // 手动检查更新：只检查 → 有新版本先问一下 → 点「立即更新」才升级
     const checkBtn = container.querySelector('#wdjg-set-checkupdate');
     checkBtn.addEventListener('click', async () => {
         if (checkBtn.disabled) return;
         checkBtn.disabled = true;
-        checkBtn.textContent = '检查中…';
+        checkBtn.innerHTML = '<i class="fa-solid fa-rotate wdjg-up-spin"></i> 正在检查…';
+        ctx.toast?.('正在检查新版本…');
+        let r;
         try {
-            const r = await jianChaBingShengJi(ctx.version);
-            if (r.gengXinLe) {
-                ctx.toast?.(`已升级到 v${r.xinBanBen}，刷新页面后生效`);
-                tiXingShuaXin(r.xinBanBen);
-            } else if (r.shengJiShiBai) {
-                ctx.toast?.(`发现新版本 v${r.xinBanBen}，但升级失败：${r.shengJiShiBai}`);
-            } else if (r.xinBanBen) {
-                ctx.toast?.(`发现新版本 v${r.xinBanBen}，当前已是可用版本`);
-            } else {
-                ctx.toast?.(`已是最新版本 v${r.dangQianBanBen}`);
-            }
+            r = await zhiJianJianCha(ctx.version);
         } catch (err) {
             ctx.toast?.('检查更新失败：' + (err?.message || err));
+            return;
         } finally {
             checkBtn.disabled = false;
             checkBtn.textContent = '检查';
+        }
+        if (r.youGengXin) {
+            xianShiGengXinQueRen(r.xinBanBen, r.dangQianBanBen || ctx.version, ctx);
+        } else {
+            ctx.toast?.(`已是最新版本 v${r.dangQianBanBen || ctx.version}`);
         }
     });
 
