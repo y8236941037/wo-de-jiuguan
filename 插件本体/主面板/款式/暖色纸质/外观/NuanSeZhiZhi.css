@@ -1,0 +1,90 @@
+/* ============================================================
+   我的酒馆 · 款式：暖色纸质（只作用于主面板，挂在 #wdjg-view-main 上的 .wdjg-skin-nuanse）
+   位置：插件本体/主面板/款式/暖色纸质/外观/
+   参考图：../参考图/风格二-暖色纸质.png
+   ============================================================ */
+
+.wdjg-skin-nuanse {
+    --nz-paper: #f1e6cc;
+    --nz-paper-deep: #e6d5ae;
+    --nz-ink: #3b2a1a;
+    --nz-ink-soft: #7a6246;
+    --nz-line: #6b4a2b;
+    --nz-seal: #9a3b26;
+    --nz-serif: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    background:
+        radial-gradient(circle at 12% 8%, rgba(255, 252, 235, 0.55), transparent 42%),
+        radial-gradient(circle at 92% 96%, rgba(150, 110, 60, 0.12), transparent 40%),
+        var(--nz-paper);
+    border-radius: 0;
+}
+
+.wdjg-skin-nuanse .wdjg-body {
+    color: var(--nz-ink);
+}
+
+/* 卡片：米黄纸、墨色双线边框，像贴在手账上的纸条 */
+.wdjg-skin-nuanse .wdjg-card {
+    background: linear-gradient(170deg, #f7eed8, var(--nz-paper-deep));
+    border: 2px solid var(--nz-line);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 4px rgba(107, 74, 43, 0.28),
+        0 3px 0 rgba(107, 74, 43, 0.22);
+}
+
+.wdjg-skin-nuanse .wdjg-card::before {
+    background: linear-gradient(90deg, transparent, var(--nz-seal), transparent);
+}
+
+.wdjg-skin-nuanse .wdjg-card:hover {
+    background: linear-gradient(170deg, #fbf4e2, #ecdcb8);
+    border-color: var(--nz-seal);
+    transform: translateY(-2px);
+    box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 4px rgba(154, 59, 38, 0.3),
+        0 6px 0 rgba(107, 74, 43, 0.25);
+}
+
+.wdjg-skin-nuanse .wdjg-card:focus-visible {
+    border-color: var(--nz-seal);
+    box-shadow: 0 0 0 3px rgba(154, 59, 38, 0.35);
+}
+
+/* 图标：印章式的方框，颜色统一为墨红 */
+.wdjg-skin-nuanse .wdjg-card-icon {
+    width: 42px;
+    height: 42px;
+    background: #efe2c2;
+    border: 1.5px solid var(--nz-line);
+    border-radius: 8px;
+    color: var(--nz-seal);
+    font-size: 17px;
+}
+
+.wdjg-skin-nuanse .wdjg-card:hover .wdjg-card-icon {
+    background: #f7eed8;
+    transform: rotate(-4deg) scale(1.04);
+}
+
+.wdjg-skin-nuanse .wdjg-card-title {
+    font-family: var(--nz-serif);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--nz-ink);
+    letter-spacing: 1px;
+}
+
+.wdjg-skin-nuanse .wdjg-card-desc {
+    font-family: var(--nz-serif);
+    font-size: 12px;
+    color: var(--nz-ink-soft);
+}
+
+.wdjg-skin-nuanse .wdjg-card-arrow {
+    color: var(--nz-line);
+    opacity: 0.55;
+}
+
+.wdjg-skin-nuanse .wdjg-card:hover .wdjg-card-arrow {
+    color: var(--nz-seal);
+    opacity: 1;
+}
