@@ -48,6 +48,9 @@
 .wdjg-skin-nuanse .wdjg-card[data-section="theme"]      { grid-column: span 4; }
 .wdjg-skin-nuanse .wdjg-card[data-section="dev"]        { grid-column: 3 / span 8; min-height: 112px; }
 
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] { grid-column: span 6; min-height: 176px; }
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"] { grid-column: span 6; min-height: 176px; }
+
 /* ---------- 卡片：米黄纸条，墨色双线边框 ---------- */
 .wdjg-skin-nuanse .wdjg-card {
     position: relative;
@@ -130,22 +133,32 @@
     transform: scale(1.05) rotate(-2deg);
 }
 
+/* v0.11.0：当前世界卡（角色库.png 三人插画）—— 文字压在上方，插画缩到 118px 沉在底部，不再和正文叠在一起 */
+.wdjg-skin-nuanse .wdjg-card[data-section="characters"] {
+    padding: 14px 16px 8px;
+}
+
 .wdjg-skin-nuanse .wdjg-card[data-section="characters"] .wdjg-card-icon {
     background-image: url("../素材/角色库.png");
     position: absolute;
-    right: 8px;
-    top: 50%;
-    width: 172px;
-    height: 172px;
-    transform: translateY(-50%);
+    left: 50%;
+    top: auto;
+    bottom: 4px;
+    width: 100px;
+    height: 100px;
+    margin: 0;
+    /* 插画 角色库.png 四周自带留白，100px 实际可见约 70px；沉底 4px，不再顶到副标题 */
+    transform: translateX(-50%);
 }
 
 .wdjg-skin-nuanse .wdjg-card[data-section="characters"]:hover .wdjg-card-icon {
-    transform: translateY(-50%) scale(1.03);
+    transform: translateX(-50%) scale(1.04) rotate(-2deg);
 }
 
 .wdjg-skin-nuanse .wdjg-card[data-section="characters"] .wdjg-card-text {
-    padding-right: 150px;
+    position: relative;
+    z-index: 1;
+    padding-right: 0;
 }
 
 .wdjg-skin-nuanse .wdjg-card[data-section="worldbook"] .wdjg-card-icon { background-image: url("../素材/世界书.png"); }
@@ -154,20 +167,80 @@
 .wdjg-skin-nuanse .wdjg-card[data-section="commands"]  .wdjg-card-icon { background-image: url("../素材/快捷指令.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="theme"]     .wdjg-card-icon { background-image: url("../素材/外观设置.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="dev"]       .wdjg-card-icon { background-image: url("../素材/开发者.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-icon { background-image: url("../素材/万界背包.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-icon { background-image: url("../素材/智能体.png"); }
 
-/* 开发者卡：插画在左，文字在右，横向排 */
-.wdjg-skin-nuanse .wdjg-card[data-section="dev"] {
-    flex-direction: row;
-    align-items: center;
-    gap: 14px;
+/* v0.10.0：万界背包 / 智能体 —— 横卡，插画在右，文字在左（跟当前世界一个排法）。
+   v0.11.0：「当前世界」卡（data-section 仍是 characters，插画 角色库.png）沿用上面 characters 的横卡规则；万界背包保留。
+   选择器要压过上面小卡规则 :not([data-section="characters"]):not([data-section="dev"])（同为 0,4,0，比源顺序），
+   所以每个属性都带上这串 :not。 */
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"]:not([data-section="characters"]):not([data-section="dev"]),
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 6px;
+    padding: 16px 18px 14px;
+    background:
+        radial-gradient(ellipse at 20% 0%, rgba(255, 251, 240, 0.5), rgba(255, 251, 240, 0) 60%),
+        linear-gradient(170deg, rgba(251, 245, 230, 0.91), rgba(233, 216, 178, 0.85));
 }
 
-.wdjg-skin-nuanse .wdjg-card[data-section="dev"] .wdjg-card-icon {
-    width: 64px;
-    height: 64px;
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-icon {
+    order: initial;
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    width: 160px;
+    height: 160px;
+    margin: 0;
+    transform: translateY(-50%);
 }
 
-/* ---------- 文字：楷体系 + 墨色 ---------- */
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"]:hover .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:hover .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]):hover .wdjg-card-icon {
+    transform: translateY(-50%) scale(1.03) rotate(-2deg);
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-text,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-text,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-text {
+    display: block;
+    padding-right: 150px;
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-title,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-title,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-title {
+    order: initial;
+    justify-content: flex-start;
+    font-size: 20px;
+    letter-spacing: 3px;
+    line-height: 1.2;
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-title::before,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-title::before,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-title::before {
+    width: 14px;
+    height: 3px;
+    margin-right: 8px;
+}
+
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-desc,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-desc,
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-desc {
+    order: initial;
+    margin-top: 6px;
+    font-size: 12.5px;
+    letter-spacing: 0.5px;
+    line-height: 1.5;
+}
+
 .wdjg-skin-nuanse .wdjg-card-text {
     min-width: 0;
     width: 100%;
@@ -305,6 +378,17 @@
     .wdjg-skin-nuanse .wdjg-card[data-section="characters"] .wdjg-card-text {
         padding-right: 100px;
     }
+
+    .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-icon,
+    .wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-icon {
+        width: 120px;
+        height: 120px;
+    }
+
+    .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-text,
+    .wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-text {
+        padding-right: 100px;
+    }
 }
 
 /* ============================================================
@@ -391,3 +475,5 @@
 .wdjg-skin-nuanse .wdjg-card[data-section="commands"]  .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-信封.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="theme"]     .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-朱印.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="dev"]       .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-齿轮.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="wanjie"]    .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-葫芦.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]     .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-沙漏.png"); }

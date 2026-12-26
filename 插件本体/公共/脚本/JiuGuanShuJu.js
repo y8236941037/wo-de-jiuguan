@@ -70,7 +70,7 @@ export async function qingQiuJiuGuan(luJing, shuJu, fangFa = 'POST') {
 
 /** 请求本扩展的服务端插件（/api/plugins/wo-de-jiuguan/…）。
  *  失败时优先显示服务端返回的中文原因（{ ok:false, cuo }），没装服务端插件时给出安装提示 */
-export async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST') {
+export async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST', xuanXiang) {
     const tou = { Accept: 'application/json' };
     if (fangFa !== 'GET') Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
     let res;
@@ -80,8 +80,10 @@ export async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST') {
             headers: tou,
             body: fangFa === 'GET' || shuJu === undefined ? undefined : JSON.stringify(shuJu),
             cache: 'no-store',
+            ...(xuanXiang || {}),
         });
-    } catch {
+    } catch (err) {
+        if (xuanXiang?.signal?.aborted) throw new Error('已停止');
         throw new Error('连不上酒馆服务，请确认酒馆还在运行');
     }
     let data = null;

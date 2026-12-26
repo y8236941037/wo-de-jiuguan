@@ -36,6 +36,9 @@ const WU_PIN_JS = new URL('../../../插件功能区/故事区/物品/脚本/WuPi
 const WU_PIN_CSS = new URL('../../../插件功能区/故事区/物品/框架面板/物品面板.css', import.meta.url).href;
 const TU_JIAN_JS = new URL('../../../插件功能区/故事区/图鉴/框架/脚本/TuJian.js', import.meta.url).href;
 const KAI_FA_ZHE_JS = new URL('../../主面板/开发者/开发者框架面板/脚本/KaiFaKuangJia.js', import.meta.url).href;
+const DANG_QIAN_SHI_JIE_JS = new URL('../../主面板/当前世界/框架/脚本/DangQianShiJie.js', import.meta.url).href;
+const WAN_JIE_BEI_BAO_JS = new URL('../../主面板/万界背包/框架/脚本/WanJieBeiBao.js', import.meta.url).href;
+const ZHI_NENG_TI_JS = new URL('../../主面板/智能体/脚本/ZhiNengTi.js', import.meta.url).href;
 
 /** 面板版本号（qiDongZhuTi 时写入），用来和服务端插件启动时的版本比对 */
 let BAN_BEN = '';
@@ -165,8 +168,10 @@ export function qiDongZhuTi(options = {}) {
     let floating = null;
     let currentView = 'main';
     let settingsMounted = false;
-    let characterLib = null;
-    let loadingCharacters = false;
+    let dangQianShiJie = null;
+    let loadingDangQian = false;
+    let wanJiePanel = null;
+    let loadingWanJie = false;
     let worldBook = null;
     let loadingWorldBook = false;
     let itemPanel = null;
@@ -179,6 +184,8 @@ export function qiDongZhuTi(options = {}) {
     let kuanShiPanel = null;
     let loadingKuanShi = false;
     let loadingDevPanel = false;
+    let zhiNengTiPanel = null;
+    let loadingZhiNengTi = false;
     let toastTimer = null;
     let apiCtx = null;
     let destroyed = false;
@@ -231,12 +238,14 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-main"></div>
                 <div class="wdjg-view" id="wdjg-view-settings"></div>
                 <div class="wdjg-view" id="wdjg-view-characters"></div>
+                <div class="wdjg-view" id="wdjg-view-wanjie"></div>
                 <div class="wdjg-view" id="wdjg-view-worldbook"></div>
                 <div class="wdjg-view" id="wdjg-view-items"></div>
                 <div class="wdjg-view" id="wdjg-view-dev"></div>
                 <div class="wdjg-view" id="wdjg-view-zifu"></div>
                 <div class="wdjg-view" id="wdjg-view-tujian"></div>
                 <div class="wdjg-view" id="wdjg-view-kuanshi"></div>
+                <div class="wdjg-view" id="wdjg-view-agent"></div>
                 <footer class="wdjg-footer">
                     <span class="wdjg-ver">v${version}</span>
                     <span class="wdjg-dot"></span>
@@ -249,11 +258,14 @@ export function qiDongZhuTi(options = {}) {
         // 主面板（卡片 + 齿轮按钮）
         mountMainView(win.querySelector('#wdjg-view-main'), {
             toast,
-            openCharacters: dakaiJiaoSeKu,
             openWorldBook: dakaiShiJieShu,
             openItems: dakaiWuPin,
             openTuJian: dakaiTuJian,
             openDev: dakaiKaiFaZhe,
+            openCharacters: dakaiDangQianShiJie,
+            openWanJie: () => dakaiWanJieBeiBao(),
+            openPlayerBag: dakaiWuPin,
+            openAgent: () => dakaiZhiNengTi(),
         });
         // 按设置里保存的款式套上主面板（默认款式不加任何类名）
         yingYongKuanShi(win, getSettings?.()?.skin);
@@ -392,30 +404,6 @@ export function qiDongZhuTi(options = {}) {
             }));
         },
     };
-
-    async function dakaiJiaoSeKu() {
-        if (!win || destroyed || currentView === 'characters') return;
-        if (characterLib) {
-            characterLib.reload?.(); // 已挂载：按当前存档重新取数据
-        } else {
-            if (loadingCharacters) return;
-            loadingCharacters = true;
-            try {
-                const m = await jiaZaiMoKuai(JIAO_SE_KU_JS);
-                if (!win || destroyed) return;
-                characterLib = m.mountCharacterLibrary(win.querySelector('#wdjg-view-characters'), {
-                    toast,
-                    ...youXiaCtx,
-                });
-            } catch (err) {
-                toast('角色库加载失败：' + (err?.message || err));
-                return;
-            } finally {
-                loadingCharacters = false;
-            }
-        }
-        showView('characters');
-    }
 
     /* ---------------- 世界书（按需加载） ---------------- */
 
@@ -595,6 +583,103 @@ export function qiDongZhuTi(options = {}) {
         showView('kuanshi');
     }
 
+    /* ---------------- 当前世界（按需加载；v0.11.0 起 = 角色库 / 世界书 / 物品 三个签页 + 意见本页脚） ---------------- */
+
+    /**
+     * 打开当前世界；tab 传 'opinion' 一打开直接进「意见本」（原万界背包的意见本）
+     * 物品签页顶部的「⬅ 玩家背包」链接按钮 → openPlayerBag → dakaiWuPin（物品面板视图）
+     */
+    async function dakaiDangQianShiJie(tab) {
+        if (!win || destroyed) return;
+        if (currentView === 'characters' && !tab) return;
+        if (dangQianShiJie) {
+            if (!tab) dangQianShiJie.reload?.(); // 已挂载：按当前存档重新取数据
+        } else {
+            if (loadingDangQian) return;
+            loadingDangQian = true;
+            try {
+                const m = await jiaZaiMoKuai(DANG_QIAN_SHI_JIE_JS);
+                if (!win || destroyed) return;
+                dangQianShiJie = m.mountDangQianShiJie(win.querySelector('#wdjg-view-characters'), {
+                    toast,
+                    getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    youXia: youXiaCtx,
+                    wuPin: wuPinCtx,
+                    loadJiuGuanBooks: saoMiaoJiuGuanShiJieShu,
+                    openPlayerBag: dakaiWuPin,
+                    openedWith: tab || '',
+                });
+            } catch (err) {
+                toast('当前世界加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingDangQian = false;
+            }
+        }
+        showView('characters');
+        if (tab && dangQianShiJie) dangQianShiJie.switchTo?.(tab === 'opinion' ? 'opinion' : tab);
+    }
+
+    /* ---------------- 万界背包（按需加载；通用存储区：角色 / 物品 / 技能 / 意见本） ---------------- */
+
+    async function dakaiWanJieBeiBao(tab) {
+        if (!win || destroyed) return;
+        if (currentView === 'wanjie' && !tab) return;
+        if (wanJiePanel) {
+            if (!tab) wanJiePanel.reload?.(); // 已挂载：按当前存档重新取数据
+        } else {
+            if (loadingWanJie) return;
+            loadingWanJie = true;
+            try {
+                const m = await jiaZaiMoKuai(WAN_JIE_BEI_BAO_JS);
+                if (!win || destroyed) return;
+                wanJiePanel = m.mountWanJieBeiBao(win.querySelector('#wdjg-view-wanjie'), {
+                    toast,
+                    getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    openedWith: tab || '',
+                });
+            } catch (err) {
+                toast('万界背包加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingWanJie = false;
+            }
+        }
+        showView('wanjie');
+        if (tab && wanJiePanel) wanJiePanel.switchTo?.(tab === 'opinion' ? '意见本' : tab);
+    }
+
+    /* ---------------- 插件集成智能体（按需加载） ---------------- */
+
+    async function dakaiZhiNengTi() {
+        if (!win || destroyed || currentView === 'agent') return;
+        if (zhiNengTiPanel) {
+            zhiNengTiPanel.reload?.();
+        } else {
+            if (loadingZhiNengTi) return;
+            loadingZhiNengTi = true;
+            try {
+                const m = await jiaZaiMoKuai(ZHI_NENG_TI_JS);
+                if (!win || destroyed) return;
+                zhiNengTiPanel = m.mountZhiNengTi(win.querySelector('#wdjg-view-agent'), {
+                    toast,
+                    getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    getSettings,
+                    persist,
+                    gotoOpinion: () => dakaiWanJieBeiBao('opinion'),
+                    gotoTuJian: () => dakaiTuJian(),
+                    resetRect: () => floating?.reset(),
+                });
+            } catch (err) {
+                toast('智能体面板加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingZhiNengTi = false;
+            }
+        }
+        showView('agent');
+    }
+
     /* ---------------- 视图切换 ---------------- */
 
     function showView(name) {
@@ -603,15 +688,17 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-main').classList.toggle('active', name === 'main');
         win.querySelector('#wdjg-view-settings').classList.toggle('active', name === 'settings');
         win.querySelector('#wdjg-view-characters').classList.toggle('active', name === 'characters');
+        win.querySelector('#wdjg-view-wanjie').classList.toggle('active', name === 'wanjie');
         win.querySelector('#wdjg-view-worldbook').classList.toggle('active', name === 'worldbook');
         win.querySelector('#wdjg-view-items').classList.toggle('active', name === 'items');
         win.querySelector('#wdjg-view-dev').classList.toggle('active', name === 'dev');
         win.querySelector('#wdjg-view-zifu').classList.toggle('active', name === 'zifu');
         win.querySelector('#wdjg-view-tujian').classList.toggle('active', name === 'tujian');
         win.querySelector('#wdjg-view-kuanshi').classList.toggle('active', name === 'kuanshi');
+        win.querySelector('#wdjg-view-agent').classList.toggle('active', name === 'agent');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = ['characters', 'worldbook', 'items', 'dev', 'zifu', 'tujian', 'kuanshi'].includes(name) ? '' : 'none';
+        if (backBtn) backBtn.style.display = ['characters', 'wanjie', 'worldbook', 'items', 'dev', 'zifu', 'tujian', 'kuanshi', 'agent'].includes(name) ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -637,8 +724,11 @@ export function qiDongZhuTi(options = {}) {
         // 先销毁登记过的子面板（方案库 / 语言API设置 / 它们自己的监听和样式）
         zhiXingQingLi();
 
-        characterLib?.destroy?.();
-        characterLib = null;
+        dangQianShiJie?.destroy?.();
+        dangQianShiJie = null;
+
+        wanJiePanel?.destroy?.();
+        wanJiePanel = null;
 
         worldBook?.destroy?.();
         worldBook = null;
@@ -657,6 +747,9 @@ export function qiDongZhuTi(options = {}) {
 
         kuanShiPanel?.destroy?.();
         kuanShiPanel = null;
+
+        zhiNengTiPanel?.destroy?.();
+        zhiNengTiPanel = null;
 
         floating?.destroy();
         floating = null;
@@ -681,9 +774,11 @@ export function qiDongZhuTi(options = {}) {
     // 切换聊天（存档）时，已经打开的子面板跟着换成这份存档的数据
     const quXiaoCunDang = dingYueCunDang(() => {
         if (destroyed) return;
-        characterLib?.reload?.();
+        dangQianShiJie?.reload?.();
+        wanJiePanel?.reload?.();
         worldBook?.reload?.();
         itemPanel?.reload?.();
+        zhiNengTiPanel?.reload?.();
     });
 
     build();

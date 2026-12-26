@@ -1,0 +1,512 @@
+/* ============================================================
+   当前世界面板样式（位置：插件本体/主面板/当前世界/框架/外观/）
+   由 框架/脚本/DangQianShiJie.js 打开时加载，关闭时卸载。
+   v0.11.0：「当前世界」面板 = 三个签页 + 一个页脚链接
+     角色库（玩家 / 非玩家，挂 插件功能区/故事区/人物/界面的脚本/角色库.js）
+     世界书（酒馆加载的世界书，挂 插件功能区/故事区/世界书/界面框架/世界书.js）
+     物品（挂 插件功能区/故事区/物品/脚本/WuPin.js；顶部「玩家背包」链接按钮 → 物品面板视图）
+     意见本（卡片页脚链接打开）
+   暖色纸质主题：沿用公共令牌 --wdjg-c-* / --wdjg-paper* / --wdjg-ink*；
+   素材在 当前世界/素材/（本文件在 框架/外观/，往上三层）：背景 背景-当前世界.jpg；图标 图标-*.png。
+   ============================================================ */
+
+.wdjg-dqsj {
+    /* 视图容器 ::before/::after 是角花和内框（z-index 0），内容要压在上面 */
+    z-index: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 16px;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    color: var(--wdjg-ink, #3b2a1a);
+    font-size: 13px;
+    background: linear-gradient(rgba(241, 230, 204, 0.36), rgba(241, 230, 204, 0.46));
+    background-color: #f1e6cc;
+}
+
+/* 背景淡彩由 DangQianShiJie.js 按模块地址解析成绝对 URL 后挂到 --wdjg-dqsj-bg：
+   CSS 注入在首页文档里，url("../../素材/…") 会按首页地址解析而 404 */
+.wdjg-dqsj {
+    background-image: var(--wdjg-dqsj-bg, none), linear-gradient(rgba(241, 230, 204, 0.36), rgba(241, 230, 204, 0.46));
+    background-position: right bottom, 0 0;
+    background-size: cover, auto;
+    background-repeat: no-repeat, no-repeat;
+}
+
+.wdjg-dqsj-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-dqsj-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #2a1a0e;
+}
+
+.wdjg-dqsj-title img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+}
+
+.wdjg-dqsj-cun {
+    font-size: 12px;
+    color: var(--wdjg-ink-soft, #6f5638);
+}
+
+/* ---------- 外层签页：三段并列的纸面分段签（玩家 / 非玩家 / 玩家背包），选中墨红印章 ---------- */
+.wdjg-dqsj-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    flex: 0 0 auto;
+    border-radius: 5px;
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    background: linear-gradient(180deg, #f4e9d1, #ecddbd);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.12);
+}
+
+.wdjg-dqsj-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 6px;
+    border: 1.5px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: #6f5638;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-dqsj-tab img {
+    width: 21px;
+    height: 21px;
+    object-fit: contain;
+    opacity: 0.9;
+}
+
+.wdjg-dqsj-tab:hover {
+    color: #2a1a0e;
+    background: rgba(248, 240, 220, 0.85);
+}
+
+.wdjg-dqsj-tab.active {
+    color: #f8f0dc;
+    border-color: #5f2314;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    box-shadow: inset 0 0 0 1.5px #9a3b26, inset 0 0 0 2.5px rgba(248, 240, 220, 0.4), 0 1.5px 0 #5f2314;
+}
+
+.wdjg-dqsj-tab.active img {
+    filter: brightness(0) invert(1);
+    opacity: 0.95;
+}
+
+/* ---------- 主体：子面板（角色库 / 物品面板）挂在这里 ---------- */
+.wdjg-dqsj-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* 子面板（角色库 / 世界书 / 物品）自带内边距和内层签页，放进外层框后去掉重复内边距；
+   角色库的内层「玩家 / 非玩家」小签页保留（外层签页是 角色库 / 世界书 / 物品） */
+.wdjg-dqsj-main > .wdjg-cl,
+.wdjg-dqsj-main > .wdjg-sjs,
+.wdjg-dqsj-main > .wdjg-wp {
+    padding: 0;
+    gap: 8px;
+}
+
+/* 世界书签页：内层「酒馆加载的世界书 / 自定义世界书」只有真有自定义数据源时才显示；默认只留酒馆加载的世界书 */
+.wdjg-dqsj-main .wdjg-sjs-tabs {
+    display: none;
+}
+
+/* 内层小签页（玩家 / 非玩家）做成素净的细线小签：透明底、细下划线，跟外层墨红分段签分出层次，不抢戏 */
+.wdjg-dqsj-main .wdjg-cl-tabs {
+    gap: 14px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 0;
+    border-bottom: 1.5px solid rgba(91, 61, 34, 0.28);
+    background: transparent;
+    box-shadow: none;
+}
+
+.wdjg-dqsj-main .wdjg-cl-tab {
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 2px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    margin-bottom: -1.5px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.wdjg-dqsj-main .wdjg-cl-tab:hover {
+    color: #2a1a0e;
+    background: transparent;
+    border-bottom-color: rgba(91, 61, 34, 0.4);
+}
+
+.wdjg-dqsj-main .wdjg-cl-tab.active {
+    color: #8a2a18;
+    background: transparent;
+    border-bottom-color: #9a3b26;
+    box-shadow: none;
+}
+
+.wdjg-dqsj-main .wdjg-cl-tab.active i {
+    color: #9a3b26;
+}
+
+/* ---------- 卡片页脚：意见本入口链接 ---------- */
+.wdjg-dqsj-foot {
+    display: flex;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+}
+
+.wdjg-dqsj-foot-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 6px;
+    border: 1.5px solid rgba(91, 61, 34, 0.4);
+    border-radius: 3px;
+    background: linear-gradient(180deg, rgba(253, 248, 236, 0.92), rgba(241, 229, 200, 0.9));
+    color: #3b2a1a;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 1px 0 rgba(91, 61, 34, 0.25);
+    transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.wdjg-dqsj-foot-link img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+}
+
+.wdjg-dqsj-foot-link b {
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0 5px;
+    border-radius: 2px;
+    background: rgba(91, 61, 34, 0.14);
+    color: #5b3d22;
+    letter-spacing: 0;
+}
+
+.wdjg-dqsj-foot-link i {
+    font-size: 10px;
+}
+
+.wdjg-dqsj-foot-link:hover {
+    color: #8a2a18;
+    border-color: #9a3b26;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+}
+
+/* ---------- 意见本（页脚链接打开） ---------- */
+.wdjg-dqsj-opinion-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.wdjg-dqsj-opinion-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #2a1a0e;
+}
+
+.wdjg-dqsj-opinion-title img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+}
+
+.wdjg-dqsj-opinion-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1.5px solid rgba(91, 61, 34, 0.5);
+    border-radius: 5px;
+    background: rgba(251, 245, 230, 0.9);
+    margin-bottom: 8px;
+}
+
+.wdjg-dqsj-opinion-form textarea {
+    resize: vertical;
+    min-height: 72px;
+    line-height: 1.6;
+}
+
+.wdjg-dqsj-opinion-act {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.wdjg-dqsj-ico {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    vertical-align: -3px;
+}
+
+.wdjg-dqsj-opinion-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wdjg-dqsj-opinion {
+    padding: 8px 10px;
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    border-radius: 5px;
+    background: rgba(251, 245, 230, 0.9);
+}
+
+.wdjg-dqsj-opinion-t {
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-weight: 700;
+    color: #2a1a0e;
+    margin-bottom: 4px;
+}
+
+.wdjg-dqsj-opinion-c {
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: 1.55;
+    color: #3b2a1a;
+}
+
+.wdjg-dqsj-tag {
+    display: inline-block;
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-weight: 400;
+    font-size: 11px;
+    padding: 1px 6px;
+    margin-left: 6px;
+    border-radius: 2px;
+    border: 1px solid rgba(154, 59, 38, 0.5);
+    color: #8a2a18;
+    background: rgba(248, 240, 220, 0.7);
+    white-space: nowrap;
+}
+
+.wdjg-dqsj-tag.ok {
+    border-color: rgba(79, 122, 50, 0.6);
+    color: #3f6a2a;
+}
+
+.wdjg-dqsj-meta {
+    font-size: 11.5px;
+    color: #8a7355;
+    margin-top: 4px;
+}
+
+/* ---------- 空态（意见本 / 加载中） ---------- */
+.wdjg-dqsj-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 26px 12px;
+    text-align: center;
+    color: #6f5638;
+    border: 1.5px dashed rgba(91, 61, 34, 0.4);
+    border-radius: 5px;
+    background: rgba(248, 240, 220, 0.55);
+}
+
+.wdjg-dqsj-empty img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    opacity: 0.85;
+}
+
+.wdjg-dqsj-empty i {
+    font-size: 22px;
+    color: #9a3b26;
+}
+
+.wdjg-dqsj-hint {
+    font-size: 12px;
+    color: #8a7355;
+}
+
+/* ---------- 窄窗口 ---------- */
+@media (max-width: 560px) {
+    .wdjg-dqsj {
+        padding: 10px 10px 12px;
+    }
+
+    .wdjg-dqsj-tab {
+        font-size: 12.5px;
+        letter-spacing: 1px;
+        gap: 4px;
+    }
+
+    .wdjg-dqsj-tab img {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+/* 玩家背包签页：物品面板顶部那条「⬅ 玩家背包」链接按钮，贴左对齐。
+   公共方章按钮覆盖层（.wdjg-window .wdjg-btn…）优先级比面板自己的样式高，
+   纸白底上图标字色会被压成纸白——这里用更高权重的选择器把字色改回墨色 */
+.wdjg-window .wdjg-dqsj-main .wdjg-wp-toplink {
+    align-self: flex-start;
+    color: #2a1a0e;
+    text-shadow: 0 1px 0 rgba(255, 250, 235, 0.6);
+}
+
+.wdjg-window .wdjg-dqsj-main .wdjg-wp-toplink i {
+    color: #9a3b26;
+}
+
+.wdjg-window .wdjg-dqsj-main .wdjg-wp-toplink:hover {
+    color: #f8f0dc;
+    text-shadow: none;
+}
+
+.wdjg-window .wdjg-dqsj-main .wdjg-wp-toplink:hover i {
+    color: #f8f0dc;
+}
+
+/* ---------- 我的背包（玩家 / NPC 的个人背包，只展示拥有物） ---------- */
+.wdjg-dqsj-bag {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 2px 8px;
+}
+
+.wdjg-dqsj-bag-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wdjg-dqsj-bag-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #2a1a0e;
+    letter-spacing: 1px;
+}
+
+.wdjg-dqsj-bag-title img {
+    width: 22px;
+    height: 22px;
+}
+
+.wdjg-dqsj-bag-cun {
+    font-size: 12px;
+    color: #6b543d;
+}
+
+.wdjg-dqsj-bag-whos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.wdjg-dqsj-bag-who-label {
+    font-size: 12px;
+    color: #6b543d;
+}
+
+.wdjg-dqsj-bag-who {
+    padding: 3px 10px;
+    border: 1px solid rgba(120, 90, 60, 0.35);
+    border-radius: 999px;
+    background: rgba(255, 250, 235, 0.55);
+    font-size: 12.5px;
+    color: #2a1a0e;
+    cursor: pointer;
+    user-select: none;
+}
+
+.wdjg-dqsj-bag-who.active {
+    background: #8a4b2a;
+    border-color: #8a4b2a;
+    color: #f8f0dc;
+}
+
+.wdjg-dqsj-bag-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 60px;
+}
+
+.wdjg-dqsj-bag-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 1px solid rgba(120, 90, 60, 0.25);
+    border-radius: 6px;
+    background: rgba(255, 250, 235, 0.45);
+}
+
+.wdjg-dqsj-bag-item-name {
+    font-weight: 600;
+    color: #2a1a0e;
+}
+
+.wdjg-dqsj-bag-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}

@@ -35,6 +35,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { qingXiWenJianMing } from './GongJu.mjs';
+import { cunDangQianShiJieLu } from './CangKuCunDang.mjs';
 
 /** 图鉴数据目录（相对扩展目录） */
 export const TU_JIAN_LU = ['插件功能区', '故事区', '图鉴', '框架', '数据'];
@@ -214,6 +215,7 @@ function xiaoXi(zl, dir, rec) {
         首次: Number(rec.首次) || Number(rec.创建时间) || 0,
         更新: Number(rec.更新) || Number(rec.更新时间) || 0,
         文件夹: path.basename(dir),
+        已消失: !!rec.已消失,
     };
 }
 
@@ -247,7 +249,7 @@ function xieSuoYin(lj, zl) {
         const ming = biaoGeZi(rec.名称);
         const link = encodeURI(path.basename(d)) + '/';
         const shiJian = rec.更新 ? new Date(rec.更新).toISOString().slice(0, 16).replace('T', ' ') : '';
-        lines.push(`| ${bianHaoWenZi(rec.编号 || 0)} | [${ming}](${link}) | ${biaoGeZi(rec.分类) || '—'} | ${shiJian} |`);
+        lines.push(`| ${bianHaoWenZi(rec.编号 || 0)} | [${ming}](${link}) | ${biaoGeZi(rec.分类) || '—'}${rec.已消失 ? ' · 已消失' : ''} | ${shiJian} |`);
     }
     lines.push('');
     xieFile(path.join(dir, '索引.md'), lines.join('\n'));
@@ -443,6 +445,43 @@ export function tuJianShanChu(lj, zl, id) {
     return true;
 }
 
+/* ---------------- 唯一物品：已消失 ---------------- */
+
+/**
+ * 唯一物品被提取后：图鉴里不留原资料，只留一条「已消失」记录（保留 名称/分类/属性/来源世界，便于以后追溯）。
+ * 调用方（/tujian/vanish）同时通知万界仓库把资料搬进 已消失/。
+ * @returns {{ 结果:'已消失'|'不存在', rec?:object }}
+ */
+export function tuJianBiaoJiYiXiaoShi(lj, zl, ming) {
+    const name = qieZi(ming, MING_ZUI_CHANG);
+    if (!name) throw new TuJianCuo(400, '名称不能为空');
+    const hit = zhaoMing(lj, zl, name);
+    if (!hit) return { 结果: '不存在' };
+    const now = Date.now();
+    const next = {
+        ...hit.rec,
+        已消失: true,
+        消失时间: now,
+        更新: now,
+        来源: qingLiLaiYuan([...(hit.rec.来源 || []), '已被提取（已消失）']),
+    };
+    // 原文搬到 已消失/ 下面留档（曾经可抄的信息），原文件夹删除、索引保留（索引里会标 已消失）
+    const jiuDir = hit.dir;
+    const xiaoDir = path.join(lj.zhongLei(zl), '已消失', path.basename(jiuDir));
+    fs.mkdirSync(xiaoDir, { recursive: true });
+    try {
+        for (const f of fs.readdirSync(jiuDir)) {
+            const p = path.join(jiuDir, f);
+            const q = path.join(xiaoDir, f);
+            try { fs.renameSync(p, q); } catch { /* 跨设备 / 被占用时忽略，下面会重写 资料.json */ }
+        }
+        fs.rmSync(jiuDir, { recursive: true, force: true });
+    } catch { /* 忽略 */ }
+    xieJson(path.join(xiaoDir, '资料.json'), next);
+    xieSuoYin(lj, zl);
+    return { 结果: '已消失', rec: next, 文件夹: path.join('已消失', path.basename(jiuDir)) };
+}
+
 /* ---------------- 对外：物品（给 WuPin.mjs 用） ---------------- */
 
 /** 物品面板的「签页」= 物品的分类；分类列表 = 有物品的分类 + 签页分类.json 里记下的空分类 */
@@ -606,6 +645,15 @@ export function chuLiTuJian({ fangFa = 'GET', lu = '/', canShu = {}, shuJu = {},
         }
         if (luJing === '/save' && fang === 'POST') {
             return okTi(tuJianBaoCun(lj, Array.isArray(shuJu?.条目) ? shuJu.条目 : []));
+        }
+        if (luJing === '/world' && fang === 'GET') {
+            // 当前世界 panel 读存档快照（/savedata/sync 写进来的 当前世界.json；路径统一走 CangKuCunDang.cunDangQianShiJieLu）
+            const wenJian = cunDangQianShiJieLu(kuoZhan, { 存档: cunDang });
+            return okTi({ 存档: cunDang, 当前世界: duJson(wenJian, null) || { 玩家背包: [], NPC: [], 属性: {} } });
+        }
+        if (luJing === '/vanish' && fang === 'POST') {
+            const zl = jiaoYanZhongLei(shuJu?.种类);
+            return okTi(tuJianBiaoJiYiXiaoShi(lj, zl, shuJu?.名称));
         }
         if (luJing === '/delete' && fang === 'POST') {
             const zl = jiaoYanZhongLei(shuJu?.种类);

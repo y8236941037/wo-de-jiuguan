@@ -11,6 +11,8 @@
  * 导出：mountItemPanel(container, ctx) → { destroy, reload }
  *   ctx.api(luJing, shuJu?, fangFa?)  调服务端插件，失败抛中文错误（由 ZhuTi.js 提供）
  *   ctx.toast?.(text)                 小提示（可选）
+ *   ctx.topLink?                      签页顶部的一条链接按钮（可选）：{ text:'玩家背包', title?, onClick }，
+ *                                     角色库面板「玩家背包」签页用它显示「⬅ 玩家背包」，点它打开物品面板视图
  */
 import { loadCss, xieZaiCss } from '../../../../插件本体/公共/脚本/YangShiJiaZai.js';
 
@@ -56,8 +58,15 @@ export function mountItemPanel(container, ctx = {}) {
     let seq = 0;
     let toastFn = ctx.toast;
 
+    const linkLian = ctx.topLink && ctx.topLink.text
+        ? `<button type="button" class="wdjg-wp-toplink" data-act="top-link" title="${esc(ctx.topLink.title || ctx.topLink.text)}">
+                <i class="wdjg-wp-toplink-arrow" aria-hidden="true">←</i><span>${esc(ctx.topLink.text)}</span>
+            </button>`
+        : '';
+
     container.innerHTML = `
         <div class="wdjg-wp">
+            ${linkLian}
             <div class="wdjg-wp-tabs" role="tablist"></div>
             <div class="wdjg-wp-toolbar">
                 <span class="wdjg-wp-count"></span>
@@ -368,6 +377,9 @@ export function mountItemPanel(container, ctx = {}) {
         }
 
         switch (act) {
+            case 'top-link':
+                ctx.topLink?.onClick?.();
+                return;
             case 'add':
                 return openForm('new');
             case 'toggle': {

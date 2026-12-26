@@ -1,0 +1,488 @@
+/* ============================================================
+   万界背包面板样式（位置：插件本体/主面板/万界背包/框架/外观/）
+   由 框架/脚本/WanJieBeiBao.js 打开时加载，关闭时卸载。
+   暖色纸质主题：沿用公共令牌 --wdjg-c-* / --wdjg-paper* / --wdjg-ink*；
+   素材在 万界背包/素材/（本文件在 框架/外观/，往上三层）：背景 背景-万界.jpg；图标 图标-*.png。
+   ============================================================ */
+
+.wdjg-wjbb {
+    /* 视图容器 ::before/::after 是角花和内框（z-index 0），内容要压在上面 */
+    z-index: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 16px;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    color: var(--wdjg-ink, #3b2a1a);
+    font-size: 13px;
+    /* 主面板的界面背景是「酒馆」，这里换成「万界」淡彩，叠纸色蒙层保证文字可读 */
+    background:
+        linear-gradient(rgba(241, 230, 204, 0.36), rgba(241, 230, 204, 0.46)),
+        var(--wdjg-wjbb-bg, none) right bottom / cover no-repeat;
+}
+
+.wdjg-wjbb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-wjbb-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #2a1a0e;
+}
+
+.wdjg-wjbb-title img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+}
+
+.wdjg-wjbb-cun {
+    font-size: 12px;
+    color: var(--wdjg-ink-soft, #6f5638);
+}
+
+/* ---------- 签页：纸面胶囊 + 小图标，选中墨红印章 ---------- */
+.wdjg-wjbb-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wdjg-wjbb-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px 5px 8px;
+    border: 1.5px solid rgba(91, 61, 34, 0.55);
+    border-radius: 3px;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.45);
+    transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wdjg-wjbb-tab img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+}
+
+.wdjg-wjbb-tab b {
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0 5px;
+    border-radius: 2px;
+    background: rgba(91, 61, 34, 0.14);
+    color: #5b3d22;
+    letter-spacing: 0;
+}
+
+.wdjg-wjbb-tab:hover {
+    border-color: #9a3b26;
+}
+
+.wdjg-wjbb-tab.active {
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #5f2314;
+    color: #f8f0dc;
+    box-shadow: inset 0 0 0 1.5px #9a3b26, inset 0 0 0 2.5px rgba(248, 240, 220, 0.4), 0 2px 0 #5f2314;
+}
+
+.wdjg-wjbb-tab.active img {
+    filter: brightness(0) invert(1);
+}
+
+.wdjg-wjbb-tab.active b {
+    background: rgba(248, 240, 220, 0.25);
+    color: #f8f0dc;
+}
+
+/* ---------- 工具条 ---------- */
+.wdjg-wjbb-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wdjg-wjbb-bar .wdjg-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 5px 10px;
+    font-size: 13px;
+}
+
+/* ---------- 列表 ---------- */
+.wdjg-wjbb-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.wdjg-wjbb-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 26px 12px;
+    text-align: center;
+    color: #6f5638;
+    border: 1.5px dashed rgba(91, 61, 34, 0.4);
+    border-radius: 5px;
+    background: rgba(248, 240, 220, 0.55);
+}
+
+.wdjg-wjbb-empty img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    opacity: 0.85;
+}
+
+.wdjg-wjbb-empty i {
+    font-size: 22px;
+    color: #9a3b26;
+}
+
+.wdjg-wjbb-hint {
+    font-size: 12px;
+    color: #8a7355;
+}
+
+.wdjg-wjbb-item {
+    border: 1.5px solid rgba(91, 61, 34, 0.5);
+    border-radius: 5px;
+    background: linear-gradient(170deg, rgba(251, 245, 230, 0.95), rgba(236, 221, 187, 0.9));
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.75), 0 2px 0 rgba(91, 61, 34, 0.28);
+    transition: border-color 0.16s ease;
+}
+
+.wdjg-wjbb-item.open {
+    border-color: #9a3b26;
+}
+
+.wdjg-wjbb-item-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.wdjg-wjbb-item-name {
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 1px;
+    color: #2a1a0e;
+    white-space: nowrap;
+}
+
+.wdjg-wjbb-tag {
+    display: inline-block;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 2px;
+    border: 1px solid rgba(154, 59, 38, 0.5);
+    color: #8a2a18;
+    background: rgba(248, 240, 220, 0.7);
+    white-space: nowrap;
+}
+
+.wdjg-wjbb-tag.ok {
+    border-color: rgba(79, 122, 50, 0.6);
+    color: #3f6a2a;
+    margin-left: 6px;
+}
+
+/* 唯一物品 / 版本标记 / 已消失 */
+.wdjg-wjbb-tag.world {
+    border-color: rgba(60, 90, 140, 0.55);
+    color: #2f4a73;
+}
+
+.wdjg-wjbb-tag.danger {
+    border-color: rgba(154, 59, 38, 0.7);
+    color: #8a2a18;
+    background: rgba(154, 59, 38, 0.12);
+    font-weight: 700;
+}
+
+.wdjg-wjbb-item.gone {
+    opacity: 0.62;
+    filter: grayscale(0.35);
+}
+
+.wdjg-wjbb-item.gone .wdjg-wjbb-item-name {
+    text-decoration: line-through;
+}
+
+.wdjg-wjbb-item-desc {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    color: #6f5638;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wdjg-wjbb-chev {
+    color: #9a3b26;
+    font-size: 11px;
+}
+
+.wdjg-wjbb-body {
+    padding: 2px 12px 10px;
+    border-top: 1px dashed rgba(91, 61, 34, 0.3);
+}
+
+.wdjg-wjbb-desc {
+    margin: 8px 0 6px;
+    white-space: pre-wrap;
+    line-height: 1.6;
+}
+
+.wdjg-wjbb-kuai {
+    margin: 6px 0;
+    padding: 6px 8px;
+    border-left: 3px solid #9a3b26;
+    background: rgba(255, 251, 240, 0.6);
+    border-radius: 0 3px 3px 0;
+}
+
+.wdjg-wjbb-kuai-t {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8a2a18;
+    margin-bottom: 2px;
+}
+
+.wdjg-wjbb-kuai p {
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: 1.55;
+}
+
+.wdjg-wjbb-attrs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 6px 0;
+}
+
+.wdjg-wjbb-attrs div {
+    display: inline-flex;
+    gap: 4px;
+    font-size: 12px;
+}
+
+.wdjg-wjbb-attrs dt {
+    color: #8a7355;
+}
+
+.wdjg-wjbb-attrs dd {
+    margin: 0;
+    color: #2a1a0e;
+    font-weight: 600;
+}
+
+.wdjg-wjbb-meta,
+.wdjg-wjbb-src {
+    font-size: 11.5px;
+    color: #8a7355;
+    margin-top: 4px;
+    word-break: break-all;
+}
+
+.wdjg-wjbb-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.wdjg-wjbb-more {
+    text-align: center;
+    font-size: 12px;
+    color: #8a7355;
+    padding: 4px 0;
+}
+
+/* ---------- 表单 ---------- */
+.wdjg-wjbb-form-host:empty {
+    display: none;
+}
+
+.wdjg-wjbb-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 2px solid #5b3d22;
+    border-radius: 5px;
+    background: #f8f0dc;
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.8), inset 0 0 0 3px rgba(91, 61, 34, 0.25), 0 3px 0 rgba(91, 61, 34, 0.25);
+}
+
+.wdjg-wjbb-form-title {
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #2a1a0e;
+    border-left: 4px solid #9a3b26;
+    padding-left: 8px;
+}
+
+.wdjg-wjbb-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: #6f5638;
+}
+
+.wdjg-wjbb-row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.wdjg-wjbb-attr-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #6f5638;
+}
+
+.wdjg-wjbb-attr-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wdjg-wjbb-attr-row {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr auto;
+    gap: 6px;
+    align-items: center;
+}
+
+.wdjg-wjbb-attr-del {
+    padding: 4px 8px;
+}
+
+.wdjg-wjbb-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.wdjg-wjbb-hint {
+    font-size: 12px;
+    color: #8a7355;
+}
+
+/* ---------- 意见本 ---------- */
+.wdjg-wjbb-opinion-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1.5px solid rgba(91, 61, 34, 0.5);
+    border-radius: 5px;
+    background: rgba(251, 245, 230, 0.9);
+}
+
+.wdjg-wjbb-opinion-form textarea {
+    resize: vertical;
+    min-height: 72px;
+    line-height: 1.6;
+}
+
+.wdjg-wjbb-opinion-act {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.wdjg-wjbb-btn-ico {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    vertical-align: -3px;
+}
+
+.wdjg-wjbb-opinion-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wdjg-wjbb-opinion {
+    padding: 8px 10px;
+    border: 1.5px solid rgba(91, 61, 34, 0.45);
+    border-radius: 5px;
+    background: rgba(251, 245, 230, 0.9);
+}
+
+.wdjg-wjbb-opinion-t {
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-weight: 700;
+    color: #2a1a0e;
+    margin-bottom: 4px;
+}
+
+.wdjg-wjbb-opinion-c {
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: 1.55;
+    color: #3b2a1a;
+}
+
+/* ---------- 窄窗口 ---------- */
+@media (max-width: 560px) {
+    .wdjg-wjbb {
+        padding: 10px 10px 12px;
+    }
+
+    .wdjg-wjbb-row2 {
+        grid-template-columns: 1fr;
+    }
+
+    .wdjg-wjbb-attr-row {
+        grid-template-columns: 1fr 1fr auto;
+    }
+
+    .wdjg-wjbb-item-desc {
+        display: none;
+    }
+}

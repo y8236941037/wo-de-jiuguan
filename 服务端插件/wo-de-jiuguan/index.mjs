@@ -17,7 +17,13 @@
  *   POST /api/plugins/wo-de-jiuguan/items/save | items/delete | items/tab/create | items/tab/delete
  *   世界图鉴（TuJian.mjs，接口说明见该文件头部）：
  *   GET  /api/plugins/wo-de-jiuguan/tujian/state | tujian/list?种类=…
- *   POST /api/plugins/wo-de-jiuguan/tujian/save | tujian/delete
+ *   POST /api/plugins/wo-de-jiuguan/tujian/save | tujian/delete | tujian/vanish
+ *   万界仓库（WanJieCangKu.mjs，接口说明见该文件头部）：
+ *   GET  /api/plugins/wo-de-jiuguan/warehouse/state | list | catalog | summary?种类= | read?编号=
+ *   POST /api/plugins/wo-de-jiuguan/warehouse/parse | upsert | ingest | take | vanish | extract | delete | rebuild
+ *   当前世界存档（CangKuCunDang.mjs，接口说明见该文件头部）：
+ *   GET  /api/plugins/wo-de-jiuguan/savedata/state?存档=… | savedata/list
+ *   POST /api/plugins/wo-de-jiuguan/savedata/sync | savedata/save | savedata/remove
  *
  *   GET  /api/plugins/wo-de-jiuguan/update/check
  *        → { ok, keYong, dangQianBanBen, zuiXinBanBen, youGengXin }   （git fetch 后比较版本）
@@ -37,6 +43,10 @@ import { promisify } from 'node:util';
 import { qingXiWenJianMing } from './GongJu.mjs';
 import { chuLiWuPin } from './WuPin.mjs';
 import { chuLiTuJian } from './TuJian.mjs';
+import { chuLiZhiNengTi } from './ZhiNengTi.mjs';
+import { chuLiYiJian } from './YiJianBen.mjs';
+import { chuLiWanJieCangKu } from './WanJieCangKu.mjs';
+import { chuLiCangKuCunDang } from './CangKuCunDang.mjs';
 
 export { qingXiWenJianMing };
 
@@ -436,4 +446,83 @@ export function init(router) {
     router.get('/tujian/list', tuJian('GET', '/list'));
     router.post('/tujian/save', tuJian('POST', '/save'));
     router.post('/tujian/delete', tuJian('POST', '/delete'));
+    router.post('/tujian/vanish', tuJian('POST', '/vanish'));
+    router.get('/tujian/world', tuJian('GET', '/world'));
+
+    /* 插件集成智能体（ZhiNengTi.mjs）：大模型 / 生图都走现成的方案库，服务端代发请求、生图落盘 */
+    const zhiNengTi = (fangFa, lu) => async (req, res) => {
+        try {
+            const r = await chuLiZhiNengTi({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+            });
+            res.status(r.zhuangTai).json(r.ti);
+        } catch (err) {
+            res.status(500).json({ ok: false, cuo: '服务端插件异常：' + String(err?.message || err) });
+        }
+    };
+    router.get('/agent/plans', zhiNengTi('GET', '/plans'));
+    router.post('/agent/chat', zhiNengTi('POST', '/chat'));
+    router.post('/agent/image', zhiNengTi('POST', '/image'));
+    router.get('/agent/images', zhiNengTi('GET', '/images'));
+    router.get('/agent/source', zhiNengTi('GET', '/source'));
+
+    /* 万界背包 · 意见本（YiJianBen.mjs）：每条意见存一个 JSON 文件，按存档分开 */
+    const yiJian = (fangFa, lu) =>
+        jie((req) =>
+            chuLiYiJian({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+            })
+        );
+    router.get('/opinion/list', yiJian('GET', '/list'));
+    router.post('/opinion/add', yiJian('POST', '/add'));
+
+    /* 万界仓库（WanJieCangKu.mjs）：万界背包下的文件仓库，一条 = 一个文件夹（元数据.json + 物品档案.md + 索引.md） */
+    const cangKu = (fangFa, lu) =>
+        jie((req) =>
+            chuLiWanJieCangKu({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+            })
+        );
+    router.get('/warehouse/state', cangKu('GET', '/state'));
+    router.get('/warehouse/list', cangKu('GET', '/list'));
+    router.get('/warehouse/catalog', cangKu('GET', '/catalog'));
+    router.get('/warehouse/read', cangKu('GET', '/read'));
+    router.get('/warehouse/summary', cangKu('GET', '/summary'));
+    router.post('/warehouse/parse', cangKu('POST', '/parse'));
+    router.post('/warehouse/upsert', cangKu('POST', '/upsert'));
+    router.post('/warehouse/extract', cangKu('POST', '/extract'));
+    router.post('/warehouse/ingest', cangKu('POST', '/ingest'));
+    router.post('/warehouse/take', cangKu('POST', '/take'));
+    router.post('/warehouse/vanish', cangKu('POST', '/vanish'));
+    router.post('/warehouse/delete', cangKu('POST', '/delete'));
+    router.post('/warehouse/rebuild', cangKu('POST', '/rebuild'));
+
+    /* 当前世界存档（CangKuCunDang.mjs）：按酒馆聊天存档同名 +「数据信息」建文件夹，存档转移 / 重新加载同步 / 删除同步 */
+    const cunDang = (fangFa, lu) =>
+        jie((req) =>
+            chuLiCangKuCunDang({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+            })
+        );
+    router.get('/savedata/state', cunDang('GET', '/state'));
+    router.get('/savedata/list', cunDang('GET', '/list'));
+    router.post('/savedata/sync', cunDang('POST', '/sync'));
+    router.post('/savedata/save', cunDang('POST', '/save'));
+    router.post('/savedata/remove', cunDang('POST', '/remove'));
 }

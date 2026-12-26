@@ -11,9 +11,9 @@
 import { loadCss } from '../../公共/脚本/YangShiJiaZai.js';
 
 const SECTIONS = [
-    { id: 'characters', icon: 'fa-solid fa-user-group', title: '角色库', desc: '收藏常用角色，一键切换' },
-    { id: 'worldbook', icon: 'fa-solid fa-book-open', title: '世界书', desc: '快速查看与开关条目' },
-    { id: 'items', icon: 'fa-solid fa-box-open', title: '物品', desc: '食物、道具与物件，按种类分签页' },
+    { id: 'characters', icon: 'fa-solid fa-user-group', title: '当前世界', desc: '角色库 · 世界书 · 物品' },
+    { id: 'wanjie', icon: 'fa-solid fa-suitcase-rolling', title: '万界背包', desc: '通用存储区：从游戏里提取的物品、人物与技能' },
+    { id: 'agent', icon: 'fa-solid fa-robot', title: '智能体', desc: '给任务，自己调工具：读图鉴、生图、写意见' },
     { id: 'tujian', icon: 'fa-solid fa-book-atlas', title: '世界图鉴', desc: '自动归档物品、角色、技能' },
     { id: 'commands', icon: 'fa-solid fa-bolt', title: '快捷指令', desc: '常用提示词一键发送' },
     { id: 'theme', icon: 'fa-solid fa-palette', title: '外观设置', desc: '面板主题与显示选项' },
@@ -43,19 +43,19 @@ export function mountMainView(container, ctx = {}) {
 
     container.querySelectorAll('.wdjg-card').forEach((card) => {
         card.addEventListener('click', () => {
-            // 角色库已接入：交给窗口运行时打开角色库视图
+            // 当前世界（v0.11.0 起）：一个面板收进 角色库 / 世界书 / 物品 三个签页 + 意见本页脚
             if (card.dataset.section === 'characters' && ctx.openCharacters) {
                 ctx.openCharacters();
                 return;
             }
-            // 世界书已接入：交给窗口运行时打开世界书视图
-            if (card.dataset.section === 'worldbook' && ctx.openWorldBook) {
-                ctx.openWorldBook();
+            // 万界背包（v0.10.0 起，v0.11.0 保留）：通用存储区（角色 / 物品 / 技能 / 意见本）
+            if (card.dataset.section === 'wanjie' && ctx.openWanJie) {
+                ctx.openWanJie();
                 return;
             }
-            // 物品已接入：交给窗口运行时打开物品面板
-            if (card.dataset.section === 'items' && ctx.openItems) {
-                ctx.openItems();
+            // 智能体已接入：交给窗口运行时打开智能体视图
+            if (card.dataset.section === 'agent' && ctx.openAgent) {
+                ctx.openAgent();
                 return;
             }
             // 世界图鉴已接入：交给窗口运行时打开图鉴视图

@@ -484,6 +484,8 @@ export function mountCharacterLibrary(container, ctx = {}) {
             if (activeTab === 'player') initPlayer();
             else renderNPC();
         },
+        /** 切到某个内部签页：'player' | 'npc'（角色库外层「角色库」面板的玩家 / 非玩家签页用） */
+        switchTab,
         destroy() {
             if (destroyed) return;
             destroyed = true;

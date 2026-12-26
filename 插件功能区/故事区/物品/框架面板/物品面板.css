@@ -573,3 +573,45 @@
     background: url("../素材/图标-行囊.png") center / contain no-repeat;
     opacity: 0.82;
 }
+
+/* ---------- v0.11.0：签页顶部链接按钮（角色库「玩家背包」签页里的「⬅ 玩家背包」） ---------- */
+.wdjg-wp-toplink {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 8px;
+    border: 1.5px solid rgba(91, 61, 34, 0.55);
+    border-radius: 3px;
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+    color: #2a1a0e;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 2px 0 rgba(91, 61, 34, 0.4);
+}
+
+.wdjg-wp-toplink i,
+.wdjg-wp-toplink .wdjg-wp-toplink-arrow {
+    font-style: normal;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--wdjg-wp-accent, #9a3b26);
+}
+
+.wdjg-wp-toplink:hover {
+    border-color: #9a3b26;
+    color: #8a2a18;
+}
+
+/* v0.11.0：方章按钮覆盖层也给物品面板的「顶部链接按钮」与「新物品」加 Icon 留位；被覆盖层换底后图标改成墨红，悬停变纸白 */
+.wdjg-window .wdjg-wp-btn.primary {
+    color: #f8f0dc;
+}
+
+/* 顶部链接按钮（⬅ 玩家背包）不在方章覆盖层里：沿用上面的纸面样式，墨字 + 墨红箭头，悬停墨红 */
+.wdjg-wp-toplink:hover {
+    background: linear-gradient(180deg, #fdf8ec, #f1e5c8);
+}
