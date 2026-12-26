@@ -195,3 +195,80 @@
         padding-right: 100px;
     }
 }
+
+/* ============================================================
+   外壳（窗口边框 / 标题栏 / 底栏 / 按钮）：挂在 .wdjg-window 上的 .wdjg-skin-nuanse-shell
+   其他视图（角色库、物品等）保持原来的深色，不跟着变成纸底，免得浅色字看不清。
+   ============================================================ */
+
+.wdjg-window.wdjg-skin-nuanse-shell {
+    background: linear-gradient(170deg, #f5ecd6, var(--nz-paper-deep));
+    border: 2px solid var(--nz-line);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 3px var(--nz-paper), inset 0 0 0 4px rgba(91, 61, 34, 0.3),
+        0 24px 60px rgba(20, 12, 4, 0.6);
+    color: var(--nz-ink);
+}
+
+/* 顶部细线：从金色流光改成墨红 */
+.wdjg-window.wdjg-skin-nuanse-shell::before {
+    background: linear-gradient(90deg, transparent, var(--nz-seal), transparent);
+    opacity: 0.7;
+}
+
+/* 其他视图保持原样（深色底） */
+.wdjg-skin-nuanse-shell .wdjg-view:not(#wdjg-view-main) {
+    background: linear-gradient(160deg, #2a1a0e 0%, #1a0f07 60%, #120a05 100%);
+}
+
+.wdjg-skin-nuanse-shell .wdjg-header {
+    background: linear-gradient(180deg, #ecdcb4, #e4d1a6);
+    border-bottom: 2px solid var(--nz-line);
+}
+
+.wdjg-skin-nuanse-shell .wdjg-logo {
+    background: #efe2c2;
+    border: 1.5px solid var(--nz-line);
+    box-shadow: none;
+}
+
+.wdjg-skin-nuanse-shell .wdjg-title {
+    font-family: var(--nz-serif);
+    color: var(--nz-ink);
+    text-shadow: none;
+    letter-spacing: 3px;
+}
+
+.wdjg-skin-nuanse-shell .wdjg-subtitle {
+    color: var(--nz-ink-soft);
+}
+
+.wdjg-skin-nuanse-shell .wdjg-footer {
+    background: linear-gradient(180deg, #e4d1a6, #d9c293);
+    border-top: 2px solid var(--nz-line);
+    color: var(--nz-ink-soft);
+}
+
+.wdjg-skin-nuanse-shell .wdjg-dot {
+    background: var(--nz-seal);
+}
+
+/* 头部的设置 / 关闭按钮：印章式方框 */
+.wdjg-skin-nuanse-shell .wdjg-icon-btn {
+    background: #f1e6cc;
+    border: 1.5px solid var(--nz-line);
+    border-radius: 8px;
+    color: var(--nz-ink);
+}
+
+.wdjg-skin-nuanse-shell .wdjg-icon-btn:hover,
+.wdjg-skin-nuanse-shell .wdjg-icon-btn.active {
+    background: #f8f0dc;
+    border-color: var(--nz-seal);
+    color: var(--nz-seal);
+}
+
+/* 主面板滚动条：墨色 */
+.wdjg-skin-nuanse .wdjg-body::-webkit-scrollbar-thumb {
+    background: rgba(91, 61, 34, 0.4);
+}

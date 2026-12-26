@@ -7,8 +7,10 @@
  * 导出：
  *   KUAN_SHI_LIST                     款式列表（id / 名称 / 状态 / 样式地址 / 参考图）
  *   huoQuKuanShi(id)                  按 id 取款式，取不到返回默认款式
- *   yingYongKuanShi(el, id)           把款式套到 el 上（el 为 null 时只卸载样式）
+ *   yingYongKuanShi(win, id)          把款式套到主窗口上：主面板加 className，窗口外壳加 shellClass；
+ *                                     win 为 null 时只卸载样式（关闭主窗口时用）
  *
+ * className：加在 #wdjg-view-main 上（主面板）；shellClass：加在主窗口外壳上（边框 / 标题栏 / 底栏）。
  * status：ready = 已实现，可以切换；todo = 只保存了参考图，还没做，不能切换。
  */
 import { loadCss, xieZaiCss } from '../../../公共/脚本/YangShiJiaZai.js';
@@ -23,6 +25,7 @@ export const KUAN_SHI_LIST = [
         status: 'ready',
         css: '',
         className: '',
+        shellClass: '',
         preview: '',
     },
     {
@@ -32,6 +35,7 @@ export const KUAN_SHI_LIST = [
         status: 'ready',
         css: NUAN_SE_CSS,
         className: 'wdjg-skin-nuanse',
+        shellClass: 'wdjg-skin-nuanse-shell',
         preview: new URL('../暖色纸质/参考图/风格二-暖色纸质.png', import.meta.url).href,
     },
     {
@@ -41,6 +45,7 @@ export const KUAN_SHI_LIST = [
         status: 'todo',
         css: '',
         className: '',
+        shellClass: '',
         preview: new URL('../柔和玻璃/参考图/风格一-柔和玻璃.png', import.meta.url).href,
     },
 ];
@@ -53,19 +58,23 @@ export function huoQuKuanShi(id) {
 }
 
 /**
- * 把款式套到 el 上：先卸载所有款式的样式，再加载选中款式的样式并加上它的类名。
- * el 为 null 时只卸载样式（关闭主窗口时用）。返回实际生效的款式 id。
+ * 把款式套到主窗口上：先卸载所有款式的样式和类名，再加载选中款式的样式，
+ * 并给主面板（#wdjg-view-main）与窗口外壳加上它的类名。win 为 null 时只卸载。返回实际生效的款式 id。
  */
-export function yingYongKuanShi(el, id) {
+export function yingYongKuanShi(win, id) {
     for (const k of KUAN_SHI_LIST) {
         if (k.css) xieZaiCss(k.css);
     }
-    const names = KUAN_SHI_LIST.map((k) => k.className).filter(Boolean);
-    if (el) el.classList.remove(...names);
-    if (!el) return '';
+    const main = win?.querySelector('#wdjg-view-main') || null;
+    const mainNames = KUAN_SHI_LIST.map((k) => k.className).filter(Boolean);
+    const shellNames = KUAN_SHI_LIST.map((k) => k.shellClass).filter(Boolean);
+    if (main) main.classList.remove(...mainNames);
+    if (win) win.classList.remove(...shellNames);
+    if (!win) return '';
 
     const hit = huoQuKuanShi(id);
     if (hit.css) loadCss(hit.css);
-    if (hit.className) el.classList.add(hit.className);
+    if (hit.className && main) main.classList.add(hit.className);
+    if (hit.shellClass) win.classList.add(hit.shellClass);
     return hit.id;
 }
