@@ -8,7 +8,7 @@
     flex-direction: column;
     gap: 12px;
     padding: 4px 2px 16px;
-    color: #f3e2c6;
+    color: #e6f1f5;
     font-size: 13px;
 }
 
@@ -23,7 +23,7 @@
 .wdjg-zf-title {
     font-size: 15px;
     font-weight: 600;
-    color: #ffd58a;
+    color: #a9e9f7;
 }
 
 .wdjg-zf-switch {
@@ -41,8 +41,8 @@
     gap: 8px;
     padding: 10px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.28);
-    background: rgba(255, 190, 90, 0.05);
+    border: 1px solid rgba(111, 211, 232, 0.28);
+    background: rgba(140, 200, 220, 0.05);
 }
 
 .wdjg-zf-sec-head {
@@ -51,7 +51,7 @@
     justify-content: space-between;
     gap: 8px;
     font-weight: 600;
-    color: #ffd58a;
+    color: #a9e9f7;
 }
 
 .wdjg-zf-note {
@@ -75,7 +75,7 @@
 .wdjg-zf-chip {
     padding: 2px 9px;
     border-radius: 999px;
-    border: 1px solid rgba(226, 170, 74, 0.35);
+    border: 1px solid rgba(111, 211, 232, 0.35);
     font-size: 12px;
 }
 
@@ -83,7 +83,7 @@
     padding: 1px 7px;
     border-radius: 6px;
     font-size: 11px;
-    border: 1px solid rgba(226, 170, 74, 0.35);
+    border: 1px solid rgba(111, 211, 232, 0.35);
     opacity: 0.85;
     white-space: nowrap;
 }
@@ -94,13 +94,13 @@
 }
 
 .wdjg-zf-tag.warn {
-    border-color: rgba(240, 195, 90, 0.6);
-    color: #f0c35a;
+    border-color: rgba(111, 211, 232, 0.6);
+    color: #6fd3e8;
 }
 
 .wdjg-zf-group {
     border-radius: 9px;
-    border: 1px solid rgba(226, 170, 74, 0.25);
+    border: 1px solid rgba(140, 200, 220, 0.25);
     background: rgba(0, 0, 0, 0.18);
     overflow: hidden;
 }
@@ -134,11 +134,11 @@
     padding: 6px 8px;
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.2);
-    border-left: 3px solid rgba(226, 170, 74, 0.5);
+    border-left: 3px solid rgba(111, 211, 232, 0.5);
 }
 
 .wdjg-zf-item.open {
-    border-left-color: rgba(240, 195, 90, 0.9);
+    border-left-color: rgba(111, 211, 232, 0.9);
 }
 
 .wdjg-zf-item-head {
@@ -206,9 +206,9 @@
     min-width: 0;
     padding: 6px 8px;
     border-radius: 8px;
-    border: 1px solid rgba(226, 170, 74, 0.3);
+    border: 1px solid rgba(111, 211, 232, 0.3);
     background: rgba(0, 0, 0, 0.3);
-    color: #f3e2c6;
+    color: #e6f1f5;
     font: inherit;
 }
 
@@ -221,7 +221,7 @@
     word-break: break-word;
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(226, 170, 74, 0.2);
+    border: 1px solid rgba(140, 200, 220, 0.2);
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     font-size: 12px;
     line-height: 1.55;
@@ -237,9 +237,9 @@
     box-sizing: border-box;
     padding: 6px 8px;
     border-radius: 8px;
-    border: 1px solid rgba(226, 170, 74, 0.3);
+    border: 1px solid rgba(111, 211, 232, 0.3);
     background: rgba(0, 0, 0, 0.3);
-    color: #f3e2c6;
+    color: #e6f1f5;
     font: inherit;
     resize: vertical;
 }

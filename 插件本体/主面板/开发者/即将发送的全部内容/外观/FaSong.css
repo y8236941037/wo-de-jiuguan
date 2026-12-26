@@ -68,7 +68,7 @@
     word-break: break-word;
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(226, 170, 74, 0.2);
+    border: 1px solid rgba(140, 200, 220, 0.2);
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     font-size: 12px;
     line-height: 1.55;
@@ -106,7 +106,7 @@
 
 .wdjg-fs-chips .wdjg-fs-chip-kv.warn,
 .wdjg-fs-port-chip.warn {
-    border-color: rgba(240, 195, 90, 0.6);
+    border-color: rgba(111, 211, 232, 0.6);
     color: var(--wdjg-dev-warn);
 }
 
@@ -127,7 +127,7 @@
 
 .wdjg-fs-tag.warn {
     color: var(--wdjg-dev-warn);
-    border-color: rgba(240, 195, 90, 0.5);
+    border-color: rgba(111, 211, 232, 0.5);
 }
 
 .wdjg-fs-tag.bad {
@@ -221,7 +221,7 @@
 }
 
 .wdjg-fs-card.has-conflict {
-    border-color: rgba(240, 195, 90, 0.6);
+    border-color: rgba(111, 211, 232, 0.6);
 }
 
 .wdjg-fs-card.off {
@@ -413,7 +413,7 @@
 }
 
 .wdjg-fs-msg.role-user {
-    border-left-color: #8fc5ff;
+    border-left-color: #a9e9f7;
 }
 
 .wdjg-fs-msg.role-assistant {
@@ -599,8 +599,8 @@
     gap: 6px;
     padding: 4px 8px;
     border-radius: 8px;
-    border: 1px solid rgba(240, 195, 90, 0.45);
-    background: rgba(240, 195, 90, 0.08);
+    border: 1px solid rgba(111, 211, 232, 0.45);
+    background: rgba(140, 200, 220, 0.08);
     color: var(--wdjg-dev-warn);
     font-size: 12px;
     line-height: 1.6;
@@ -617,8 +617,8 @@
 
 /* 概要里的「这是预演」标记 */
 .wdjg-fs-chip-kv.yuyan {
-    border-color: rgba(226, 170, 74, 0.6);
-    background: rgba(226, 170, 74, 0.12);
+    border-color: rgba(111, 211, 232, 0.6);
+    background: rgba(140, 200, 220, 0.12);
     color: var(--wdjg-dev-accent);
 }
 

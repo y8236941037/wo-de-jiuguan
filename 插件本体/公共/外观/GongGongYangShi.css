@@ -7,6 +7,22 @@
 
 /* ---------- 浮动窗口壳 ---------- */
 .wdjg-window {
+    /* ---------- 统一配色令牌 ----------
+       全插件（主面板 + 各视图）只认这一套颜色，取自主面板 v0.7.1 的冷色调：
+       青蓝强调色 #6fd3e8、石墨深底 #0a1116、正文 #e6f1f5、次要文字 rgba(205, 225, 235, α)。
+       细线用 rgba(var(--wdjg-c-line-rgb), α)，强调色浅底用 rgba(var(--wdjg-c-accent-rgb), α)。
+       改配色时先改这里，再改各视图中同值的字面量。 */
+    --wdjg-c-accent: #6fd3e8;
+    --wdjg-c-accent-rgb: 111, 211, 232;
+    --wdjg-c-accent-hi: #a9e9f7;
+    --wdjg-c-line-rgb: 140, 200, 220;
+    --wdjg-c-text: #e6f1f5;
+    --wdjg-c-dim-rgb: 205, 225, 235;
+    --wdjg-c-deep: #0a1116;
+    --wdjg-c-card: #122029;
+    --wdjg-c-danger: #ff9a8a;
+    --wdjg-c-ok: #8fe0a8;
+
     position: fixed;
     z-index: 9999;
     display: none;
@@ -145,10 +161,18 @@
     flex: 1 1 auto;
     min-height: 0;
     flex-direction: column;
+    /* 所有视图共用主面板的正文色，各面板样式不必再各写一遍 */
+    color: var(--wdjg-c-text, #e6f1f5);
 }
 
 .wdjg-view.active {
     display: flex;
+}
+
+/* 选中文字：与主面板强调色一致 */
+.wdjg-view ::selection {
+    background: rgba(111, 211, 232, 0.3);
+    color: #ffffff;
 }
 
 /* ---------- 主体 ---------- */

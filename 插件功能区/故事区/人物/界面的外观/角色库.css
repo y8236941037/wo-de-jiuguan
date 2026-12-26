@@ -21,8 +21,8 @@
     padding: 4px;
     flex: 0 0 auto;
     border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.2);
-    background: rgba(255, 190, 90, 0.04);
+    border: 1px solid rgba(140, 200, 220, 0.2);
+    background: rgba(140, 200, 220, 0.04);
 }
 
 .wdjg-cl-tab {
@@ -35,7 +35,7 @@
     border: 1px solid transparent;
     border-radius: 9px;
     background: transparent;
-    color: rgba(243, 226, 198, 0.6);
+    color: rgba(205, 225, 235, 0.6);
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
@@ -51,19 +51,19 @@
 }
 
 .wdjg-cl-tab:hover {
-    color: #ffe6bd;
-    background: rgba(255, 190, 90, 0.1);
+    color: #e6f1f5;
+    background: rgba(140, 200, 220, 0.1);
 }
 
 .wdjg-cl-tab.active {
-    color: #ffe6bd;
-    border-color: rgba(255, 200, 110, 0.55);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.28), rgba(255, 190, 90, 0.08));
-    box-shadow: 0 0 14px rgba(240, 160, 50, 0.18), inset 0 1px 0 rgba(255, 220, 160, 0.12);
+    color: #e6f1f5;
+    border-color: rgba(111, 211, 232, 0.55);
+    background: linear-gradient(135deg, rgba(111, 211, 232, 0.28), rgba(140, 200, 220, 0.08));
+    box-shadow: 0 0 14px rgba(140, 200, 220, 0.18), inset 0 1px 0 rgba(169, 233, 247, 0.12);
 }
 
 .wdjg-cl-tab.active i {
-    color: #ffcf85;
+    color: #a9e9f7;
 }
 
 /* ---------- 内容区 ---------- */
@@ -78,7 +78,7 @@
 }
 
 .wdjg-cl-body::-webkit-scrollbar-thumb {
-    background: rgba(226, 170, 74, 0.3);
+    background: rgba(111, 211, 232, 0.3);
     border-radius: 3px;
 }
 
@@ -91,14 +91,14 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    color: rgba(243, 226, 198, 0.45);
+    color: rgba(205, 225, 235, 0.45);
     font-size: 13px;
     text-align: center;
 }
 
 .wdjg-cl-empty i {
     font-size: 28px;
-    color: rgba(226, 170, 74, 0.45);
+    color: rgba(111, 211, 232, 0.45);
 }
 
 /* 角色列表 */
@@ -114,15 +114,15 @@
     gap: 12px;
     padding: 12px;
     min-width: 0;
-    border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.18);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.07), rgba(255, 190, 90, 0.02));
+    border-radius: 14px;
+    border: 1px solid rgba(140, 200, 220, 0.18);
+    background: linear-gradient(135deg, rgba(140, 200, 220, 0.07), rgba(140, 200, 220, 0.02));
     transition: border-color 0.18s ease, background 0.18s ease;
 }
 
 .wdjg-cl-item:hover {
-    border-color: rgba(255, 200, 110, 0.6);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.16), rgba(255, 190, 90, 0.05));
+    border-color: rgba(111, 211, 232, 0.6);
+    background: linear-gradient(135deg, rgba(140, 200, 220, 0.16), rgba(140, 200, 220, 0.05));
 }
 
 .wdjg-cl-avatar {
@@ -134,9 +134,9 @@
     justify-content: center;
     overflow: hidden;
     border-radius: 50%;
-    border: 1px solid rgba(240, 190, 90, 0.35);
-    background: radial-gradient(circle at 50% 35%, rgba(255, 200, 110, 0.25), rgba(255, 170, 60, 0.05));
-    color: #ffcf85;
+    border: 1px solid rgba(111, 211, 232, 0.35);
+    background: radial-gradient(circle at 50% 35%, rgba(140, 200, 220, 0.25), rgba(140, 200, 220, 0.05));
+    color: #a9e9f7;
     font-size: 16px;
 }
 
@@ -155,7 +155,7 @@
 .wdjg-cl-name {
     font-size: 14px;
     font-weight: 600;
-    color: #ffe6bd;
+    color: #e6f1f5;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -164,7 +164,7 @@
 .wdjg-cl-desc {
     margin-top: 3px;
     font-size: 11px;
-    color: rgba(243, 226, 198, 0.5);
+    color: rgba(205, 225, 235, 0.5);
     line-height: 1.35;
     white-space: nowrap;
     overflow: hidden;
@@ -185,9 +185,9 @@
     align-items: center;
     gap: 12px;
     padding: 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(226, 170, 74, 0.22);
-    background: linear-gradient(135deg, rgba(255, 190, 90, 0.08), rgba(255, 190, 90, 0.02));
+    border-radius: 14px;
+    border: 1px solid rgba(140, 200, 220, 0.22);
+    background: linear-gradient(135deg, rgba(140, 200, 220, 0.08), rgba(140, 200, 220, 0.02));
 }
 
 .wdjg-cl-player-card .wdjg-cl-text {
@@ -213,17 +213,17 @@
     font-size: 14px;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #ffd9a0;
+    color: #a9e9f7;
 }
 
 .wdjg-cl-guShi {
     font-size: 10px;
     letter-spacing: 0.5px;
-    color: rgba(243, 226, 198, 0.4);
+    color: rgba(205, 225, 235, 0.4);
     padding: 2px 8px;
     border-radius: 8px;
-    background: rgba(255, 190, 90, 0.06);
-    border: 1px solid rgba(226, 170, 74, 0.18);
+    background: rgba(140, 200, 220, 0.06);
+    border: 1px solid rgba(140, 200, 220, 0.18);
 }
 
 .wdjg-cl-shuXing-head .wdjg-cl-btn {
@@ -237,8 +237,8 @@
     gap: 8px;
     padding: 10px;
     border-radius: 11px;
-    border: 1px solid rgba(226, 170, 74, 0.18);
-    background: rgba(26, 15, 7, 0.4);
+    border: 1px solid rgba(140, 200, 220, 0.18);
+    background: rgba(10, 17, 22, 0.4);
 }
 
 .wdjg-cl-leiBie-head {
@@ -250,12 +250,12 @@
 .wdjg-cl-leiBie-name {
     flex: 1 1 auto;
     font-weight: 700;
-    color: #ffd9a0;
+    color: #a9e9f7;
 }
 
 .wdjg-cl-leiBie-empty {
     font-size: 11px;
-    color: rgba(243, 226, 198, 0.35);
+    color: rgba(205, 225, 235, 0.35);
     padding: 6px 2px;
 }
 
@@ -288,9 +288,9 @@
     height: 30px;
     padding: 0 10px;
     border-radius: 8px;
-    border: 1px solid rgba(226, 170, 74, 0.25);
-    background: rgba(26, 15, 7, 0.55);
-    color: #ffe6bd;
+    border: 1px solid rgba(140, 200, 220, 0.25);
+    background: rgba(10, 17, 22, 0.55);
+    color: #e6f1f5;
     font-family: inherit;
     font-size: 12px;
     outline: none;
@@ -299,12 +299,12 @@
 }
 
 .wdjg-cl-input::placeholder {
-    color: rgba(243, 226, 198, 0.3);
+    color: rgba(205, 225, 235, 0.3);
 }
 
 .wdjg-cl-input:focus {
-    border-color: rgba(255, 200, 110, 0.7);
-    box-shadow: 0 0 10px rgba(240, 160, 50, 0.18);
+    border-color: rgba(111, 211, 232, 0.7);
+    box-shadow: 0 0 10px rgba(140, 200, 220, 0.18);
 }
 
 /* 通用按钮 */
@@ -317,9 +317,9 @@
     padding: 0 12px;
     flex: 0 0 auto;
     border-radius: 8px;
-    border: 1px solid rgba(226, 170, 74, 0.3);
-    background: rgba(255, 190, 90, 0.06);
-    color: rgba(243, 226, 198, 0.75);
+    border: 1px solid rgba(111, 211, 232, 0.3);
+    background: rgba(140, 200, 220, 0.06);
+    color: rgba(205, 225, 235, 0.75);
     font-family: inherit;
     font-size: 12px;
     cursor: pointer;
@@ -328,9 +328,9 @@
 }
 
 .wdjg-cl-btn:hover {
-    color: #ffe6bd;
-    border-color: rgba(255, 200, 110, 0.6);
-    background: rgba(255, 190, 90, 0.16);
+    color: #e6f1f5;
+    border-color: rgba(111, 211, 232, 0.6);
+    background: rgba(140, 200, 220, 0.16);
 }
 
 .wdjg-cl-btn[disabled] {
@@ -341,7 +341,7 @@
 .wdjg-cl-btn-del {
     width: 30px;
     padding: 0;
-    color: rgba(243, 226, 198, 0.45);
+    color: rgba(205, 225, 235, 0.45);
 }
 
 .wdjg-cl-btn-del:hover {

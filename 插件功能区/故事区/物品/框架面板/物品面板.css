@@ -6,11 +6,12 @@
    ============================================================ */
 
 .wdjg-wp {
-    --wdjg-wp-bg: #1a0f08;
-    --wdjg-wp-card: rgba(255, 190, 90, 0.05);
-    --wdjg-wp-border: rgba(226, 170, 74, 0.28);
-    --wdjg-wp-accent: #e2aa4a;
-    --wdjg-wp-text: #f3e2c6;
+    /* 配色引用公共令牌（公共/外观/GongGongYangShi.css 的 --wdjg-c-*），与主面板一致 */
+    --wdjg-wp-bg: var(--wdjg-c-deep, #0a1116);
+    --wdjg-wp-card: rgba(var(--wdjg-c-line-rgb, 140, 200, 220), 0.05);
+    --wdjg-wp-border: rgba(var(--wdjg-c-accent-rgb, 111, 211, 232), 0.28);
+    --wdjg-wp-accent: var(--wdjg-c-accent, #6fd3e8);
+    --wdjg-wp-text: var(--wdjg-c-text, #e6f1f5);
     --wdjg-wp-radius: 14px;
 
     position: relative;
@@ -78,20 +79,20 @@
     font-size: 11px;
     line-height: 18px;
     text-align: center;
-    background: rgba(255, 190, 90, 0.12);
+    background: rgba(140, 200, 220, 0.12);
     color: var(--wdjg-wp-accent);
 }
 
 .wdjg-wp-tab:hover {
     opacity: 1;
-    background: rgba(255, 190, 90, 0.1);
+    background: rgba(140, 200, 220, 0.1);
 }
 
 .wdjg-wp-tab.active {
     opacity: 1;
     border-color: var(--wdjg-wp-accent);
-    background: rgba(255, 190, 90, 0.16);
-    box-shadow: 0 0 0 1px rgba(226, 170, 74, 0.12) inset;
+    background: rgba(140, 200, 220, 0.16);
+    box-shadow: 0 0 0 1px rgba(140, 200, 220, 0.12) inset;
 }
 
 /* ---------- 工具栏 ---------- */
@@ -130,13 +131,13 @@
 }
 
 .wdjg-wp-btn:hover {
-    background: rgba(255, 190, 90, 0.1);
+    background: rgba(140, 200, 220, 0.1);
 }
 
 .wdjg-wp-btn.primary {
     border-color: var(--wdjg-wp-accent);
     background: var(--wdjg-wp-accent);
-    color: #1a0f08;
+    color: #0a1116;
 }
 
 .wdjg-wp-btn.primary:hover {
@@ -176,7 +177,7 @@
 }
 
 .wdjg-wp-list::-webkit-scrollbar-thumb {
-    background: rgba(226, 170, 74, 0.3);
+    background: rgba(111, 211, 232, 0.3);
     border-radius: 3px;
 }
 
@@ -208,7 +209,7 @@
 }
 
 .wdjg-wp-item-head:hover {
-    background: rgba(255, 190, 90, 0.05);
+    background: rgba(140, 200, 220, 0.05);
 }
 
 .wdjg-wp-item-name {
@@ -303,7 +304,7 @@
 
 .wdjg-wp-empty > i {
     font-size: 28px;
-    color: rgba(226, 170, 74, 0.45);
+    color: rgba(111, 211, 232, 0.45);
 }
 
 .wdjg-wp-empty p {
