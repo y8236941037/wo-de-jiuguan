@@ -15,6 +15,7 @@
  */
 import { faSong } from './KaiFaRiZhi.js';
 import { loadCss, xieZaiCss } from './YangShiJiaZai.js';
+import { huoQuDangQianCunDang, dingYueCunDang, CUN_DANG_TISHI } from './CunDang.js';
 import { jiaZaiMoKuai } from './AnXuJiaZai.js';
 import { zhiXingQingLi } from './ZhuTiQingLi.js';
 import { initFloatingWindow } from './ChuangKou.js';
@@ -375,85 +376,81 @@ export function qiDongZhuTi(options = {}) {
 
     /** 玩家扫描回调：角色库「玩家」标签页的数据来源 */
     const youXiaCtx = {
-        /** 扫描玩家信息：从酒馆角色卡里挑玩家向角色，扫出属性 */
+        /** 扫描玩家信息：玩家 = 当前聊天里正在用的玩家身份（persona）。没打开聊天返回 null */
         async saoMiaoYouXia() {
-            let data;
-            try {
-                data = await qingQiuJiuGuan('/api/characters/all', undefined, 'GET');
-            } catch {
-                data = await qingQiuJiuGuan('/api/characters/all', {});
-            }
-            const list = Array.isArray(data) ? data : data?.characters || [];
-            if (!list.length) return null;
-
-            const player =
-                list.find((c) => /玩家|主角|自设|player/i.test(String(c.name || ''))) || list[0];
-            const desc = [player.description, player.personality, player.scenario]
-                .filter(Boolean)
-                .join('\n')
-                .slice(0, 2000);
-            return {
-                name: player.name || '未命名玩家',
-                avatar: zhengLiTouXiang(player.avatar),
-                desc,
-                shuXing: qiuShuXing(desc),
-            };
+            if (!huoQuDangQianCunDang()) return null;
+            const c = globalThis.SillyTavern?.getContext?.() || {};
+            const name = String(c.name1 || '').trim() || '玩家';
+            const desc = String(c.powerUserSettings?.persona_description || '').slice(0, 2000);
+            return { name, desc, shuXing: qiuShuXing(desc) };
         },
 
-        /** 扫描世界书里的属性分类：逐本读内容，命中关键词表的即作为候选类别 */
+        /** 扫描这份存档正在用的世界书里的属性分类（不看别的世界书）；没打开聊天返回 [] */
         async saoMiaoLeiBie() {
-            const books = await qingQiuJiuGuan('/api/worldinfo/list', {});
-            const lieBiao = Array.isArray(books) ? books : [];
+            if (!huoQuDangQianCunDang()) return [];
+            let books = [];
+            try {
+                books = await saoMiaoJiuGuanShiJieShu();
+            } catch {
+                return [];
+            }
             const found = [];
-            for (const book of lieBiao) {
-                if (!book?.name) continue;
-                try {
-                    const full = await qingQiuJiuGuan('/api/worldinfo/get', { name: book.name });
-                    const text = JSON.stringify(full?.entries || []);
-                    for (const ci of SHU_XING_LEI_BIE_CI) {
-                        if (text.includes(ci) && !found.includes(ci)) found.push(ci);
-                    }
-                } catch {
-                    /* 单本世界书读取失败跳过，不影响其它书 */
+            for (const book of books) {
+                const text = JSON.stringify(book.entries || []);
+                for (const ci of SHU_XING_LEI_BIE_CI) {
+                    if (text.includes(ci) && !found.includes(ci)) found.push(ci);
                 }
             }
             return found;
         },
 
-        /** 尽力取当前故事名，拿不到就用「默认」 */
+        /** 当前存档的名字（数据的分开键）；没打开聊天返回空字符串 */
         async quGuShiMing() {
-            try {
-                const st = await qingQiuJiuGuan('/api/status', undefined, 'GET');
-                const ming = st?.chat_id || st?.chatId || st?.chat || st?.character_id || st?.characterId || '';
-                return String(ming || '').trim() || '默认';
-            } catch {
-                return '默认';
-            }
+            return huoQuDangQianCunDang()?.jian || '';
         },
 
-        /** 读取已保存的属性类别（按故事名；没有该故事的就用「默认」那套） */
+        /** 读取这份存档已保存的属性类别。没有存档或没保存过 → 空，不再回退到别的存档 */
         async quLeiBie(guShiMing) {
-            const s = getSettings?.();
-            const map = s?.youXiaLeiBie;
-            if (!map || typeof map !== 'object') return [];
-            const key = guShiMing || '默认';
-            if (Array.isArray(map[key])) return map[key];
-            return Array.isArray(map['默认']) ? map['默认'] : [];
+            if (!guShiMing) return [];
+            const map = getSettings?.()?.youXiaLeiBie;
+            return map && typeof map === 'object' && Array.isArray(map[guShiMing]) ? map[guShiMing] : [];
         },
 
-        /** 保存属性类别（存在扩展设置 youXiaLeiBie 里，按故事名分开） */
+        /** 保存这份存档的属性类别（没有存档时报错，不默默丢掉） */
         async baoCunLeiBie(guShiMing, leiBie) {
+            if (!guShiMing) throw new Error(CUN_DANG_TISHI);
             const s = getSettings?.();
             if (!s) return;
             if (!s.youXiaLeiBie || typeof s.youXiaLeiBie !== 'object') s.youXiaLeiBie = {};
-            s.youXiaLeiBie[guShiMing || '默认'] = leiBie;
+            s.youXiaLeiBie[guShiMing] = leiBie;
             persist?.();
+        },
+
+        /** 非玩家角色 = 当前聊天里的角色（群聊取群成员）。没打开聊天返回空 */
+        async loadCharacters(kind) {
+            if (kind !== 'npc' || !huoQuDangQianCunDang()) return [];
+            const c = globalThis.SillyTavern?.getContext?.() || {};
+            let list = [];
+            if (c.groupId) {
+                const g = (c.groups || []).find((x) => String(x.id) === String(c.groupId));
+                list = (g?.members || []).map((av) => (c.characters || []).find((x) => x.avatar === av)).filter(Boolean);
+            } else {
+                const ch = c.characters?.[c.characterId];
+                if (ch) list = [ch];
+            }
+            return list.map((ch) => ({
+                name: ch.name || '未命名角色',
+                desc: String(ch.description || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+                avatar: zhengLiTouXiang(ch.avatar),
+            }));
         },
     };
 
     async function dakaiJiaoSeKu() {
         if (!win || destroyed || currentView === 'characters') return;
-        if (!characterLib) {
+        if (characterLib) {
+            characterLib.reload?.(); // 已挂载：按当前存档重新取数据
+        } else {
             if (loadingCharacters) return;
             loadingCharacters = true;
             try {
@@ -533,7 +530,9 @@ export function qiDongZhuTi(options = {}) {
 
     async function dakaiShiJieShu() {
         if (!win || destroyed || currentView === 'worldbook') return;
-        if (!worldBook) {
+        if (worldBook) {
+            worldBook.reload?.(); // 已挂载：按当前存档重新扫描
+        } else {
             if (loadingWorldBook) return;
             loadingWorldBook = true;
             try {
@@ -557,7 +556,16 @@ export function qiDongZhuTi(options = {}) {
 
     /** 物品面板的数据接口：走服务端插件，错误原因原样显示 */
     const wuPinCtx = {
-        api: (luJing, shuJu, fangFa) => qingQiuChaJian(luJing, shuJu, fangFa),
+        api(luJing, shuJu, fangFa) {
+            // 物品按存档分开保存：每次请求都带上当前存档；没打开聊天就直接报错，不请求服务端
+            const cun = huoQuDangQianCunDang();
+            if (!cun) throw new Error(CUN_DANG_TISHI);
+            if (fangFa === 'GET') {
+                const sep = luJing.includes('?') ? '&' : '?';
+                return qingQiuChaJian(luJing + sep + '存档=' + encodeURIComponent(cun.jian), undefined, 'GET');
+            }
+            return qingQiuChaJian(luJing, { ...(shuJu || {}), 存档: cun.jian }, fangFa);
+        },
         toast,
     };
 
@@ -645,6 +653,7 @@ export function qiDongZhuTi(options = {}) {
         destroyed = true;
 
         document.removeEventListener('keydown', onKeydown);
+        quXiaoCunDang();
 
         // 先销毁登记过的子面板（方案库 / 语言API设置 / 它们自己的监听和样式）
         zhiXingQingLi();
@@ -678,6 +687,14 @@ export function qiDongZhuTi(options = {}) {
 
         onClose?.();
     }
+
+    // 切换聊天（存档）时，已经打开的子面板跟着换成这份存档的数据
+    const quXiaoCunDang = dingYueCunDang(() => {
+        if (destroyed) return;
+        characterLib?.reload?.();
+        worldBook?.reload?.();
+        itemPanel?.reload?.();
+    });
 
     build();
     kaiQi();

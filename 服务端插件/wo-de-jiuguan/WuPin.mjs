@@ -1,30 +1,39 @@
 /**
  * WuPin.mjs — 物品面板的文件读写（位置：服务端插件/wo-de-jiuguan/，由 index.mjs 注册路由）
  *
- * 物品数据全部在扩展自己的文件夹里，而且是「活的」：
+ * 物品数据全部在扩展自己的文件夹里，而且是「活的」，并且按「存档」分开保存：
  *   插件功能区/故事区/物品/框架面板/面板数据样式/
- *     面板样式.json              背板样式（颜色 / 圆角），改了下次打开面板就生效
- *     签页分类.json              签页的图标 / 排序（没写的用默认）
- *     内容/<签页名>/<物品id>.json  一个物品一个 JSON；文件夹名 = 签页名 = 面板上的标签页
+ *     面板样式.json                         背板样式（颜色 / 圆角），所有存档共用
+ *     存档/<存档目录>/签页分类.json          这份存档的签页图标 / 排序（没写的用默认）
+ *     存档/<存档目录>/内容/<签页名>/<物品id>.json  这份存档的物品，一个物品一个 JSON
+ *
+ * 「存档」= 酒馆里正在打开的聊天记录；<存档目录> 由插件前端（CunDang.js）算出并随每个请求传来（字段「存档」）。
+ * 没有存档时，所有物品接口都返回中文提示，不读写任何文件。
+ * 旧版本放在 面板数据样式/内容 下的全局物品不会再显示，文件保留未动。
  *
  * 签页不用手动建：添加一个「食物」物品，内容/食物/ 就会自动出现，面板上多出「食物」签页。
  * 删光了物品的签页会保留（文件夹还在），要删请在面板里点「删除签页」。
  *
  * 接口（挂在 /api/plugins/wo-de-jiuguan 下，返回 { ok, … } 或 { ok:false, cuo }）：
- *   GET  /items/state                  → { ok, 签页:[{名称,图标,排序,数量}], 样式:{…}, 路径 }
- *   GET  /items/list?签页=食物          → { ok, 签页, 物品:[…] }
- *   POST /items/save   { 签页, 物品 }   → { ok, 物品, 新建 }    物品.id 为空就新建
- *   POST /items/delete { id }          → { ok, yiShan }
- *   POST /items/tab/create { 名称, 图标? } → { ok, 名称 }
- *   POST /items/tab/delete { 名称 }     → { ok, yiShan }     只能删空签页
+ *   GET  /items/state?存档=…                  → { ok, 签页:[{名称,图标,排序,数量}], 样式:{…}, 路径 }
+ *   GET  /items/list?签页=食物&存档=…          → { ok, 签页, 物品:[…] }
+ *   POST /items/save   { 存档, 签页, 物品 }    → { ok, 物品, 新建 }    物品.id 为空就新建
+ *   POST /items/delete { 存档, id }           → { ok, yiShan }
+ *   POST /items/tab/create { 存档, 名称, 图标? } → { ok, 名称 }
+ *   POST /items/tab/delete { 存档, 名称 }      → { ok, yiShan }     只能删空签页
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { qingXiWenJianMing } from './GongJu.mjs';
 
+/** 没有存档时的提示（和前端 CunDang.js 里的文字保持一致） */
+const CUN_DANG_TISHI = '请先打开一个聊天存档：在酒馆里选中角色或群聊，打开它的聊天记录，再使用这个面板。';
+
 /** 物品面板数据所在目录（相对扩展目录） */
 export const WU_PIN_LU = ['插件功能区', '故事区', '物品', '框架面板', '面板数据样式'];
 
+/** 每份存档的数据放在这个子目录下面 */
+const CUN_DANG_MU_LU = '存档';
 const NEI_RONG_MU_LU = '内容';
 const YANG_SHI_WEN_JIAN = '面板样式.json';
 const FEN_LEI_WEN_JIAN = '签页分类.json';
@@ -61,16 +70,31 @@ const cuoTi = (zhuangTai, cuo) => ({ zhuangTai, ti: { ok: false, cuo } });
 
 /* ---------------- 路径 ---------------- */
 
-/** 扩展目录 → 物品面板各个路径（扩展目录不存在返回 null） */
-export function wuPinLuJing(kuoZhan) {
+/**
+ * 扩展目录 + 存档目录 → 物品面板各个路径（扩展目录不存在返回 null）。
+ * 没传存档目录时，只有背板样式的路径（neiRong / fenLei 为 null，不能读写物品）。
+ */
+export function wuPinLuJing(kuoZhan, cunDang = '') {
     if (!kuoZhan) return null;
     const shuJu = path.join(kuoZhan, ...WU_PIN_LU);
+    const cunMuLu = cunDang ? path.join(shuJu, CUN_DANG_MU_LU, cunDang) : null;
     return {
         shuJu,
-        neiRong: path.join(shuJu, NEI_RONG_MU_LU),
+        cunDang: cunDang || '',
         yangShi: path.join(shuJu, YANG_SHI_WEN_JIAN),
-        fenLei: path.join(shuJu, FEN_LEI_WEN_JIAN),
+        neiRong: cunMuLu ? path.join(cunMuLu, NEI_RONG_MU_LU) : null,
+        fenLei: cunMuLu ? path.join(cunMuLu, FEN_LEI_WEN_JIAN) : null,
     };
+}
+
+/** 存档目录名校验：能当文件夹名、不超长、不能以点开头（防路径穿越）；不合格抛 400 */
+export function jiaoYanCunDang(ming) {
+    const s = String(ming ?? '').trim();
+    if (!s) throw new WuPinCuo(400, CUN_DANG_TISHI);
+    if (s.length > 160 || s.startsWith('.') || qingXiWenJianMing(s) !== s) {
+        throw new WuPinCuo(400, '存档标识不合法，请关掉聊天重新打开');
+    }
+    return s;
 }
 
 /* ---------------- 小工具 ---------------- */
@@ -125,10 +149,12 @@ function qingLiTuBiao(tu) {
 
 /* ---------------- 确保目录和默认文件 ---------------- */
 
-/** 目录和默认配置缺了就补上（已有的文件不覆盖） */
+/** 目录和默认配置缺了就补上（已有的文件不覆盖）。没有存档时只补背板样式 */
 export function queBaoMoRen(lj) {
-    fs.mkdirSync(lj.neiRong, { recursive: true });
+    fs.mkdirSync(path.dirname(lj.yangShi), { recursive: true });
     if (!fs.existsSync(lj.yangShi)) xieJson(lj.yangShi, MO_REN_YANG_SHI);
+    if (!lj.neiRong) return;
+    fs.mkdirSync(lj.neiRong, { recursive: true });
     if (!fs.existsSync(lj.fenLei)) xieJson(lj.fenLei, { 签页: {} });
 }
 
@@ -334,18 +360,28 @@ export function shanSiYe(lj, ming) {
 export function chuLiWuPin({ fangFa = 'GET', lu = '/', canShu = {}, shuJu = {}, kuoZhan } = {}) {
     const fang = String(fangFa || 'GET').toUpperCase();
     const luJing = String(lu || '/');
-    const lj = wuPinLuJing(kuoZhan);
-    if (!lj) return cuoTi(500, '找不到插件目录，请确认「我的酒馆」扩展已装在酒馆的 third-party 目录下');
+    if (!wuPinLuJing(kuoZhan)) return cuoTi(500, '找不到插件目录，请确认「我的酒馆」扩展已装在酒馆的 third-party 目录下');
 
     try {
+        // 物品都按存档分开：请求里必须带存档目录（GET 放在查询参数，POST 放在 JSON 体）
+        const cunRaw = fang === 'GET' ? canShu?.存档 : shuJu?.存档;
+        const cunDang = cunRaw === undefined || cunRaw === null || String(cunRaw).trim() === '' ? '' : jiaoYanCunDang(cunRaw);
+        const lj = wuPinLuJing(kuoZhan, cunDang);
+
         if (luJing === '/items/state' && fang === 'GET') {
             queBaoMoRen(lj);
+            if (!lj.neiRong) {
+                // 没有存档：只给样式，签页为空，前端会提示先打开存档
+                return okTi({ 签页: [], 样式: duYangShi(lj), 路径: WU_PIN_LU.join('/'), 需要存档: true });
+            }
             return okTi({
                 签页: liSiYeQian(lj),
                 样式: duYangShi(lj),
                 路径: WU_PIN_LU.join('/'),
             });
         }
+
+        if (!lj.neiRong) return cuoTi(400, CUN_DANG_TISHI);
 
         if (luJing === '/items/list' && fang === 'GET') {
             queBaoMoRen(lj);

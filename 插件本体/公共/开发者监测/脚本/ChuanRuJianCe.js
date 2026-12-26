@@ -14,6 +14,7 @@
 import { anZhuangQuanJuJianCe } from './QuanJuJianCe.js';
 import { anZhuangFaSongJianCe } from './ZhuJiuGuanFaSong.js';
 import { anZhuangBianHuaJianCe } from './BianHuaJianCe.js';
+import { anZhuangCunDang } from '../../脚本/CunDang.js';
 
 let yiAnZhuang = false;
 
@@ -26,6 +27,11 @@ export function anZhuangJianCe(getContext) {
         anZhuangFaSongJianCe(getContext);
     } catch (err) {
         console.warn('[我的酒馆] 发送内容监测挂载失败：', err);
+    }
+    try {
+        anZhuangCunDang(getContext); // 记下当前存档（切换聊天时通知已打开的面板）
+    } catch (err) {
+        console.warn('[我的酒馆] 存档监测挂载失败：', err);
     }
     try {
         anZhuangBianHuaJianCe(getContext);

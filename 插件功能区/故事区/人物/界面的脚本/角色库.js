@@ -12,6 +12,10 @@
  *
  * 导出：mountCharacterLibrary(container, ctx) → { destroy }
  *   ctx.toast?.(text)                          小提示（可选）
+ *   注意：所有数据都按「当前存档」区分（见 插件本体/公共/脚本/CunDang.js）。
+ *   没打开聊天存档时，两个标签页都会提示先打开一个存档，不显示别的存档的数据。
+ *   reload()  切换存档后由 ZhuTi.js 调用，按当前存档重新取数据
+ *
  *   ctx.saoMiaoYouXia?.()                      扫描玩家信息（可选，返回 Promise）
  *     返回: { name, avatar?, desc?, shuXing?: [{ 类别, 名, 值 }] } 或 null
  *   ctx.saoMiaoLeiBie?.()                      扫描世界书里的属性分类（可选，返回 Promise）
@@ -66,7 +70,7 @@ export function mountCharacterLibrary(container, ctx = {}) {
     // 玩家页状态
     let youXia = null;        // { name, avatar?, desc? }
     let youXiaLoaded = false;
-    let guShiMing = '';       // 当前故事名
+    let guShiMing = '';       // 当前存档的分开键（没有存档时为空）
     let leiBie = [];          // [{ 名称, 属性: [{ 名, 值 }] }]
     let leiBieLoaded = false;
 
@@ -254,9 +258,20 @@ export function mountCharacterLibrary(container, ctx = {}) {
     async function saveLeiBie() {
         try {
             await ctx.baoCunLeiBie?.(guShiMing, leiBie);
-        } catch {
-            /* 保存失败不打断界面 */
+        } catch (err) {
+            /* 保存失败不打断界面，但要告诉用户没存上 */
+            ctx.toast?.('保存失败：' + (err?.message || err));
         }
+    }
+
+    /** 没有当前存档时的提示（玩家页、非玩家页共用） */
+    function noSaveHtml() {
+        return `
+            <div class="wdjg-cl-empty">
+                <i class="fa-solid fa-bookmark"></i>
+                <div>请先打开一个聊天存档</div>
+                <div class="wdjg-cl-hint">在酒馆里选中角色或群聊，打开它的聊天记录，这里就会显示那份存档的数据。</div>
+            </div>`;
     }
 
     /** 把扫描到的属性合并进类别：类别不存在就新建，属性不存在就追加 */
@@ -322,6 +337,10 @@ export function mountCharacterLibrary(container, ctx = {}) {
 
     function renderPlayer() {
         if (!youXiaLoaded || destroyed) return;
+        if (!guShiMing) {
+            bodyEl.innerHTML = noSaveHtml();
+            return;
+        }
 
         if (!youXia) {
             bodyEl.innerHTML = `
@@ -407,6 +426,10 @@ export function mountCharacterLibrary(container, ctx = {}) {
     async function renderNPC() {
         const seq = ++reqSeq;
         const tab = TABS[1];
+        if (!guShiMing) {
+            bodyEl.innerHTML = noSaveHtml();
+            return;
+        }
         bodyEl.innerHTML = '<div class="wdjg-cl-empty">加载中…</div>';
 
         let list = [];
@@ -450,6 +473,17 @@ export function mountCharacterLibrary(container, ctx = {}) {
     initPlayer();
 
     return {
+        /** 切换存档后重新取数据（当前在哪个标签页就刷新哪个） */
+        reload() {
+            if (destroyed) return;
+            reqSeq++;
+            youXia = null;
+            youXiaLoaded = false;
+            leiBie = [];
+            leiBieLoaded = false;
+            if (activeTab === 'player') initPlayer();
+            else renderNPC();
+        },
         destroy() {
             if (destroyed) return;
             destroyed = true;

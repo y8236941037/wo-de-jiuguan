@@ -364,3 +364,11 @@
 .wdjg-cl-empty .wdjg-cl-btn {
     margin-top: 4px;
 }
+
+/* 没有当前存档时的说明文字 */
+.wdjg-cl-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.6;
+    opacity: 0.7;
+}
