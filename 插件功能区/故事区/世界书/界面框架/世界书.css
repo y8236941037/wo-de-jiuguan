@@ -466,3 +466,117 @@
 
 .wdjg-sjs-icon i.fa-book-open { background-image: url("../素材/图标-摊开书.png"); }
 .wdjg-sjs-icon i.fa-book-bookmark { background-image: url("../素材/图标-红签书.png"); }
+
+
+/* ============================================================
+   v0.19.0：自定义世界书签页 · 插件预设世界书（按物品规则激活条款）
+   ============================================================ */
+.wdjg-sjs-yushe {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1.5px solid rgba(154, 59, 38, 0.45);
+    border-radius: 5px;
+    background: linear-gradient(180deg, rgba(251, 245, 230, 0.95), rgba(244, 233, 209, 0.9));
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.1);
+}
+
+.wdjg-sjs-yushe-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #6f5638;
+}
+
+.wdjg-sjs-yushe-h b {
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 14.5px;
+    color: #8a2f1d;
+    letter-spacing: 0.5px;
+}
+
+.wdjg-sjs-yushe-h b i {
+    font-size: 12px;
+    margin-right: 2px;
+}
+
+.wdjg-sjs-yushe-empty {
+    padding: 12px 8px;
+    text-align: center;
+    font-size: 12.5px;
+    color: #8a7355;
+    line-height: 1.7;
+}
+
+.wdjg-sjs-yushe-empty code {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(91, 61, 34, 0.08);
+    color: #5a3a20;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11.5px;
+}
+
+.wdjg-sjs-item.wdjg-sjs-yushe-item.on {
+    border-color: rgba(154, 59, 38, 0.55);
+    background: rgba(251, 243, 226, 0.96);
+}
+
+.wdjg-sjs-yushe-text {
+    white-space: pre-wrap;
+    line-height: 1.65;
+    color: #3b2a1a;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+/* ============================================================
+   v0.20.0：自定义世界书签页 · 条目操作（新建 / 编辑 / 删除 / 与规则文件夹同步）
+   ============================================================ */
+.wdjg-sjs-zdbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1.5px solid rgba(91, 61, 34, 0.35);
+    border-radius: 5px;
+    background: linear-gradient(180deg, rgba(253, 248, 236, 0.95), rgba(244, 233, 209, 0.9));
+}
+
+.wdjg-sjs-zdbar .wdjg-sjs-scan-info {
+    flex: 1 1 100%;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #6f5638;
+}
+
+.wdjg-sjs-entry.wdjg-sjs-entry-zd {
+    flex-wrap: wrap;
+}
+
+.wdjg-sjs-zdact {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.wdjg-sjs-btn.danger {
+    border-color: rgba(168, 50, 31, 0.55);
+    color: #8a2a18;
+}
+
+.wdjg-sjs-btn.danger:hover {
+    background: #a8321f;
+    border-color: #7a2414;
+    color: #f8f0dc;
+}
+
+.wdjg-sjs-switch input:disabled + .wdjg-sjs-switch-track {
+    opacity: 0.45;
+    cursor: default;
+}

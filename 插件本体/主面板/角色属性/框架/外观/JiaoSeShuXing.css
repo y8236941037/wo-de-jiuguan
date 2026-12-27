@@ -255,6 +255,26 @@
     user-select: none;
 }
 
+/* v0.20.0：查看非玩家 NPC 时标题旁的归属小签（「非玩家 · 名字」）；常规宽度也显示，存档小字反而藏掉 */
+.wdjg-jssx-who {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 46%;
+    padding: 1px 6px;
+    border: 1px solid rgba(154, 59, 38, 0.45);
+    border-radius: 3px;
+    background: rgba(154, 59, 38, 0.08);
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 11px;
+    line-height: 1.25;
+    letter-spacing: 0.5px;
+    color: #9a3b26;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: none;
+}
+
 /* ---------- 右页：册页（页签 + 页内容 + 翻页） ---------- */
 
 .wdjg-jssx-ce {
@@ -1009,6 +1029,10 @@
     .wdjg-jssx-cun {
         display: none;
     }
+
+    .wdjg-jssx-who {
+        max-width: 42%;
+    }
 }
 
 /* 更窄（容器 < 440px）：头像再小一号、字距收紧 */
@@ -1203,7 +1227,6 @@
     .wdjg-jssx-bag-item-name {
         font-size: 15px;
     }
-}
 
     .wdjg-jssx-pager {
         grid-template-columns: auto minmax(0, 1fr) auto;

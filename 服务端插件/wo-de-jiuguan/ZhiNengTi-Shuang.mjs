@@ -47,6 +47,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { tuJianLuJing, tuJianLie } from './TuJian.mjs';
+import { dingWeiDangQianShiJie } from './CangKuCunDang.mjs';
 
 export const 智能体根 = ['插件本体', '主面板', '智能体'];
 
@@ -60,7 +62,7 @@ const 子目录 = {
 
 const 角色表 = { 故事: '故事智能体', 总控: '总控智能体' };
 
-const 可改字段 = ['响应模式', '语言方案', '绘图方案', '温度', '思考', '最大步数', '人设', '提示词注入'];
+const 可改字段 = ['响应模式', '语言方案', '绘图方案', '温度', '思考', '最大步数', '人设', '提示词注入', '反馈用模板'];
 
 const 默认人设 = {
     故事:
@@ -71,9 +73,11 @@ const 默认人设 = {
         '每次动手后简短汇报「t1 完成：…」或「t1 失败：…」，全部做完调「完成」工具并给一句总结；不确定的事先读数据再下结论，不要编造。',
 };
 
+const 空注入配置 = () => ({ 酒馆预设合集数: 0, 酒馆预设角色名: '', 世界书: [], NPC: '' });
+
 const 默认配置 = {
-    故事: { 响应模式: 'json', 语言方案: '', 绘图方案: '', 温度: 0.4, 思考: '关', 最大步数: 1, 人设: '', 提示词注入: { 酒馆预设合集数: 0, 酒馆预设角色名: '', 世界书: [], 角色卡: '' } },
-    总控: { 响应模式: 'tools', 语言方案: '', 绘图方案: '', 温度: 0.2, 思考: '少', 最大步数: 16, 人设: '', 提示词注入: { 酒馆预设合集数: 0, 酒馆预设角色名: '', 世界书: [], 角色卡: '' } },
+    故事: { 响应模式: 'json', 语言方案: '', 绘图方案: '', 温度: 0.4, 思考: '关', 最大步数: 1, 人设: '', 反馈用模板: false, 提示词注入: 空注入配置() },
+    总控: { 响应模式: 'tools', 语言方案: '', 绘图方案: '', 温度: 0.2, 思考: '少', 最大步数: 16, 人设: '', 反馈用模板: false, 提示词注入: 空注入配置() },
 };
 
 const 最多历史条 = 12;
@@ -142,12 +146,14 @@ export function 载入配置(kuoZhan, 角色) {
     c.温度 = 原.温度 === undefined || 原.温度 === null ? 默.温度 : Math.max(0, Math.min(1, Number(原.温度) || 0));
     c.思考 = ['关', '少', '中', '多'].includes(原.思考) ? 原.思考 : 默.思考;
     c.最大步数 = Math.max(1, Math.min(60, Math.floor(Number(原.最大步数) || 默.最大步数)));
+    c.反馈用模板 = 原.反馈用模板 === true;
     const zr = 原.提示词注入 && typeof 原.提示词注入 === 'object' ? 原.提示词注入 : {};
     c.提示词注入 = {
         酒馆预设合集数: Math.max(0, Math.min(10, Math.floor(Number(zr.酒馆预设合集数) || 0))),
         酒馆预设角色名: String(zr.酒馆预设角色名 || ''),
         世界书: Array.isArray(zr.世界书) ? zr.世界书.map((x) => String(x)).filter(Boolean).slice(0, 20) : [],
-        角色卡: String(zr.角色卡 || ''),
+        // 「角色卡」是酒馆的功能（故事集）；我们注入的是故事里设计的 NPC（v0.19.0 起字段改名 NPC）
+        NPC: String(zr.NPC || zr.npc || ''),
     };
     return c;
 }
@@ -178,11 +184,12 @@ function 正规配置(c, 角色) {
         思考: ['关', '少', '中', '多'].includes(c.思考) ? c.思考 : 默.思考,
         最大步数: Math.max(1, Math.min(60, Math.floor(Number(c.最大步数) || 默.最大步数))),
         人设: String(c.人设 || ''),
+        反馈用模板: c.反馈用模板 === true,
         提示词注入: {
             酒馆预设合集数: Math.max(0, Math.min(10, Math.floor(Number(c.提示词注入?.酒馆预设合集数) || 0))),
             酒馆预设角色名: String(c.提示词注入?.酒馆预设角色名 || ''),
             世界书: Array.isArray(c.提示词注入?.世界书) ? c.提示词注入.世界书.map(String).filter(Boolean).slice(0, 20) : [],
-            角色卡: String(c.提示词注入?.角色卡 || ''),
+            NPC: String(c.提示词注入?.NPC || ''),
         },
     };
     return out;
@@ -537,7 +544,7 @@ export function 拆回答(全文) {
     return { 回复: 原.trim(), 任务列表: [], 语气: '', 解析失败: 原.includes('任务列表') };
 }
 
-/* ---------------- 提示词：提前注入 + 酒馆接入点（占位） ---------------- */
+/* ---------------- 提示词：提前注入（真正接酒馆预设 / 世界书 / 故事 NPC） ---------------- */
 
 /** 读一个提示词文件（不存在返回 ''） */
 function 读提示词(kuoZhan, ...zi) {
@@ -560,46 +567,170 @@ function 列提示词(kuoZhan, ...zi) {
     }
 }
 
-/**
- * 酒馆接入点（本版占位，返回空串）：
- *   load_酒馆预设(名)   ← 以后接：酒馆的聊天补全预设（duQuJiuGuanYuSe / oai_settings.prompts 按 identifier 取）
- *   load_世界书(名)     ← 以后接：saoMiaoJiuGuanShiJieShu() 里某本世界书的启用条目
- *   load_角色卡(名)     ← 以后接：酒馆角色卡 description / personality / scenario
- * 现在只读 提示词/酒馆预设|世界书|角色卡/<名>.md；文件不存在返回 ''（不报错）。
- */
-export function load_酒馆预设(kuoZhan, 名) {
-    return 名 ? 读提示词(kuoZhan, '酒馆预设', 名 + '.md') : '';
-}
-export function load_世界书(kuoZhan, 名) {
-    return 名 ? 读提示词(kuoZhan, '世界书', 名 + '.md') : '';
-}
-export function load_角色卡(kuoZhan, 名) {
-    return 名 ? 读提示词(kuoZhan, '角色卡', 名 + '.md') : '';
+/* ---- 运行时注入资料缓存：浏览器端扫描酒馆预设 / 当前世界书后随请求上传（请求体 注入资料 或 /agent2/inject） ---- */
+
+function 注入缓存() {
+    if (!globalThis.__wdjgZhiNengTiZhuRu) globalThis.__wdjgZhiNengTiZhuRu = { 酒馆预设: [], 世界书: [], 时间: 0 };
+    return globalThis.__wdjgZhiNengTiZhuRu;
 }
 
-/** 拼某角色的系统提示词：核心 → 人设 → 提前注入（酒馆占位）
- *  选项.安静 = 总控回传后的「反馈」调用：不附任何任务格式说明，输出纯文本 */
+/** 存浏览器扫描上来的酒馆预设 / 当前在用世界书 */
+export function 存注入资料(资料) {
+    const c = 注入缓存();
+    const 预设 = Array.isArray(资料?.酒馆预设) ? 资料.酒馆预设 : [];
+    const 书 = Array.isArray(资料?.世界书) ? 资料.世界书 : [];
+    c.酒馆预设 = 预设
+        .filter((p) => p && typeof p.name === 'string')
+        .map((p) => ({ name: String(p.name), content: String(p.content || '') }))
+        .slice(0, 200);
+    c.世界书 = 书
+        .filter((b) => b && typeof b.name === 'string')
+        .map((b) => ({
+            name: String(b.name),
+            desc: String(b.desc || ''),
+            entries: (Array.isArray(b.entries) ? b.entries : []).slice(0, 500).map((e) => ({
+                key: String(e?.key || ''),
+                content: String(e?.content || ''),
+                enabled: e?.enabled !== false,
+            })),
+        }))
+        .slice(0, 50);
+    c.时间 = Date.now();
+    return { 酒馆预设: c.酒馆预设.length, 世界书: c.世界书.length, 时间: c.时间 };
+}
+
+export function 读注入资料() {
+    const c = 注入缓存();
+    return { 酒馆预设: c.酒馆预设 || [], 世界书: c.世界书 || [], 时间: c.时间 || 0 };
+}
+
+/** 当前世界（读存档快照；名称 / 存档 哪个能定位到用哪个） */
+function 读当前世界(kuoZhan, 存档, 存档名 = '') {
+    const 定位 = dingWeiDangQianShiJie(kuoZhan, { 名称: 存档名 || undefined, 存档: 存档 || undefined });
+    try {
+        const j = JSON.parse(fs.readFileSync(定位.路径, 'utf8'));
+        return j && typeof j === 'object' ? j : {};
+    } catch {
+        return {};
+    }
+}
+
+/** 当前存档的图鉴条目（读不到返回 []） */
+function 读图鉴条目(kuoZhan, 存档, 种类) {
+    try {
+        const lj = tuJianLuJing(kuoZhan, 存档);
+        return lj ? tuJianLie(lj, 种类) : [];
+    } catch {
+        return [];
+    }
+}
+
+/** 酒馆预设：优先用浏览器上传的真实酒馆预设，没有才退回 提示词/酒馆预设/<名>.md */
+export function load_酒馆预设(kuoZhan, 名, 环境 = null) {
+    if (!名) return '';
+    const 实 = 环境 || 读注入资料();
+    const hit = (实.酒馆预设 || []).find((p) => p.name === 名);
+    if (hit) return String(hit.content || '').trim();
+    return 读提示词(kuoZhan, '酒馆预设', 名 + '.md');
+}
+
+/** 世界书：优先用浏览器上传的当前在用世界书（只取启用条目），没有才退回 提示词/世界书/<名>.md */
+export function load_世界书(kuoZhan, 名, 环境 = null) {
+    if (!名) return '';
+    const 实 = 环境 || 读注入资料();
+    const 本 = (实.世界书 || []).find((b) => b.name === 名);
+    if (本) {
+        return (本.entries || [])
+            .filter((e) => e.enabled !== false && String(e.content || '').trim())
+            .map((e) => `【${e.key || '条目'}】\n${String(e.content).trim()}`)
+            .join('\n\n');
+    }
+    return 读提示词(kuoZhan, '世界书', 名 + '.md');
+}
+
+/**
+ * 故事里设计的 NPC（不是酒馆角色卡）：读当前世界.NPC + 世界图鉴「角色」里的同名资料，
+ * 也保留 提示词/NPC/<名>.md 作手写补充。
+ */
+export function load_NPC(kuoZhan, 存档, 名, 存档名 = '') {
+    if (!名) return '';
+    const 段 = [];
+    const 手写 = 读提示词(kuoZhan, 'NPC', 名 + '.md');
+    if (手写) 段.push(手写);
+    const 世 = 读当前世界(kuoZhan, 存档, 存档名);
+    const npc = (Array.isArray(世.NPC) ? 世.NPC : []).find((n) => n && n.名称 === 名);
+    if (npc) {
+        const 件 = (Array.isArray(npc.物品) ? npc.物品 : [])
+            .map((x) => `${x.名称}${x.数量 !== undefined ? `×${x.数量}` : ''}`)
+            .join('、');
+        const 行 = [`当前世界 NPC：${npc.名称}`];
+        if (件) 行.push(`随身物品：${件}`);
+        if (npc.属性 && typeof npc.属性 === 'object' && Object.keys(npc.属性).length) 行.push(`属性：${JSON.stringify(npc.属性)}`);
+        for (const [k, v] of Object.entries(npc)) {
+            if (['名称', '物品', '属性'].includes(k)) continue;
+            if (v === '' || v === null || v === undefined) continue;
+            行.push(`${k}：${typeof v === 'string' ? v : JSON.stringify(v)}`);
+        }
+        段.push(行.join('\n'));
+    }
+    const tj = 读图鉴条目(kuoZhan, 存档, '角色').find((x) => x.名称 === 名 && !x.已消失);
+    if (tj) {
+        const 行 = [`世界图鉴 · 角色：${tj.名称}${tj.分类 ? `（${tj.分类}）` : ''}`];
+        if (String(tj.描述 || '').trim()) 行.push(`简介：${String(tj.描述).trim()}`);
+        if (String(tj.效果 || '').trim()) 行.push(`补充：${String(tj.效果).trim()}`);
+        段.push(行.join('\n'));
+    }
+    return 段.join('\n\n');
+}
+/** 兼容旧导出名（v0.18.0 及以前叫「角色卡」，其实是故事 NPC，不是酒馆角色卡） */
+export const load_角色卡 = load_NPC;
+
+/** 当前存档里可选的 NPC 名单（当前世界.NPC + 图鉴角色 + 提示词/NPC/*.md） */
+function 列NPC(kuoZhan, 存档) {
+    const 名 = new Set();
+    try {
+        const 世 = 读当前世界(kuoZhan, 存档, '');
+        for (const n of Array.isArray(世.NPC) ? 世.NPC : []) if (n?.名称) 名.add(String(n.名称));
+    } catch {
+        /* 忽略 */
+    }
+    for (const x of 读图鉴条目(kuoZhan, 存档, '角色')) if (x.名称 && !x.已消失) 名.add(x.名称);
+    for (const f of 列提示词(kuoZhan, 'NPC')) 名.add(f);
+    return [...名].slice(0, 100);
+}
+
+/**
+ * 拼某角色的系统提示词：核心 → 人设 → 提前注入（酒馆预设 / 当前世界书 / 故事 NPC）
+ *  选项.安静 = 总控回传后的「反馈」调用：不附任何任务格式说明，输出纯文本
+ *  选项.注入 = 运行时注入资料（浏览器扫描的酒馆预设 / 世界书）；不传用服务端缓存
+ *  选项.存档 / 选项.存档名 = 读当前世界 / 图鉴 NPC 用
+ */
 export function 拼系统提示(kuoZhan, 角色, 存档名 = '', 选项 = {}) {
     const c = 载入配置(kuoZhan, 角色);
     const 段 = [];
     const 核心 = 读提示词(kuoZhan, 角色表[角色], '核心.md') || 读提示词(kuoZhan, '核心.md');
     段.push(核心 || 默认人设[角色]);
     if (c.人设 && c.人设.trim() && c.人设.trim() !== (核心 || 默认人设[角色])) 段.push('【补充人设】\n' + c.人设.trim());
-    const 注入 = [];
+    const 缓存 = 读注入资料();
+    const 实 = {
+        酒馆预设: Array.isArray(选项.注入?.酒馆预设) && 选项.注入.酒馆预设.length ? 选项.注入.酒馆预设 : 缓存.酒馆预设,
+        世界书: Array.isArray(选项.注入?.世界书) && 选项.注入.世界书.length ? 选项.注入.世界书 : 缓存.世界书,
+    };
+    const 注入段 = [];
     const z = c.提示词注入;
     if (z.酒馆预设角色名) {
-        const t = load_酒馆预设(kuoZhan, z.酒馆预设角色名);
-        注入.push(`【酒馆预设：${z.酒馆预设角色名}】\n${t || '（占位：尚未接入酒馆预设，接入点 load_酒馆预设）'}`);
+        const t = load_酒馆预设(kuoZhan, z.酒馆预设角色名, 实);
+        注入段.push(`【酒馆预设：${z.酒馆预设角色名}】\n${t || '（酒馆当前预设里没有这一条，请打开智能体面板刷新）'}`);
     }
     for (const 名 of z.世界书) {
-        const t = load_世界书(kuoZhan, 名);
-        注入.push(`【世界书：${名}】\n${t || '（占位：尚未接入酒馆世界书，接入点 load_世界书）'}`);
+        const t = load_世界书(kuoZhan, 名, 实);
+        注入段.push(`【世界书：${名}】\n${t || '（酒馆当前没有这本世界书，或条目都是关闭的）'}`);
     }
-    if (z.角色卡) {
-        const t = load_角色卡(kuoZhan, z.角色卡);
-        注入.push(`【角色卡：${z.角色卡}】\n${t || '（占位：尚未接入酒馆角色卡，接入点 load_角色卡）'}`);
+    if (z.NPC) {
+        const t = load_NPC(kuoZhan, 选项.存档 || '', z.NPC, 选项.存档名 || 存档名 || '');
+        注入段.push(`【故事 NPC：${z.NPC}】\n${t || '（当前存档里没有这位 NPC 的资料）'}`);
     }
-    if (注入.length) 段.push('【提前注入】\n' + 注入.join('\n\n'));
+    if (注入段.length) 段.push('【提前注入】\n' + 注入段.join('\n\n'));
     if (选项.安静) {
         return 段.join('\n\n') + '\n\n【反馈】总控刚回传了执行结果，用一两句话转告玩家；这次不要附任务列表，也不要调用工具。';
     }
@@ -623,21 +754,85 @@ export function 拼系统提示(kuoZhan, 角色, 存档名 = '', 选项 = {}) {
     return 段.join('\n\n');
 }
 
-/** 给前端的提示词状态（核心是否存在、占位目录里有哪些文件） */
-export function 提示词状态(kuoZhan) {
+/** 给前端的提示词状态（核心是否存在、可选 NPC / 酒馆预设 / 世界书名单） */
+export function 提示词状态(kuoZhan, 存档 = '') {
+    const 注入 = 注入缓存();
     return {
         故事核心: !!读提示词(kuoZhan, '故事智能体', '核心.md'),
         总控核心: !!读提示词(kuoZhan, '总控智能体', '核心.md'),
         酒馆预设: 列提示词(kuoZhan, '酒馆预设'),
         世界书: 列提示词(kuoZhan, '世界书'),
-        角色卡: 列提示词(kuoZhan, '角色卡'),
+        NPC: 列NPC(kuoZhan, 存档),
+        酒馆预设在线: (注入.酒馆预设 || []).map((p) => p.name).slice(0, 100),
+        世界书在线: (注入.世界书 || []).map((b) => b.name).slice(0, 100),
+        注入时间: 注入.时间 || 0,
         说明: {
             位置: '插件本体/主面板/智能体/提示词/',
-            结构: '故事智能体/核心.md、总控智能体/核心.md（系统提示的主体）→ 你的「人设」补充 → 提前注入（酒馆预设 / 世界书 / 角色卡，本版占位）',
+            结构: '故事智能体/核心.md、总控智能体/核心.md（系统提示的主体）→ 你的「人设」补充 → 提前注入（酒馆预设 / 当前世界书 / 故事 NPC）',
             写法: '用 Markdown 写；用「你是…」「每次…」「不要…」直接说要求；故事核心末尾自带任务列表格式说明，总控核心末尾自带「tN 完成：」汇报格式说明，改提示词时保留这两段。',
-            接入点: '服务端 ZhiNengTi-Shuang.mjs 的 load_酒馆预设 / load_世界书 / load_角色卡（现在读 提示词/{酒馆预设,世界书,角色卡}/<名>.md）。',
+            接入点: '提前注入已真正接酒馆：打开智能体面板时由浏览器扫描酒馆当前预设（duQuJiuGuanYuSe）和在用世界书（saoMiaoJiuGuanShiJieShu）传给服务端；NPC 读当前世界 + 世界图鉴「角色」。',
         },
     };
+}
+
+/* ---------------- 插件预设世界书（按物品规则激活条款） ---------------- */
+
+/** 预设世界书目录：一个物品一个文件夹，里面放 条款.md（或任意 .md/.txt，说明.md 除外） */
+export const 预设世界书目录 = ['插件本体', '主面板', '智能体', '预设世界书'];
+
+/** 读全部预设世界书 → [{ 物品, 内容 }]（物品 = 文件夹名） */
+export function 读预设世界书(kuoZhan) {
+    const 根 = path.join(kuoZhan, ...预设世界书目录);
+    const out = [];
+    let dirs = [];
+    try {
+        dirs = fs.readdirSync(根, { withFileTypes: true });
+    } catch {
+        return out;
+    }
+    for (const d of dirs) {
+        if (!d.isDirectory() || d.name.startsWith('.')) continue;
+        const 夹 = path.join(根, d.name);
+        let files = [];
+        try {
+            files = fs.readdirSync(夹, { withFileTypes: true });
+        } catch {
+            continue;
+        }
+        const 内容 = files
+            .filter((f) => f.isFile() && /\.(md|txt)$/i.test(f.name) && !/^说明\./i.test(f.name))
+            .map((f) => {
+                try {
+                    return fs.readFileSync(path.join(夹, f.name), 'utf8').trim();
+                } catch {
+                    return '';
+                }
+            })
+            .filter(Boolean)
+            .join('\n\n');
+        if (内容) out.push({ 物品: d.name, 内容 });
+    }
+    return out;
+}
+
+/** 已读到的物品（激活规则）：显式传入的已读 + 当前世界背包（玩家 / NPC）+ 图鉴物品 */
+function 已读物品们(kuoZhan, 存档, 存档名 = '', 已读 = []) {
+    const 名 = new Set((Array.isArray(已读) ? 已读 : []).map((x) => String(x || '').trim()).filter(Boolean));
+    const 世 = 读当前世界(kuoZhan, 存档, 存档名);
+    for (const x of Array.isArray(世.玩家背包) ? 世.玩家背包 : []) if (x?.名称) 名.add(String(x.名称));
+    for (const n of Array.isArray(世.NPC) ? 世.NPC : []) {
+        for (const x of Array.isArray(n?.物品) ? n.物品 : []) if (x?.名称) 名.add(String(x.名称));
+    }
+    for (const x of 读图鉴条目(kuoZhan, 存档, '物品')) if (x.名称 && !x.已消失) 名.add(String(x.名称));
+    return 名;
+}
+
+/** 插件预设世界书：按物品规则算激活 → { 条目:[{ 物品, 内容, 已激活 }], 激活:[物品] } */
+export function 扫描预设世界书(kuoZhan, { 存档 = '', 存档名 = '', 已读 = [] } = {}) {
+    const 全部 = 读预设世界书(kuoZhan);
+    const 有 = 已读物品们(kuoZhan, 存档, 存档名, 已读);
+    const 条目 = 全部.map((x) => ({ ...x, 已激活: 有.has(x.物品) }));
+    return { 条目, 激活: 条目.filter((x) => x.已激活).map((x) => x.物品) };
 }
 
 /* ---------------- 模型调用（走注入的 duiHua）+ JSON 兜底 ---------------- */
@@ -652,6 +847,7 @@ async function 调模型(opts, 角色, 消息, tools) {
         tools,
         温度: c.温度,
         思考: c.思考,
+        ...(opts.signal ? { signal: opts.signal } : {}),
     };
     try {
         return await opts.duiHua(参数);
@@ -668,7 +864,16 @@ async function 调模型(opts, 角色, 消息, tools) {
 /** 调模型并要求返回 JSON 对象（强制 response_format；中转不认就退回普通并靠 抠JSON 解析） */
 async function 调模型JSON(opts, 角色, 消息) {
     const c = 载入配置(opts.kuoZhan, 角色);
-    const 参数 = { kuoZhan: opts.kuoZhan, 库: 'yuyan', 方案: c.语言方案 || undefined, messages: 消息, 温度: c.温度, 思考: c.思考, 强制JSON: true };
+    const 参数 = {
+        kuoZhan: opts.kuoZhan,
+        库: 'yuyan',
+        方案: c.语言方案 || undefined,
+        messages: 消息,
+        温度: c.温度,
+        思考: c.思考,
+        强制JSON: true,
+        ...(opts.signal ? { signal: opts.signal } : {}),
+    };
     let r;
     try {
         r = await opts.duiHua(参数);
@@ -719,7 +924,7 @@ const 提交工具 = {
 };
 
 function 故事消息(kuoZhan, 存档, 存档名, 会话, 玩家说, 选项 = {}) {
-    const sys = 拼系统提示(kuoZhan, '故事', 存档名, 选项);
+    const sys = 拼系统提示(kuoZhan, '故事', 存档名, { ...选项, 存档, 存档名 });
     const out = [{ role: 'system', content: sys }];
     for (const m of 会话.消息.slice(-最多历史条)) {
         if (m.角色 === '用户') out.push({ role: 'user', content: String(m.内容 || '') });
@@ -742,7 +947,7 @@ export async function 故事回复(opts, { 存档, 存档名 = '', 玩家说, �
     const c = 载入配置(kuoZhan, '故事');
     const 会话 = 读会话(kuoZhan, '故事', 存档);
     const 模式 = c.响应模式;
-    const messages = 故事消息(kuoZhan, 存档, 存档名, 会话, 玩家说, { tools模式: 模式 === 'tools' });
+    const messages = 故事消息(kuoZhan, 存档, 存档名, 会话, 玩家说, { tools模式: 模式 === 'tools', 注入: opts.注入 });
     let 全文 = '';
     let 用法 = null;
     let 解析失败 = false;
@@ -800,28 +1005,33 @@ export async function 故事反馈(opts, { 存档, 存档名 = '', 总结, 任�
     const 会话 = 读会话(kuoZhan, '故事', 存档);
     const 提要 = 进 ? `共 ${进.总数} 条：完成 ${进.完成}，失败 ${进.失败}，跳过 ${进.跳过}` : '';
     const 系统句 = `总控智能体已执行完你的任务列表${任务号 ? `（${任务号}）` : ''}${提要 ? `，${提要}` : ''}。总结：${总结 || '（无）'}。请用一两句话向玩家反馈结果（不要附任务列表）。`;
-    // 场景 1：用故事智能体（带人设/上下文）写反馈
-    try {
-        const c = 载入配置(kuoZhan, '故事');
-        const messages = 故事消息(kuoZhan, 存档, 存档名, 会话, 系统句, { 安静: true });
-        // 这次不给工具、也不要 JSON：只要一两句话的纯文本
-        const r = await 调模型(opts, '故事', messages, undefined);
-        let text = String(r.内容 || '').trim();
-        // 模型仍按 JSON 回（{"回复":"…","任务列表":[]}）也认；或又附了任务块只留正文
-        if (text.includes('```任务列表')) text = 拆回答(text).回复;
-        else {
-            const j = 试解析(text) || 抠JSON(text);
-            if (j && typeof j.回复 === 'string' && j.回复.trim()) text = j.回复.trim();
+    const c = 载入配置(kuoZhan, '故事');
+    // 场景 1：用故事智能体（带人设/上下文）写反馈；「反馈用模板」开着就跳过这次模型调用（省 token）
+    if (!c.反馈用模板) {
+        try {
+            const messages = 故事消息(kuoZhan, 存档, 存档名, 会话, 系统句, { 安静: true, 注入: opts.注入 });
+            // 这次不给工具、也不要 JSON：只要一两句话的纯文本
+            const r = await 调模型(opts, '故事', messages, undefined);
+            let text = String(r.内容 || '').trim();
+            // 模型仍按 JSON 回（{"回复":"…","任务列表":[]}）也认；或又附了任务块只留正文
+            if (text.includes('```任务列表')) text = 拆回答(text).回复;
+            else {
+                const j = 试解析(text) || 抠JSON(text);
+                if (j && typeof j.回复 === 'string' && j.回复.trim()) text = j.回复.trim();
+            }
+            text = text.trim();
+            if (text) {
+                会话.消息.push({ 角色: '系统', 内容: `总控回传：${提要 ? 提要 + '。' : ''}${String(总结 || '').slice(0, 1500)}`, 时间: 现在() });
+                会话.消息.push({ 角色: '助手', 内容: text, 时间: 现在() });
+                存会话(kuoZhan, '故事', 存档, 会话.消息, '', 故事会话上限);
+                return { 反馈: text, 来源: '故事智能体' };
+            }
+        } catch (err) {
+            if (opts.signal?.aborted || String(err?.message || err).includes('已取消')) {
+                return { 反馈: '', 来源: '已停止' };
+            }
+            /* 故事智能体写不出来：退回到模板 */
         }
-        text = text.trim();
-        if (text) {
-            会话.消息.push({ 角色: '系统', 内容: `总控回传：${提要 ? 提要 + '。' : ''}${String(总结 || '').slice(0, 1500)}`, 时间: 现在() });
-            会话.消息.push({ 角色: '助手', 内容: text, 时间: 现在() });
-            存会话(kuoZhan, '故事', 存档, 会话.消息, '', 故事会话上限);
-            return { 反馈: text, 来源: '故事智能体' };
-        }
-    } catch {
-        /* 故事智能体写不出来：退回到模板 */
     }
     // 场景 2：模板兜底
     const 模板 = `总控已执行完${提要 ? `（${提要}）` : ''}：${String(总结 || '').trim() || '已结束'}`;
@@ -863,8 +1073,8 @@ function 任务文本(任务) {
     return 行.join('\n');
 }
 
-function 系统消息(kuoZhan, 任务, 存档名) {
-    return 拼系统提示(kuoZhan, '总控', 存档名) + '\n\n' + 任务文本(任务);
+function 系统消息(kuoZhan, 任务, 存档名, 选项 = {}) {
+    return 拼系统提示(kuoZhan, '总控', 存档名, { 注入: 选项.注入, 存档: 选项.存档, 存档名 }) + '\n\n' + 任务文本(任务);
 }
 
 /** 按总控的日志/汇报文字落任务状态：t1 完成：……；t2 失败：…… */
@@ -905,16 +1115,15 @@ function 落总结果(任务, 总结) {
 async function 执行工具(opts, 名, 参数) {
     if (!['完成', ...总控工具表(opts).map((t) => t.function?.name)] .includes(名)) return `（没有这个工具：${名}）`;
     try {
-        return String(await opts.zhiXing(名, 参数 || {}));
+        return String(await opts.zhiXing(名, 参数 || {}, { signal: opts.signal }));
     } catch (err) {
         return '（工具执行出错：' + (err?.message || err) + '）';
     }
 }
 
 /** 会话里的消息（[{role, content, tool_calls?}] 原样保存）+ 当前系统提示在最前 */
-function 总控消息(kuoZhan, 会话, 任务, 存档名, 追加 = []) {
-    void kuoZhan;
-    const msgs = [{ role: 'system', content: 系统消息(kuoZhan, 任务, 存档名) }];
+function 总控消息(kuoZhan, 会话, 任务, 存档名, 追加 = [], 选项 = {}) {
+    const msgs = [{ role: 'system', content: 系统消息(kuoZhan, 任务, 存档名, 选项) }];
     for (const m of 会话.消息.slice(-会话上限)) {
         if (m.role === 'user' && typeof m.content === 'string' && m.content.startsWith('【系统】')) {
             msgs.push({ role: 'user', content: m.content });
@@ -977,7 +1186,15 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
         } else {
             写任务(kuoZhan, 存档, 任务);
         }
-        return { 状态: 任务.状态 === '完成' ? '完成' : '进行中', 总结: 总, 步数: 步, 任务号, 进度: 位, 日志: 步骤日志 };
+        return {
+            状态: 任务.状态 === '完成' ? '完成' : '进行中',
+            已停止: 原因 === '已停止' || !!opts.signal?.aborted,
+            总结: 总,
+            步数: 步,
+            任务号,
+            进度: 位,
+            日志: 步骤日志,
+        };
     };
 
     while (步 < 上限) {
@@ -987,11 +1204,13 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
         步++;
         if (模式 === 'json') {
             // ---------- JSON 模式：模型输出 {动作:'调工具', 工具, 参数} 或 {动作:'完成', 总结} ----------
+            if (opts.signal?.aborted) return 结束('已停止');
             const messages = 总控消息(kuoZhan, 会话, 任务, 存档名, [
                 { role: 'user', content: '【系统】接着干。只输出 JSON：{"动作":"调工具","工具":"工具名","参数":{…}} 或 {"动作":"完成","总结":"…"}；汇报格式 tN 完成：…' },
-            ]);
+            ], { 注入: opts.注入, 存档 });
             let r;
             r = await 调模型(opts, '总控', messages, [...工具, 完成工具]);
+            if (opts.signal?.aborted) return 结束('已停止');
             const 文 = String(r.内容 || '').trim();
             let j = 试解析(文) || 抠JSON(文) || {};
             // 模型把 JSON 写进了工具调用参数里也认（有的中转只会在 tools 里回）
@@ -1021,8 +1240,10 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
                 会话.消息.push({ role: 'user', content: '【系统】没看懂：请按 JSON 格式说 调工具 还是 完成。' });
                 continue;
             }
+            if (opts.signal?.aborted) return 结束('已停止');
             记(`调工具 ${名} ${JSON.stringify(参).slice(0, 200)}`);
             const out = await 执行工具(opts, 名, 参);
+            if (opts.signal?.aborted) return 结束('已停止');
             记(`结果：${String(out).replace(/\s+/g, ' ').slice(0, 300)}`);
             if (名 === '完成') 总结 = String(参.总结 || 总结 || '');
             else 落总结果(任务, 总结);
@@ -1040,8 +1261,9 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
         // ---------- tools 模式：真工具调用 ----------
         const messages = 总控消息(kuoZhan, 会话, 任务, 存档名, [
             { role: 'user', content: '【系统】接着干：能做的就调工具，每步汇报 tN 完成：…（多条用；隔开），全部做完调「完成」。' },
-        ]);
+        ], { 注入: opts.注入, 存档 });
         const r = await 调模型(opts, '总控', messages, [...工具, 完成工具]);
+        if (opts.signal?.aborted) return 结束('已停止');
         const 文字 = String(r.内容 || '').trim();
         const calls = Array.isArray(r.工具调用) ? r.工具调用 : [];
         // 每条工具调用先定好 id（要写进 assistant.tool_calls，后面的 tool 消息按同一个 id 对上）
@@ -1062,6 +1284,7 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
             continue;
         }
         for (let i = 0; i < 调用们.length; i++) {
+            if (opts.signal?.aborted) return 结束('已停止');
             const x = 调用们[i];
             const 名 = String(x.名称 || x.name || '');
             const 参 = x.参数 || {};
@@ -1070,8 +1293,10 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
             if (!工具名集.has(名)) {
                 out = `（没有这个工具：${名}）`;
             } else {
+                if (opts.signal?.aborted) return 结束('已停止');
                 记(`调工具 ${名} ${JSON.stringify(参).slice(0, 200)}`);
                 out = 名 === '完成' ? '已收到总结' : await 执行工具(opts, 名, 参);
+                if (opts.signal?.aborted) return 结束('已停止');
                 记(`结果：${String(out).replace(/\s+/g, ' ').slice(0, 300)}`);
             }
             会话.消息.push({ role: 'tool', tool_call_id: id, content: out });
@@ -1150,6 +1375,52 @@ export async function 续跑总控(opts, { 存档, 存档名 = '', 最大步数 
  *   zhiXing(名,参) → 执行一个工具返回文字（前端分发器传进来）
  *   工具           → 总控可用工具说明书（OpenAI tools 数组，不含 完成）
  */
+/** 运行中的智能体请求（按存档键）：{ 控: AbortController, 开始, 路由 } */
+function 运行表() {
+    if (!globalThis.__wdjgZhiNengTiYunXing) globalThis.__wdjgZhiNengTiYunXing = new Map();
+    return globalThis.__wdjgZhiNengTiYunXing;
+}
+
+/** 这份存档现在有没有智能体在跑（/state 给前端显示「停止」按钮） */
+export function 正在运行(存档) {
+    return 运行表().has(存档键(存档));
+}
+
+/** 取消某存档正在运行的智能体（/agent2/cancel）→ true = 确实在跑并已请求停止 */
+export function 取消运行(存档) {
+    const k = 存档键(存档);
+    const 项 = 运行表().get(k);
+    if (!项) return false;
+    try {
+        项.控.abort();
+    } catch {
+        /* 已结束 */
+    }
+    return true;
+}
+
+/** 故事回复落盘后，把新任务的 任务号 记到最后一条助手消息上（故事签页在回复下挂只读任务小卡用） */
+function 标记故事任务号(kuoZhan, 存档, 任务号) {
+    if (!任务号) return;
+    const 会话 = 读会话(kuoZhan, '故事', 存档);
+    if (!Array.isArray(会话.消息) || !会话.消息.length) return;
+    for (let i = 会话.消息.length - 1; i >= 0; i--) {
+        if (会话.消息[i]?.角色 === '助手') {
+            会话.消息[i].任务号 = 任务号;
+            break;
+        }
+    }
+    存会话(kuoZhan, '故事', 存档, 会话.消息, '', 故事会话上限);
+}
+
+/**
+ * 处理一次双智能体请求（纯逻辑：不碰 express，方便单测）。
+ * @param {object} opts { fangFa, lu, canShu, shuJu, kuoZhan, duiHua, zhiXing, 工具, signal, 注入 }
+ *   duiHua(参数)   → 同 ZhiNengTi.mjs 的 duiHua（同步 / 异步）
+ *   zhiXing(名,参,选项) → 执行一个工具返回文字（浏览器工具桥传；选项.signal 可中止等待）
+ *   工具           → 总控可用工具说明书（OpenAI tools 数组，不含 完成）
+ *   注入           → 浏览器上传的酒馆预设 / 当前世界书（不传用服务端缓存）
+ */
 export async function chuLiShuangZhiNengTi(opts = {}) {
     const { fangFa = 'GET', lu = '/', canShu = {}, shuJu = {}, kuoZhan } = opts;
     const fang = String(fangFa || 'GET').toUpperCase();
@@ -1158,7 +1429,26 @@ export async function chuLiShuangZhiNengTi(opts = {}) {
 
     try {
         const 存档 = String(shuJu?.存档 ?? canShu?.存档 ?? '__公共__') || '__公共__';
-        const 存档名 = String(shuJu?.存档名 ?? '');
+        const 存档名 = String(shuJu?.存档名 ?? canShu?.名称 ?? '');
+
+        // 玩家点「停止」：中止正在跑的那次请求（模型调用 / 工具等待 / 总控循环都会收到 signal）
+        if (luJing === '/cancel' && fang === 'POST') {
+            const 已取消 = 取消运行(存档);
+            return okTi({ 已取消, 消息: 已取消 ? '已请求停止智能体' : '当前没有在运行的任务' });
+        }
+        // 浏览器扫描的酒馆预设 / 当前在用世界书 → 存服务端缓存（也可随请求体 注入资料 带上来）
+        if (luJing === '/inject' && fang === 'POST') {
+            return okTi({ 已存: 存注入资料(shuJu?.注入资料 || shuJu || {}) });
+        }
+        // 插件预设世界书（世界书面板「自定义世界书」签页 & 聊天上下文注入用）
+        if (luJing === '/preset-books' && fang === 'GET') {
+            const 已读 = String(canShu?.已读 ?? '')
+                .split(/[,，、\n]/)
+                .map((x) => x.trim())
+                .filter(Boolean);
+            const r = 扫描预设世界书(kuoZhan, { 存档, 存档名, 已读 });
+            return okTi({ 存档, ...r });
+        }
 
         if (luJing === '/state' && fang === 'GET') {
             const 任务 = 读当前任务(kuoZhan, 存档);
@@ -1170,7 +1460,8 @@ export async function chuLiShuangZhiNengTi(opts = {}) {
                 历史: 历史列表(kuoZhan, 存档),
                 日志: 任务 ? 读日志(kuoZhan, 存档, 任务.任务号, 60) : [],
                 故事会话: 读会话(kuoZhan, '故事', 存档).消息.slice(-最多历史条 * 2),
-                提示词: 提示词状态(kuoZhan),
+                提示词: 提示词状态(kuoZhan, 存档),
+                运行中: 正在运行(存档),
             });
         }
         if (luJing === '/config' && fang === 'POST') {
@@ -1178,54 +1469,89 @@ export async function chuLiShuangZhiNengTi(opts = {}) {
             const c = 保存配置(kuoZhan, 角色, shuJu?.配置 || {});
             return okTi({ 角色, 配置: { ...c, 人设: c.人设 || 默认人设[角色] } });
         }
-        if (luJing === '/story' && fang === 'POST') {
-            const r = await 故事回复(opts, { 存档, 存档名, 玩家说: shuJu?.玩家说 });
-            const 随后 = {};
-            // 有任务 → 自动激活总控（后台静默执行）→ 总结回传故事 → 反馈玩家
-            if (r.要激活总控 && shuJu?.自动跑总控 !== false) {
-                try {
-                    const 任务 = 新建任务(kuoZhan, 存档, { 来源: '故事智能体', 摘要: r.回复.slice(0, 60), 需求: String(shuJu?.玩家说 || ''), 任务列表: r.任务列表 }, 存档名);
-                    const 跑 = await 跑总控(opts, { 存档, 存档名 });
-                    const 反 = await 故事反馈(opts, { 存档, 存档名, 总结: 跑.总结, 任务号: 任务.任务号, 进度: 跑.进度 });
-                    随后.运行 = 跑;
-                    随后.总结 = 跑.总结;
-                    随后.反馈 = 反.反馈;
-                } catch (err) {
-                    随后.错误 = String(err?.message || err);
+
+        // 会调模型 / 会跑总控的请求：同一存档同时只跑一个；带 AbortController，可被 /cancel 中止
+        const 是运行路由 = ['/story', '/chat', '/run', '/continue'].includes(luJing) && fang === 'POST';
+        let 子opts = opts;
+        let 控 = null;
+        if (是运行路由) {
+            if (opts.signal?.aborted) return cuoTi(400, '已取消');
+            if (正在运行(存档)) return cuoTi(409, '智能体正在运行中，请先点「停止」或等它结束');
+            if (shuJu?.注入资料) 存注入资料(shuJu.注入资料);
+            控 = new AbortController();
+            if (opts.signal) opts.signal.addEventListener('abort', () => 控.abort(), { once: true });
+            运行表().set(存档键(存档), { 控, 开始: 现在(), 路由: luJing });
+            子opts = { ...opts, signal: 控.signal, 注入: 读注入资料() };
+        }
+
+        try {
+            if (luJing === '/story' && fang === 'POST') {
+                const r = await 故事回复(子opts, { 存档, 存档名, 玩家说: shuJu?.玩家说 });
+                const 随后 = {};
+                // 有任务 → 自动激活总控（后台静默执行）→ 总结回传故事 → 反馈玩家
+                if (r.要激活总控 && shuJu?.自动跑总控 !== false) {
+                    if (子opts.signal?.aborted) {
+                        随后.已停止 = true;
+                    } else {
+                        try {
+                            const 任务 = 新建任务(
+                                kuoZhan,
+                                存档,
+                                { 来源: '故事智能体', 摘要: r.回复.slice(0, 60), 需求: String(shuJu?.玩家说 || ''), 任务列表: r.任务列表 },
+                                存档名
+                            );
+                            标记故事任务号(kuoZhan, 存档, 任务.任务号);
+                            随后.任务号 = 任务.任务号;
+                            const 跑 = await 跑总控(子opts, { 存档, 存档名 });
+                            随后.运行 = 跑;
+                            随后.总结 = 跑.总结;
+                            if (跑.已停止 || 子opts.signal?.aborted) {
+                                随后.已停止 = true;
+                            } else {
+                                const 反 = await 故事反馈(子opts, { 存档, 存档名, 总结: 跑.总结, 任务号: 任务.任务号, 进度: 跑.进度 });
+                                随后.反馈 = 反.反馈;
+                                随后.反馈来源 = 反.来源;
+                            }
+                        } catch (err) {
+                            随后.错误 = String(err?.message || err);
+                        }
+                    }
                 }
+                return okTi({ ...r, 随后 });
             }
-            return okTi({ ...r, 随后 });
-        }
-        if (luJing === '/chat' && fang === 'POST') {
-            const r = await 总控对话(opts, { 存档, 存档名, 玩家说: shuJu?.玩家说 });
-            return okTi(r);
-        }
-        if (luJing === '/run' && fang === 'POST') {
-            const r = await 跑总控(opts, { 存档, 存档名, 最大步数: shuJu?.最大步数 });
-            return okTi(r);
-        }
-        if (luJing === '/continue' && fang === 'POST') {
-            const r = await 续跑总控(opts, { 存档, 存档名, 最大步数: shuJu?.最大步数 });
-            return okTi(r);
-        }
-        if (luJing === '/clear' && fang === 'POST') {
-            const 目标 = shuJu?.目标 === '总控' ? '总控' : '故事';
-            清会话(kuoZhan, 目标, 存档);
-            return okTi({ 已清: 目标 });
-        }
-        if (luJing === '/task/delete' && fang === 'POST') {
-            const 任务 = 读当前任务(kuoZhan, 存档);
-            if (任务) {
-                归档任务(kuoZhan, 存档, 任务, '删除');
-                try {
-                    fs.unlinkSync(当前任务文件(kuoZhan, 存档));
-                } catch {
-                    /* 已不存在 */
+            if (luJing === '/chat' && fang === 'POST') {
+                const r = await 总控对话(子opts, { 存档, 存档名, 玩家说: shuJu?.玩家说 });
+                return okTi(r);
+            }
+            if (luJing === '/run' && fang === 'POST') {
+                const r = await 跑总控(子opts, { 存档, 存档名, 最大步数: shuJu?.最大步数 });
+                return okTi(r);
+            }
+            if (luJing === '/continue' && fang === 'POST') {
+                const r = await 续跑总控(子opts, { 存档, 存档名, 最大步数: shuJu?.最大步数 });
+                return okTi(r);
+            }
+            if (luJing === '/clear' && fang === 'POST') {
+                const 目标 = shuJu?.目标 === '总控' ? '总控' : '故事';
+                清会话(kuoZhan, 目标, 存档);
+                return okTi({ 已清: 目标 });
+            }
+            if (luJing === '/task/delete' && fang === 'POST') {
+                const 任务 = 读当前任务(kuoZhan, 存档);
+                if (任务) {
+                    归档任务(kuoZhan, 存档, 任务, '删除');
+                    try {
+                        fs.unlinkSync(当前任务文件(kuoZhan, 存档));
+                    } catch {
+                        /* 已不存在 */
+                    }
                 }
+                return okTi({ 已删: !!任务 });
             }
-            return okTi({ 已删: !!任务 });
+            return cuoTi(404, `智能体接口不存在：${fang} ${luJing}`);
+        } finally {
+            if (控 && 运行表().get(存档键(存档))?.控 === 控) 运行表().delete(存档键(存档));
         }
-        return cuoTi(404, `智能体接口不存在：${fang} ${luJing}`);
     } catch (err) {
         return cuoTi(400, String(err?.message || err));
     }

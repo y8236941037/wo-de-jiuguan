@@ -17,6 +17,7 @@ import { faSong } from './KaiFaRiZhi.js';
 import { loadCss, xieZaiCss } from './YangShiJiaZai.js';
 import { huoQuDangQianCunDang, dingYueCunDang, CUN_DANG_TISHI } from './CunDang.js';
 import { qingQiuChaJian, saoMiaoJiuGuanShiJieShu, zhuCeZhenDuanFuWu } from './JiuGuanShuJu.js';
+import { saoMiaoYuSheShiJieShu } from '../字符串规则/脚本/YuSheShiJieShu.js';
 import { jiaZaiMoKuai } from './AnXuJiaZai.js';
 import { zhiXingQingLi } from './ZhuTiQingLi.js';
 import { initFloatingWindow } from './ChuangKou.js';
@@ -271,7 +272,6 @@ export function qiDongZhuTi(options = {}) {
             openTuJian: dakaiTuJian,
             openDev: dakaiKaiFaZhe,
             openCharacters: dakaiDangQianShiJie,
-            openJiaoSeShuXing: dakaiJiaoSeShuXing,
             openWanJie: () => dakaiWanJieBeiBao(),
             openAgent: () => dakaiZhiNengTi(),
         });
@@ -508,6 +508,10 @@ export function qiDongZhuTi(options = {}) {
                 name: ch.name || '未命名角色',
                 desc: String(ch.description || '').replace(/\s+/g, ' ').trim().slice(0, 200),
                 avatar: zhengLiTouXiang(ch.avatar),
+                身份: [String(ch.title || '').trim(), String(ch.subtitle || '').trim().replace(/\{\{\s*char\s*\}\}/gi, String(ch.name || '').trim())]
+                    .filter(Boolean)
+                    .join(' · ')
+                    .slice(0, 24),
             }));
         },
     };
@@ -527,6 +531,7 @@ export function qiDongZhuTi(options = {}) {
                 worldBook = m.mountWorldBook(win.querySelector('#wdjg-view-worldbook'), {
                     toast,
                     loadJiuGuanBooks: saoMiaoJiuGuanShiJieShu,
+                    loadYuSheShu: () => saoMiaoYuSheShiJieShu(() => globalThis.SillyTavern?.getContext?.() || {}),
                 });
             } catch (err) {
                 toast('世界书面板加载失败：' + (err?.message || err));
@@ -738,9 +743,23 @@ export function qiDongZhuTi(options = {}) {
                 dangQianShiJie = m.mountDangQianShiJie(win.querySelector('#wdjg-view-characters'), {
                     toast,
                     getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    getSettings,
+                    persist,
                     youXia: youXiaCtx,
                     wuPin: wuPinCtx,
+                    // v0.20.0：主面板不再放「角色属性」卡，入口挪到 当前世界 → 角色库 → 玩家 的人物卡上
+                    openJiaoSeShuXing: dakaiJiaoSeShuXing,
                     loadJiuGuanBooks: saoMiaoJiuGuanShiJieShu,
+                    openApiLib: (tab) => apiCtx?.openApiLib?.(tab),
+                    // 提示词签页「写入开局状态」成功后：世界书签页挂着就让它重新扫一遍（自定义世界书多了条目）
+                    onSynced: () => {
+                        // 通知各面板（世界书 / 物品 / 角色属性…）按需刷新；当前世界里的世界书签页挂着时会跟着刷新
+                        try {
+                            globalThis.dispatchEvent(new CustomEvent('wdjg-ziding-changed'));
+                        } catch {
+                            /* 忽略 */
+                        }
+                    },
                     openedWith: tab || '',
                 });
             } catch (err) {
@@ -816,10 +835,17 @@ export function qiDongZhuTi(options = {}) {
 
     /* ---------------- 角色属性（按需加载；线装书对页：人物卡 + 可翻页的属性册） ---------------- */
 
-    async function dakaiJiaoSeShuXing() {
-        if (!win || destroyed || currentView === 'jssx') return;
+    /**
+     * 打开角色属性面板。
+     *   ren 省略 → 玩家那份；ren = { 类型:'npc', 名称, 头像?, 身份?, 所属?, 简介? } → 该非玩家 NPC 那份（v0.20.0）。
+     * 已经挂载过：先 reload() 再 open(ren)（reload 会把 ren 清回玩家、回到第一页，open 再指定对象）。
+     */
+    async function dakaiJiaoSeShuXing(ren) {
+        if (!win || destroyed) return;
+        if (currentView === 'jssx' && !ren) return;
         if (jiaoSeShuXingPanel) {
             jiaoSeShuXingPanel.reload?.();
+            jiaoSeShuXingPanel.open?.(ren ? { ren } : null);
         } else {
             if (loadingJiaoSeShuXing) return;
             loadingJiaoSeShuXing = true;
@@ -834,6 +860,7 @@ export function qiDongZhuTi(options = {}) {
                     // 右页页脚的「背包」：当前世界存档里玩家 / NPC 的个人背包（/tujian/world + 存档转移）
                     wuPin: wuPinCtx,
                 });
+                if (ren) jiaoSeShuXingPanel.open?.({ ren });
             } catch (err) {
                 toast('角色属性面板加载失败：' + (err?.message || err));
                 return;

@@ -9,7 +9,7 @@
  *   共享（由 ZhiNengTi.js 传）：{ 状态, 方案, 请求, 存档(), 存档名(), 忙着(), 开始忙(), 结束忙(),
  *                              保存配置(角色, 补丁), 拉状态(), 刷新界面(), qiao, toast }
  */
-import { 配置表单, 读配置改动, esc, 时分 } from './ZhiNengTi-GongYong.js';
+import { 配置表单, 读配置改动, esc, 时分, duanWen } from './ZhiNengTi-GongYong.js';
 
 const TU_BIAO = new URL('../素材/图标-智能体.png', import.meta.url).href;
 const TU_BIAO_YI_JIAN = new URL('../素材/图标-对话竹简.png', import.meta.url).href;
@@ -22,6 +22,7 @@ export function 挂载故事签页(el, 共享) {
             <button type="button" class="wdjg-btn" data-act="gotoOpinion"><img class="wdjg-znt-ico" src="${TU_BIAO_YI_JIAN}" alt="">意见本</button>
             <span class="wdjg-znt-spacer"></span>
             <span class="wdjg-znt-badge" data-role="moShi" title="点「设置」可切换语言方案 / 响应模式">模式：—</span>
+            <button type="button" class="wdjg-btn wdjg-znt-stop" data-act="stop" hidden title="停止正在运行的智能体（中止模型调用与总控执行）"><i class="fa-solid fa-stop"></i> 停止</button>
             <button type="button" class="wdjg-btn" data-act="scan" title="先让世界图鉴把本局聊天、世界书归档一遍，智能体才有资料可读">扫描本局</button>
         </div>
         <div class="wdjg-znt-drawer" data-role="drawer" hidden></div>
@@ -42,6 +43,7 @@ export function 挂载故事签页(el, 共享) {
     const drawerEl = el.querySelector('[data-role="drawer"]');
     const moShiEl = el.querySelector('[data-role="moShi"]');
     const sendBtn = el.querySelector('[data-act="send"]');
+    const stopBtn = el.querySelector('[data-act="stop"]');
     const tipEl = el.querySelector('[data-role="tip"]');
 
     let 抽屉开 = false;
@@ -71,11 +73,67 @@ export function 挂载故事签页(el, 共享) {
         return `<div class="wdjg-znt-avatar"><img src="${TU_BIAO}" alt=""></div>`;
     }
 
+    const 状态类 = (s) => ({ 待办: 'dai', 进行中: 'zai', 完成: 'wan', 失败: 'bai', 跳过: 'tiao' }[s] || 'dai');
+
+    /** 故事回复下挂的只读任务小卡：当前任务展示每条状态（随轮询实时刷新），归档的只给一行摘要 */
+    function 任务小卡(任务号) {
+        if (!任务号) return '';
+        const 当前 = 共享.状态?.任务;
+        if (当前 && 当前.任务号 === 任务号) {
+            const 位 = 共享.状态?.进度 || {};
+            const 条们 = (当前.任务列表 || [])
+                .map((t) => {
+                    const 类 = 状态类(t.状态);
+                    const 名 = [t.类型, t.动作, t.对象].filter(Boolean).map(esc).join(' · ');
+                    return `<div class="wdjg-znt-mc-item">
+                        <span class="wdjg-znt-tno">${esc(t.编号 || '')}</span>
+                        <span class="wdjg-znt-mc-main">
+                            <span class="wdjg-znt-mc-name">${名}</span>
+                            ${t.说明 ? `<span class="wdjg-znt-mc-desc">${esc(t.说明)}</span>` : ''}
+                            ${t.结果 ? `<span class="wdjg-znt-mc-res">→ ${esc(t.结果)}</span>` : ''}
+                        </span>
+                        <span class="wdjg-znt-zhuang wdjg-znt-zhuang-${类}">${esc(t.状态 || '待办')}</span>
+                    </div>`;
+                })
+                .join('');
+            const 状 = 当前.状态 || '进行中';
+            const 总 = Number(位.总数 ?? (当前.任务列表 || []).length);
+            return `<div class="wdjg-znt-mc" data-task="${esc(任务号)}">
+                <div class="wdjg-znt-mc-head">
+                    <span class="wdjg-znt-mc-k"><i class="fa-solid fa-list-check"></i> 任务小卡</span>
+                    <span class="wdjg-znt-zhuang wdjg-znt-zhuang-${状态类(状)}">${esc(状)}</span>
+                    <span class="wdjg-znt-mc-no">${esc(任务号)}</span>
+                    <span class="wdjg-znt-mc-prog">完成 ${Number(位.完成 || 0)}/${总}${Number(位.失败 || 0) ? ` · 失败 ${Number(位.失败)}` : ''}</span>
+                </div>
+                <div class="wdjg-znt-mc-list">${条们 || '<div class="wdjg-znt-mc-empty">（任务列表是空的）</div>'}</div>
+                <div class="wdjg-znt-mc-foot">只读 · 实时进度看「总控智能体」签页</div>
+            </div>`;
+        }
+        const 历 = (共享.状态?.历史 || []).find((h) => h.任务号 === 任务号);
+        if (历) {
+            const 位 = 历.进度 || {};
+            return `<div class="wdjg-znt-mc wdjg-znt-mc-lite" data-task="${esc(任务号)}">
+                <div class="wdjg-znt-mc-head">
+                    <span class="wdjg-znt-mc-k"><i class="fa-solid fa-list-check"></i> 任务小卡</span>
+                    <span class="wdjg-znt-zhuang wdjg-znt-zhuang-${状态类(历.状态)}">${esc(历.状态 || '')}</span>
+                    <span class="wdjg-znt-mc-no">${esc(任务号)}</span>
+                    <span class="wdjg-znt-mc-prog">完成 ${Number(位.完成 || 0)}/${Number(位.总数 ?? 0)}</span>
+                </div>
+                ${历.摘要 || 历.总结 ? `<div class="wdjg-znt-mc-foot">${esc(duanWen(历.总结 || 历.摘要 || '', 120))}</div>` : ''}
+            </div>`;
+        }
+        return '';
+    }
+
     function 渲染一项(x) {
         if (x.角色 === '用户') {
             return `<div class="wdjg-znt-msg user"><div class="wdjg-znt-bubble">${esc(x.内容)}</div><div class="wdjg-znt-time">${esc(时分(x.时间) || '')}</div></div>`;
         }
         if (x.角色 === '助手') {
+            const 卡 = 任务小卡(x.任务号);
+            if (卡) {
+                return `<div class="wdjg-znt-msg bot"><div class="wdjg-znt-msg-body"><div class="wdjg-znt-bubble">${esc(x.内容).replace(/\n/g, '<br>')}</div><div class="wdjg-znt-time">${esc(时分(x.时间) || '')}</div>${卡}</div></div>`;
+            }
             return `<div class="wdjg-znt-msg bot">${头像()}<div><div class="wdjg-znt-bubble">${esc(x.内容).replace(/\n/g, '<br>')}</div><div class="wdjg-znt-time">${esc(时分(x.时间) || '')}</div></div></div>`;
         }
         if (x.角色 === '系统') {
@@ -143,6 +201,8 @@ export function 挂载故事签页(el, 共享) {
             await 共享.拉状态();
             if (r?.随后?.错误) {
                 本地.push({ 角色: '提示', 级别: '错', 内容: '总控执行出错：' + r.随后.错误 });
+            } else if (r?.随后?.已停止) {
+                本地.push({ 角色: '提示', 内容: '已停止。总控没做完的任务还留着，之后到「总控智能体」签页点「继续」可以接着跑。' });
             } else if (r?.要激活总控 && r.随后?.运行?.状态 === '进行中') {
                 const 进 = r.随后.运行.进度 || {};
                 const 剩 = Number(进.待办 || 0) + Number(进.进行中 || 0);
@@ -153,10 +213,20 @@ export function 挂载故事签页(el, 共享) {
             共享.刷新界面();
         } catch (err) {
             if (!销毁了) {
-                本地 = [
-                    { 角色: '用户', 内容: 文, 时间: '刚刚' },
-                    { 角色: '提示', 级别: '错', 内容: '出错了：' + (err?.message || err) },
-                ];
+                const 文错 = String(err?.message || err);
+                const 已停 = /已取消|已停止|停止/.test(文错);
+                本地 = 已停
+                    ? [{ 角色: '提示', 内容: '已停止。' }]
+                    : [
+                          { 角色: '用户', 内容: 文, 时间: '刚刚' },
+                          { 角色: '提示', 级别: '错', 内容: '出错了：' + 文错 },
+                      ];
+                try {
+                    await 共享.拉状态();
+                } catch {
+                    /* 忽略 */
+                }
+                共享.刷新界面();
                 渲染聊天();
             }
         } finally {
@@ -218,6 +288,12 @@ export function 挂载故事签页(el, 共享) {
             case 'gotoOpinion':
                 共享.ctx.gotoOpinion?.();
                 return;
+            case 'stop':
+                if (!共享.忙着()) return;
+                设提示('正在停止…');
+                stopBtn.disabled = true;
+                await 共享.取消();
+                return;
             case 'scan':
                 共享.ctx.gotoTuJian?.();
                 return;
@@ -265,7 +341,10 @@ export function 挂载故事签页(el, 共享) {
         },
         同步忙() {
             if (销毁了) return;
-            sendBtn.disabled = 共享.忙着();
+            const 忙 = 共享.忙着();
+            sendBtn.disabled = 忙;
+            stopBtn.hidden = !忙;
+            stopBtn.disabled = false;
         },
         销毁() {
             销毁了 = true;

@@ -20,7 +20,12 @@
  *   字段缺省时从酒馆 persona（name1 / persona_description）和当前角色卡取一份名字 / 身份，
  *   属性数值由玩家在「编辑」里自己填（不臆造数值）。
  *
- * 导出：mountJiaoSeShuXing(container, ctx) → { reload, destroy }
+ * v0.20.0：支持「非玩家」——open({ ren })，ren 是 NPC 时（{ 类型:'npc', 名称, 头像?, 简介?, 身份?, 所属? }）：
+ *   数据存 jiaoSeShuXing[存档 jian].NPC[名称]（同一份结构）；左页人名 / 身份 / 头像缺省从 NPC 信息（角色卡）取，
+ *   不会拿玩家 persona 兜底；右页标题旁多一枚「非玩家」小签（标题仍是「角色属性」）。
+ *   再点玩家的入口 → open() / open({ ren: 玩家 }) 切回玩家那份。
+ *
+ * 导出：mountJiaoSeShuXing(container, ctx) → { reload, destroy, open }
  *   ctx.toast(text)        小提示（可选）
  *   ctx.getContext?()      酒馆 getContext（取当前存档 / persona / 角色卡）
  *   ctx.getSettings?()     扩展设置（必填，数据来源）
@@ -86,7 +91,7 @@ function ciDian(getSettings) {
     return s.jiaoSeShuXing;
 }
 
-/** 当前存档的数据（没有就建一份空的；返回引用） */
+/** 当前存档的数据（没有就建一份空的；返回引用）。根对象除玩家那份外，v0.20.0 起还挂 NPC: { [名]: 同一份结构 } */
 function duShuJu(getSettings, jian) {
     const ci = ciDian(getSettings);
     if (!ci[jian] || typeof ci[jian] !== 'object') {
@@ -103,7 +108,38 @@ function duShuJu(getSettings, jian) {
             : [],
     }));
     for (const k of ['姓名', '身份', '所属', '编号', '头像']) if (d[k] === undefined) d[k] = '';
+    if (!d.NPC || typeof d.NPC !== 'object' || Array.isArray(d.NPC)) d.NPC = {};
     return d;
+}
+
+/** 某个非玩家 NPC 的数据（挂在存档根对象的 NPC[名] 下，同一份结构；没有就建一份空的；返回引用） */
+function duNpcShuJu(getSettings, jian, npcMing) {
+    const d = duShuJu(getSettings, jian);
+    const ming = String(npcMing || '未命名').trim() || '未命名';
+    if (!d.NPC[ming] || typeof d.NPC[ming] !== 'object') {
+        d.NPC[ming] = { 姓名: '', 身份: '', 所属: '', 编号: '', 头像: '', 页: moRenYe() };
+    }
+    const n = d.NPC[ming];
+    if (!Array.isArray(n.页) || !n.页.length) n.页 = moRenYe();
+    n.页 = n.页.map((ye) => ({
+        标题: String(ye?.标题 || '未命名'),
+        类型: ye?.类型 === '五维' || ye?.类型 === '状态' || ye?.类型 === '格子' ? ye.类型 : '格子',
+        项: Array.isArray(ye?.项)
+            ? ye.项.map((it) => (typeof it === 'string' ? { 名: it, 值: '' } : { 名: String(it?.名 ?? ''), 值: String(it?.值 ?? ''), 类: it?.类 || '' }))
+            : [],
+    }));
+    for (const k of ['姓名', '身份', '所属', '编号', '头像']) if (n[k] === undefined) n[k] = '';
+    return n;
+}
+
+/** 非玩家 NPC 的兜底信息（人名 / 身份 / 头像来自角色卡，不拿玩家 persona 兜底） */
+function moRenNpc(ren) {
+    return {
+        name: String(ren?.名称 || ren?.name || '').trim() || '未命名',
+        身份: String(ren?.身份 || '').trim(),
+        所属: String(ren?.所属 || '').trim(),
+        头像: String(ren?.头像 || ren?.avatar || '').trim(),
+    };
 }
 
 /** 从酒馆取默认的人名 / 身份 / 头像（只在没保存过时用作兜底，不写回） */
@@ -160,12 +196,15 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
     let jian = cunJian(ctx);
     let shuJu = duShuJu(ctx.getSettings, jian || '__none__');
     let moRen = moRenRenWu(ctx);
+    // v0.20.0：当前看的是谁的数据。ren 为空 = 玩家（jiaoSeShuXing[存档]），ren 为 NPC = 非玩家（jiaoSeShuXing[存档].NPC[名称]）
+    let ren = null;
     let qianYe = 0; // 当前册页下标
     let sheet = ''; // '' | 'edit' | 'reset'（编辑 / 重置 浮层）| 'bag'（背包册，占满右页）
     let bagState = null; // { 载入中, 玩家背包:[], NPC:[], 属性:{}, cuo }
     let bagWho = '玩家';
     let bagSeq = 0;
     const toast = (t) => ctx.toast?.(t);
+    const shiNpc = () => !!ren && ren.类型 === 'npc';
 
     container.innerHTML = `
         <div class="wdjg-jssx">
@@ -199,12 +238,23 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
 
     /* ---------------- 取数 ---------------- */
 
-    function shuaXin() {
+    /** 按当前 存档 + ren（玩家 / 某个 NPC）取数据引用 */
+    function quShuJu() {
         jian = cunJian(ctx);
-        shuJu = duShuJu(ctx.getSettings, jian || '__none__');
-        moRen = moRenRenWu(ctx);
+        if (shiNpc()) {
+            shuJu = duNpcShuJu(ctx.getSettings, jian || '__none__', ren.名称 || ren.name);
+            moRen = moRenNpc(ren);
+        } else {
+            shuJu = duShuJu(ctx.getSettings, jian || '__none__');
+            moRen = moRenRenWu(ctx);
+        }
         if (qianYe >= shuJu.页.length) qianYe = Math.max(0, shuJu.页.length - 1);
+        if (qianYe < 0) qianYe = 0;
         render();
+    }
+
+    function shuaXin() {
+        quShuJu();
     }
 
     function ming() {
@@ -253,6 +303,13 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
 
     /* ---------------- 右页：册页 ---------------- */
 
+    /** 数据归属小字：玩家 = 存档名；非玩家 = 「非玩家 · NPC 名 · 存档名」 */
+    function guiShuWenZi() {
+        const cunMing = jian ? esc(jian.split('-').slice(0, -1).join('-') || jian) : '未开档';
+        if (shiNpc()) return `非玩家 · ${esc(String(ren.名称 || ren.name || '').trim() || '未命名')} · ${cunMing}`;
+        return cunMing;
+    }
+
     function renderRight() {
         const 页 = shuJu.页;
         const n = 页.length;
@@ -268,7 +325,8 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         rightEl.innerHTML = `
             <div class="wdjg-jssx-top">
                 <div class="wdjg-jssx-title">角色属性</div>
-                <span class="wdjg-jssx-cun" title="${esc(jian ? '当前存档：' + jian : '尚未打开聊天')}">${jian ? esc(jian.split('-').slice(0, -1).join('-') || jian) : '未开档'}</span>
+                ${shiNpc() ? `<span class="wdjg-jssx-who" title="查看的是非玩家角色：${esc(ren.名称 || '')}">非玩家 · ${esc(ren.名称 || '')}</span>` : ''}
+                <span class="wdjg-jssx-cun" title="${esc(jian ? '当前存档：' + jian : '尚未打开聊天')}">${guiShuWenZi()}</span>
                 <div class="wdjg-jssx-title-seal" title="印" aria-hidden="true"></div>
             </div>
             <div class="wdjg-jssx-orn" aria-hidden="true"></div>
@@ -368,7 +426,7 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         }
         try {
             await chongXinZhengLi(ctx.getContext);
-            const w = await qingQiuChaJian(`/tujian/world?存档=${encodeURIComponent(c.jian)}`, undefined, 'GET');
+            const w = await qingQiuChaJian(`/tujian/world?存档=${encodeURIComponent(c.jian)}&名称=${encodeURIComponent(c.ming)}`, undefined, 'GET');
             if (my !== bagSeq) return;
             const dq = w?.当前世界 || {};
             bagState = {
@@ -618,6 +676,19 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
             sheet = '';
             qianYe = 0; // 换存档 / 重新打开：回到第一页
             shuaXin();
+        },
+        /**
+         * v0.20.0：打开某个角色的属性册。
+         *   open()                          → 玩家（jiaoSeShuXing[存档]）
+         *   open({ ren: { 类型:'npc', 名称, 头像?, 身份?, 所属?, 简介? } }) → 非玩家（jiaoSeShuXing[存档].NPC[名称]）
+         * 切换对象时：关掉浮层 / 背包册，回第一页，重取数据重渲。
+         */
+        open(x = null) {
+            if (destroyed) return;
+            ren = x && x.ren && x.ren.类型 === 'npc' ? { ...x.ren } : null;
+            sheet = '';
+            qianYe = 0;
+            quShuJu();
         },
         destroy() {
             if (destroyed) return;

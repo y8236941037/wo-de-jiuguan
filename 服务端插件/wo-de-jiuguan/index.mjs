@@ -24,6 +24,10 @@
  *   当前世界存档（CangKuCunDang.mjs，接口说明见该文件头部）：
  *   GET  /api/plugins/wo-de-jiuguan/savedata/state?存档=… | savedata/list
  *   POST /api/plugins/wo-de-jiuguan/savedata/sync | savedata/save | savedata/remove
+ *   自定义世界书 + 开局状态（ZiDingShiJieShu.mjs，接口说明见该文件头部）：
+ *   GET  /api/plugins/wo-de-jiuguan/ziDing/list?种类= | ziDing/get?id= | ziDing/hits?文本= | ziDing/history?存档= | ziDing/init?存档=
+ *   POST /api/plugins/wo-de-jiuguan/ziDing/hits { 文本, 上限 }（聊天文本长，前端走 POST）
+ *   POST /api/plugins/wo-de-jiuguan/ziDing/save | ziDing/delete | ziDing/sync | ziDing/history | ziDing/apply
  *
  *   双智能体（ZhiNengTi-Shuang.mjs + ZhiNengTi-Qiao.mjs）：
  *     GET  /api/plugins/wo-de-jiuguan/agent2/state?存档=…       → 配置 / 当前任务 / 进度 / 历史 / 日志 / 故事会话 / 提示词状态
@@ -61,6 +65,7 @@ import { zhuCeGongJu, quGongJu, zhiXingDaiLi, dengDaiGongZuo, jiaoHuiJieGuo } fr
 import { chuLiYiJian } from './YiJianBen.mjs';
 import { chuLiWanJieCangKu } from './WanJieCangKu.mjs';
 import { chuLiCangKuCunDang } from './CangKuCunDang.mjs';
+import { chuLiZiDingShiJieShu } from './ZiDingShiJieShu.mjs';
 
 export { qingXiWenJianMing };
 
@@ -462,6 +467,7 @@ export function init(router) {
     router.post('/tujian/delete', tuJian('POST', '/delete'));
     router.post('/tujian/vanish', tuJian('POST', '/vanish'));
     router.get('/tujian/world', tuJian('GET', '/world'));
+    router.post('/tujian/world/save', tuJian('POST', '/world/save'));
 
     /* 插件集成智能体（ZhiNengTi.mjs）：大模型 / 生图都走现成的方案库，服务端代发请求、生图落盘 */
     const zhiNengTi = (fangFa, lu) => async (req, res) => {
@@ -496,7 +502,8 @@ export function init(router) {
                 shuJu: req.body || {},
                 kuoZhan: zhaoKuoZhanMuLu(),
                 duiHua: duiHua,
-                zhiXing: (ming, can) => zhiXingDaiLi(ming, can || {}),
+                // 选项.signal = 玩家点「停止」时中止等待（撤回待取的工具活儿）
+                zhiXing: (ming, can, xuanXiang) => zhiXingDaiLi(ming, can || {}, undefined, xuanXiang?.signal || null),
                 工具: quGongJu(),
             });
             res.status(r.zhuangTai).json(r.ti);
@@ -512,6 +519,9 @@ export function init(router) {
     router.post('/agent2/continue', shuangZhiNengTi('POST', '/continue'));
     router.post('/agent2/clear', shuangZhiNengTi('POST', '/clear'));
     router.post('/agent2/task/delete', shuangZhiNengTi('POST', '/task/delete'));
+    router.post('/agent2/cancel', shuangZhiNengTi('POST', '/cancel'));
+    router.post('/agent2/inject', shuangZhiNengTi('POST', '/inject'));
+    router.get('/agent2/preset-books', shuangZhiNengTi('GET', '/preset-books'));
     /* 工具执行桥：面板挂载时注册工具说明书；运行期间长轮询取活儿 → 浏览器执行 → 交回结果 */
     router.post(
         '/agent2/tools',
@@ -590,4 +600,28 @@ export function init(router) {
     router.post('/savedata/sync', cunDang('POST', '/sync'));
     router.post('/savedata/save', cunDang('POST', '/save'));
     router.post('/savedata/remove', cunDang('POST', '/remove'));
+
+    /* 自定义世界书（ZiDingShiJieShu.mjs）：插件随时可读的 NPC / 物品 / 其他资料，
+     * 物品条目和「万界仓库」规则文件夹双向同步；开局状态会话（/history）与写入（/apply）也在这一组路由里 */
+    const ziDing = (fangFa, lu) =>
+        jie((req) =>
+            chuLiZiDingShiJieShu({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+            })
+        );
+    router.get('/ziDing/list', ziDing('GET', '/list'));
+    router.get('/ziDing/get', ziDing('GET', '/get'));
+    router.get('/ziDing/hits', ziDing('GET', '/hits'));
+    router.post('/ziDing/hits', ziDing('POST', '/hits'));
+    router.get('/ziDing/history', ziDing('GET', '/history'));
+    router.get('/ziDing/init', ziDing('GET', '/init'));
+    router.post('/ziDing/save', ziDing('POST', '/save'));
+    router.post('/ziDing/delete', ziDing('POST', '/delete'));
+    router.post('/ziDing/sync', ziDing('POST', '/sync'));
+    router.post('/ziDing/history', ziDing('POST', '/history'));
+    router.post('/ziDing/apply', ziDing('POST', '/apply'));
 }

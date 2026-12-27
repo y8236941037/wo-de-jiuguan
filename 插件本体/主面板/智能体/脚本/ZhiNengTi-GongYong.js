@@ -140,13 +140,15 @@ function fangAnXuan(列表, 当前, 空名) {
     return html;
 }
 
-/** 酒馆占位下拉（酒馆预设 / 世界书 / 角色卡） */
-function zhanWeiXuan(列表, 当前, 空名) {
+/** 名字下拉（酒馆预设 / 世界书 / 故事 NPC）：先列在线/可用的，当前值不在列表里也保留 */
+function mingDanXuan(列表, 当前, 空名, 空提示 = '（没有可选项）') {
+    const 名们 = [...new Set((列表 || []).map(String).filter(Boolean))];
+    if (当前 && !名们.includes(当前)) 名们.unshift(当前);
     let html = `<option value="">${esc(空名)}</option>`;
-    for (const 名 of 列表 || []) {
+    for (const 名 of 名们) {
         html += `<option value="${esc(名)}"${名 === 当前 ? ' selected' : ''}>${esc(名)}</option>`;
     }
-    if (!列表 || !列表.length) html += '<option value="" disabled>（提示词目录里还没有占位文件）</option>';
+    if (!名们.length) html += `<option value="" disabled>${esc(空提示)}</option>`;
     return html;
 }
 
@@ -164,7 +166,10 @@ export function 配置表单(角色, 共享) {
     const 世界书选 = new Set(Array.isArray(注入.世界书) ? 注入.世界书 : []);
     const 预设列表 = 提示词.酒馆预设 || [];
     const 世界书列表 = 提示词.世界书 || [];
-    const 角色卡列表 = 提示词.角色卡 || [];
+    const 在线 = 共享.注入信息 || {};
+    const 预设名 = [...new Set([...(预设列表 || []), ...((在线.酒馆预设 || []).map((p) => p.name))])];
+    const 世界书名 = [...new Set([...(世界书列表 || []), ...((在线.世界书 || []).map((b) => b.name))])];
+    const npc列表 = Array.isArray(提示词.NPC) ? 提示词.NPC : [];
     const 模式 = MO_SHI_XUAN.find((x) => x.id === c.响应模式) || MO_SHI_XUAN[0];
     return `
         <div class="wdjg-znt-field">
@@ -200,24 +205,28 @@ export function 配置表单(角色, 共享) {
             <select class="wdjg-input" data-set="绘图方案">${fangAnXuan(共享.方案?.huitu || [], c.绘图方案 || '', '默认（方案库第一个）')}</select>
         </div>` : ''}
         <div class="wdjg-znt-field">
-            <span>${是总控 ? '补充人设（追加在核心.md 之后；空 = 只用核心提示词）' : '补充人设（追加在核心.md 之后；空 = 只用核心提示词）'}</span>
+            <span>补充人设（追加在核心.md 之后；空 = 只用核心提示词）</span>
             <textarea class="wdjg-input" data-set="人设" rows="4">${esc(c.人设 || '')}</textarea>
         </div>
+        ${!是总控 ? `<div class="wdjg-znt-field wdjg-znt-check">
+            <label><input type="checkbox" data-set="反馈用模板" ${c.反馈用模板 ? 'checked' : ''}> 反馈那次模型调用改用模板（省一次模型调用 / token）</label>
+            <div class="wdjg-znt-drawer-hint">总控干完活回传后，故事智能体本来要再调一次模型写反馈；打开后直接用一行模板回复。</div>
+        </div>` : ''}
         <div class="wdjg-znt-inject">
-            <div class="wdjg-znt-drawer-hint"><b>提前注入 · 酒馆接入点（本版为占位，文件名即酒馆里的预设 / 世界书 / 角色卡名）</b></div>
+            <div class="wdjg-znt-drawer-hint"><b>提前注入（已真正接入酒馆与当前存档）</b>：打开面板时由浏览器扫描酒馆当前预设与在用世界书传给服务端；NPC 读当前世界 + 世界图鉴「角色」。</div>
             <div class="wdjg-znt-field">
-                <span>酒馆预设（占位）</span>
-                <select class="wdjg-input" data-set="酒馆预设角色名">${zhanWeiXuan(预设列表, 注入.酒馆预设角色名 || '', '不用')}</select>
+                <span>酒馆预设（聊天补全预设里的一条，按名称匹配）</span>
+                <select class="wdjg-input" data-set="酒馆预设角色名">${mingDanXuan(预设名, 注入.酒馆预设角色名 || '', '不用', '（酒馆里没有可用的预设）')}</select>
             </div>
             <div class="wdjg-znt-field">
-                <span>世界书（占位，可多选）</span>
-                <select class="wdjg-input" data-set="世界书" multiple size="${Math.min(4, Math.max(2, 世界书列表.length || 2))}">
-                    ${世界书列表.length ? 世界书列表.map((名) => `<option value="${esc(名)}"${世界书选.has(名) ? ' selected' : ''}>${esc(名)}</option>`).join('') : '<option value="" disabled>（提示词目录里还没有占位文件）</option>'}
+                <span>酒馆世界书（当前在用的书，可多选；只取启用条目）</span>
+                <select class="wdjg-input" data-set="世界书" multiple size="${Math.min(4, Math.max(2, 世界书名.length || 2))}">
+                    ${世界书名.length ? 世界书名.map((名) => `<option value="${esc(名)}"${世界书选.has(名) ? ' selected' : ''}>${esc(名)}</option>`).join('') : '<option value="" disabled>（当前没有在用世界书）</option>'}
                 </select>
             </div>
             <div class="wdjg-znt-field">
-                <span>角色卡（占位）</span>
-                <select class="wdjg-input" data-set="角色卡">${zhanWeiXuan(角色卡列表, 注入.角色卡 || '', '不用')}</select>
+                <span>故事 NPC（不是酒馆角色卡；来自当前世界 NPC / 世界图鉴「角色」，可多首选一个）</span>
+                <select class="wdjg-input" data-set="NPC">${mingDanXuan(npc列表, 注入.NPC || '', '不用', '（当前存档还没有 NPC 资料）')}</select>
             </div>
         </div>
         <div class="wdjg-znt-drawer-hint">
@@ -254,8 +263,10 @@ export function 读配置改动(el, 配置) {
             return { 提示词注入: { ...注入, 酒馆预设角色名: v } };
         case '世界书':
             return { 提示词注入: { ...注入, 世界书: [...(el.selectedOptions || [])].map((o) => o.value).filter(Boolean) } };
-        case '角色卡':
-            return { 提示词注入: { ...注入, 角色卡: v } };
+        case 'NPC':
+            return { 提示词注入: { ...注入, NPC: v } };
+        case '反馈用模板':
+            return { 反馈用模板: !!el.checked };
         default:
             return null;
     }

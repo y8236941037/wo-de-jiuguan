@@ -15,12 +15,16 @@
  *                                             enabled 缺省视为已启用；entries: [{ key, content, enabled }]
  *                                             「酒馆加载的世界书」标签页每次打开 / 点「重新扫描」都会调用
  *   ctx.loadZiDingBooks?.()                    读取自定义世界书（可选，返回 Promise）
- *                                             返回格式同上
+ *                                             返回格式同上（每本书 entries 可带 _ziDing:true 标自定义世界书条目）
+ *   ctx.loadYuSheShu?.()                       读取「插件预设世界书」（可选，返回 Promise）
+ *                                             返回 [{ 物品, 内容, 已激活 }]（一个物品一个文件夹，读到对应物品才激活条款）
  *   ctx.daKaiBook?.(book, kind)                打开某个世界书（可选）
  *                                             kind: 'jiuGuan' | 'ziDing'
  *   ctx.gaiJinEntries?.(book, kind, key, on)   开关某一条条目（可选，返回 Promise）
  *                                             未提供时条目开关只显示状态、不响应点击
- *  未提供读取函数时，对应标签页显示空状态。
+ *   ctx.ziDing?.{ 编辑(条目), 新建(), 删除(id), 同步(), 列表() }  自定义世界书条目的增删改 / 同步（可选，v0.20.0）
+ *                                             提供时「自定义世界书」签页显示 新建 / 编辑 / 删除 / 同步 按钮
+ * 未提供读取函数时，对应标签页显示空状态。
  */
 import { loadCss, xieZaiCss } from '../../../../插件本体/公共/脚本/YangShiJiaZai.js';
 
@@ -114,11 +118,28 @@ export function mountWorldBook(container, ctx = {}) {
             paint('jiuGuan');
             return;
         }
+        const yuSheBtn = e.target.closest('[data-yushe-entries]');
+        if (yuSheBtn) {
+            const key = yuSheBtn.dataset.yusheEntries;
+            expandedKey = expandedKey === key ? '' : key;
+            paint('ziDing');
+            return;
+        }
         const entriesBtn = e.target.closest('[data-entries]');
         if (entriesBtn) {
             const key = entriesBtn.dataset.entries;
             expandedKey = expandedKey === key ? '' : key;
             render(activeTab);
+            return;
+        }
+        // v0.20.0：自定义世界书条目操作（新建 / 编辑 / 删除 / 同步）
+        const zidBtn = e.target.closest('[data-zid]');
+        if (zidBtn && ctx.ziDing) {
+            const act = zidBtn.dataset.zid;
+            if (act === 'new') return void ctx.ziDing.新建?.();
+            if (act === 'sync') return void ctx.ziDing.同步?.();
+            if (act === 'edit') return void ctx.ziDing.编辑?.(safeJson(zidBtn.dataset.entry || '') || {});
+            if (act === 'del') return void ctx.ziDing.删除?.(zidBtn.dataset.id || '');
             return;
         }
         const daKaiBtn = e.target.closest('[data-open]');
@@ -176,8 +197,19 @@ export function mountWorldBook(container, ctx = {}) {
         bodyEl.innerHTML = '<div class="wdjg-sjs-empty">加载中…</div>';
 
         let list = [];
+        let yuShe = [];
         try {
-            list = (await (id === 'jiuGuan' ? ctx.loadJiuGuanBooks?.() : ctx.loadZiDingBooks?.())) || [];
+            if (id === 'jiuGuan') {
+                list = (await ctx.loadJiuGuanBooks?.()) || [];
+            } else {
+                // 自定义世界书 = 插件预设世界书（按物品规则激活）+ 用户自定义世界书（如果接了数据源）
+                const [zi, ys] = await Promise.all([
+                    Promise.resolve().then(() => ctx.loadZiDingBooks?.()).catch(() => []),
+                    Promise.resolve().then(() => ctx.loadYuSheShu?.()).catch(() => []),
+                ]);
+                list = Array.isArray(zi) ? zi : [];
+                yuShe = Array.isArray(ys) ? ys : [];
+            }
         } catch (err) {
             if (destroyed || seq !== reqSeq) return;
             bodyEl.innerHTML = `<div class="wdjg-sjs-empty">${id === 'jiuGuan' ? '扫描' : '读取'}失败：${esc(err?.message || err)}</div>`;
@@ -185,15 +217,94 @@ export function mountWorldBook(container, ctx = {}) {
         }
         if (destroyed || seq !== reqSeq) return;
         cache[id] = list;
+        cache[id + 'YuShe'] = yuShe;
         paint(id);
     }
 
     /** 根据缓存的数据绘制当前标签页（勾选变化时只重绘，不重新扫描） */
+    /** 自定义世界书签页顶部（v0.20.0）：新建条目 / 与规则文件夹同步 */
+    function ziDingBarHtml(有预设) {
+        if (!ctx.ziDing) return '';
+        return `<div class="wdjg-sjs-zdbar">
+            <button type="button" class="wdjg-sjs-btn primary" data-zid="new"><i class="fa-solid fa-plus"></i> 新建条目</button>
+            <button type="button" class="wdjg-sjs-btn" data-zid="sync" title="外部改了万界仓库规则文件夹 → 写回这里的物品条目"><i class="fa-solid fa-arrows-rotate"></i> 与规则文件夹同步</button>
+            <span class="wdjg-sjs-scan-info">物品条目和万界仓库规则文件夹双向同步；聊天里提到条目名称 / 别称 / 专属字符串时会自动注入聊天提示词</span>
+        </div>`;
+    }
+
+    /** 插件预设世界书（自定义世界书签页顶部）：一个物品一个文件夹，读到对应物品才激活条款 */
+    function yuSheHtml(list) {
+        if (!list.length) {
+            return `<div class="wdjg-sjs-yushe">
+                <div class="wdjg-sjs-yushe-h">
+                    <b><i class="fa-solid fa-wand-sparkles"></i> 插件预设世界书</b>
+                    <span>按物品规则激活：读到对应物品，才把条款注入聊天上下文</span>
+                </div>
+                <div class="wdjg-sjs-yushe-empty">
+                    还没有插件预设世界书。到 <code>插件本体/主面板/智能体/预设世界书/&lt;物品名&gt;/条款.md</code> 添加（一个物品一个文件夹）。
+                </div>
+            </div>`;
+        }
+        const 激数 = list.filter((x) => x.已激活).length;
+        return `<div class="wdjg-sjs-yushe">
+            <div class="wdjg-sjs-yushe-h">
+                <b><i class="fa-solid fa-wand-sparkles"></i> 插件预设世界书</b>
+                <span>共 ${list.length} 条 · 已激活 ${激数} 条（读到对应物品后自动注入聊天上下文）</span>
+            </div>
+            <div class="wdjg-sjs-list">
+                ${list
+                    .map((x) => {
+                        const key = 'yuShe::' + x.物品;
+                        const open = expandedKey === key;
+                        const on = !!x.已激活;
+                        return `
+                        <div class="wdjg-sjs-item wdjg-sjs-yushe-item${on ? ' on' : ''}">
+                            <div class="wdjg-sjs-icon"><i class="fa-solid fa-book-bookmark"></i></div>
+                            <div class="wdjg-sjs-text">
+                                <div class="wdjg-sjs-name">${esc(x.物品)}</div>
+                                <div class="wdjg-sjs-desc">${esc(yiJieYu(x.内容, 48))}</div>
+                            </div>
+                            <div class="wdjg-sjs-badges">
+                                <span class="wdjg-sjs-badge ${on ? 'on' : 'off'}">${on ? '已激活' : '未读到物品'}</span>
+                            </div>
+                            <div class="wdjg-sjs-actions">
+                                <button type="button" class="wdjg-sjs-btn" data-yushe-entries="${esc(key)}">${open ? '收起条款' : '查看条款'}</button>
+                            </div>
+                            ${
+                                open
+                                    ? `<div class="wdjg-sjs-entries">
+                                        <div class="wdjg-sjs-entry">
+                                            <div class="wdjg-sjs-entry-text">
+                                                <div class="wdjg-sjs-entry-key">触发物品：${esc(x.物品)}</div>
+                                                <div class="wdjg-sjs-entry-content wdjg-sjs-yushe-text">${esc(x.内容)}</div>
+                                            </div>
+                                        </div>
+                                    </div>`
+                                    : ''
+                            }
+                        </div>`;
+                    })
+                    .join('')}
+            </div>
+        </div>`;
+    }
+
     function paint(id) {
         if (destroyed) return;
         const tab = TABS.find((t) => t.id === id) || TABS[0];
         const list = cache[id] || [];
         const toolbar = id === 'jiuGuan' ? scanBarHtml(list) : '';
+
+        if (id === 'ziDing') {
+            const yuShe = cache[id + 'YuShe'] || [];
+            const 列表块 = list.length
+                ? `<div class="wdjg-sjs-list">${list.map((b) => bookItemHtml(b, id)).join('')}</div>`
+                : yuShe.length
+                  ? ''
+                  : `<div class="wdjg-sjs-empty"><i class="${tab.icon}"></i><div>${esc(tab.empty)}</div></div>`;
+            bodyEl.innerHTML = `${ziDingBarHtml(yuShe.length)}${yuSheHtml(yuShe)}${列表块}`;
+            return;
+        }
 
         if (!list.length) {
             bodyEl.innerHTML = `
@@ -267,16 +378,26 @@ export function mountWorldBook(container, ctx = {}) {
                 ${entries
                     .map((e) => {
                         const en = e?.enabled !== false;
+                        // v0.20.0：自定义世界书条目（一条 = 一个 NPC / 物品 / 其他资料）——右侧显示 编辑 / 删除
+                        const 自定 = e?._ziDing;
+                        const 操作 = 自定 && ctx.ziDing
+                            ? `<div class="wdjg-sjs-zdact">
+                                    <span class="wdjg-sjs-badge count">${esc(e.类别 || '')}</span>
+                                    <button type="button" class="wdjg-sjs-btn" data-zid="edit" data-entry="${esc(JSON.stringify({ id: e.id, 类别: e.类别, 名称: e.名称 }))}"><i class="fa-solid fa-pen"></i> 编辑</button>
+                                    <button type="button" class="wdjg-sjs-btn danger" data-zid="del" data-id="${esc(e.id || '')}"><i class="fa-solid fa-trash"></i> 删除</button>
+                               </div>`
+                            : '';
                         return `
-                        <div class="wdjg-sjs-entry">
+                        <div class="wdjg-sjs-entry${自定 ? ' wdjg-sjs-entry-zd' : ''}">
                             <div class="wdjg-sjs-entry-text">
                                 <div class="wdjg-sjs-entry-key">${esc(e?.key ?? '未命名条目')}</div>
-                                <div class="wdjg-sjs-entry-content">${esc(yiJieYu(e?.content))}</div>
+                                <div class="wdjg-sjs-entry-content">${esc(yiJieYu(e?.content, 自定 ? 80 : 40))}</div>
                             </div>
-                            <label class="wdjg-sjs-switch">
+                            ${操作}
+                            <label class="wdjg-sjs-switch"${自定 ? ' title="自定义世界书条目常驻可读；动态注入开关在编辑面板里"' : ''}>
                                 <input type="checkbox" data-toggle
                                     data-kind="${esc(kind)}" data-name="${esc(book?.name ?? '')}"
-                                    data-key="${esc(e?.key ?? '')}" ${en ? 'checked' : ''}>
+                                    data-key="${esc(e?.key ?? '')}" ${en ? 'checked' : ''} ${自定 ? 'disabled' : ''}>
                                 <span class="wdjg-sjs-switch-track"></span>
                             </label>
                         </div>`;

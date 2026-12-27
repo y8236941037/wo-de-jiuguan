@@ -26,7 +26,7 @@
  */
 import { loadCss, xieZaiCss } from '../../../公共/脚本/YangShiJiaZai.js';
 import { huoQuDangQianCunDang } from '../../../公共/脚本/CunDang.js';
-import { qingQiuChaJian } from '../../../公共/脚本/JiuGuanShuJu.js';
+import { qingQiuChaJian, duQuJiuGuanYuSe, saoMiaoJiuGuanShiJieShu } from '../../../公共/脚本/JiuGuanShuJu.js';
 import { 挂载故事签页 } from './ZhiNengTi-故事.js';
 import { 挂载总控签页 } from './ZhiNengTi-总控.js';
 import { chuangJianQiao } from './ZhiNengTi-GongYong.js';
@@ -57,6 +57,7 @@ export function mountZhiNengTi(container, ctx = {}) {
     let 忙 = false;
     let 轮询 = null;
     let 拉状态中 = false;
+    let 状态序号拉 = 0; // 最近一次「拉状态」的序号：晚发的请求先回来时丢弃（避免旧快照盖掉新结果）
     let 源码 = [];
     let viewKey = '';
 
@@ -115,6 +116,7 @@ export function mountZhiNengTi(container, ctx = {}) {
                 if (!destroyed) {
                     渲染壳();
                     总控.刷新();
+                    故事.刷新();
                 }
             } catch {
                 /* 轮询失败不打扰，下一轮再试 */
@@ -142,6 +144,7 @@ export function mountZhiNengTi(container, ctx = {}) {
         qiao,
         toast: (t) => ctx.toast?.(t),
         方案: { yuyan: [], huitu: [] },
+        注入信息: { 酒馆预设: [], 世界书: [], 更新时间: 0 },
         状态: null,
         存档: () => curKey(),
         存档名: () => curCun()?.ming || '',
@@ -158,10 +161,68 @@ export function mountZhiNengTi(container, ctx = {}) {
             停轮询();
             同步忙();
         },
-        请求: (lu, ti, fa = 'POST', 选) => qingQiuChaJian(lu, ti, fa, 选),
+        /** 扫描酒馆当前预设 + 在用世界书（浏览器端 getContext 公开数据，经既有工具函数读）。
+         *  两个扫描都很轻（读内存 / 读几本世界书），但世界书扫描是异步接口，并发调用时只扫描一次、大家共用 */
+        async 拉注入信息() {
+            if (共享._拉注入中) return 共享._拉注入中;
+            共享._拉注入中 = (async () => {
+                try {
+                    const [预设, 书] = await Promise.all([
+                        duQuJiuGuanYuSe(ctx.getContext).catch(() => []),
+                        saoMiaoJiuGuanShiJieShu().catch(() => []),
+                    ]);
+                    共享.注入信息 = {
+                        酒馆预设: Array.isArray(预设) ? 预设 : [],
+                        世界书: Array.isArray(书) ? 书 : [],
+                        更新时间: Date.now(),
+                    };
+                } catch {
+                    /* 读不到就保留旧数据 */
+                } finally {
+                    共享._拉注入中 = null;
+                }
+                return 共享.注入信息;
+            })();
+            return 共享._拉注入中;
+        },
+        /** 按当前两个智能体的配置，只上传被选中的预设 / 世界书（没选就不扫、不传） */
+        async 注入资料() {
+            const 配置们 = [共享.状态?.故事配置, 共享.状态?.总控配置];
+            const 需预设 = 配置们.some((c) => !!c?.提示词注入?.酒馆预设角色名);
+            const 要书 = new Set();
+            for (const c of 配置们) for (const 名 of c?.提示词注入?.世界书 || []) 要书.add(String(名));
+            if (!需预设 && !要书.size) return {};
+            await 共享.拉注入信息();
+            return {
+                酒馆预设: 需预设
+                    ? (共享.注入信息.酒馆预设 || []).map((p) => ({ name: p.name, content: p.content }))
+                    : [],
+                世界书: 要书.size ? (共享.注入信息.世界书 || []).filter((b) => 要书.has(b.name)) : [],
+            };
+        },
+        /** 点「停止」：通知服务端中止正在跑的模型调用 / 工具等待 / 总控循环 */
+        async 取消() {
+            try {
+                const r = await qingQiuChaJian('/agent2/cancel', { 存档: curKey() }, 'POST');
+                共享.toast?.(r?.已取消 ? '正在停止…' : '当前没有在运行的任务');
+                return r;
+            } catch (err) {
+                共享.toast?.('停止失败：' + (err?.message || err));
+                return null;
+            }
+        },
+        async 请求(lu, ti, fa = 'POST', 选) {
+            let 体 = ti;
+            if (体 && typeof 体 === 'object' && /^\/agent2\/(story|chat|run|continue)$/.test(lu)) {
+                体 = { ...体, 注入资料: await 共享.注入资料() };
+            }
+            return qingQiuChaJian(lu, 体, fa, 选);
+        },
         async 拉状态() {
+            const 号 = ++状态序号拉;
             const st = await qingQiuChaJian(`/agent2/state?存档=${encodeURIComponent(curKey())}`, undefined, 'GET');
             if (destroyed) return null;
+            if (号 < 状态序号拉) return 共享.状态; // 已经有一次更晚发出的状态返回了，这份旧快照丢掉
             共享.状态 = st;
             return st;
         },
@@ -234,6 +295,7 @@ export function mountZhiNengTi(container, ctx = {}) {
         } catch (err) {
             if (!destroyed) 共享.toast('读取智能体数据失败：' + (err?.message || err));
         }
+        await 共享.拉注入信息().catch(() => {});
         if (destroyed) return;
         共享.刷新界面();
     }
@@ -249,7 +311,7 @@ export function mountZhiNengTi(container, ctx = {}) {
         reload() {
             if (destroyed) return;
             viewKey = curKey();
-            拉方案()
+            Promise.all([拉方案(), 共享.拉注入信息()])
                 .then(() => {
                     if (!destroyed) 共享.刷新界面();
                 })

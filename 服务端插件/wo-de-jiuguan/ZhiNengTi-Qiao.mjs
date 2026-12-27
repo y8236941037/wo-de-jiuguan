@@ -45,23 +45,42 @@ export function quGongJu() {
 /**
  * 服务端调工具：压活儿 + 等浏览器交回结果。
  * 有浏览器正在长轮询就直接交给它，否则放进「待取」等下一次轮询。
- * @returns {Promise<string>} 工具结果文字（超时给一句提示）
+ * 取消信号（玩家点「停止」→ /agent2/cancel）触发时：立刻结束等待、撤回「待取」里的活儿。
+ * @param {string} 名
+ * @param {object} 参
+ * @param {number} 超时毫秒
+ * @param {AbortSignal|null} 取消信号
+ * @returns {Promise<string>} 工具结果文字（超时给一句提示；已取消给「（已取消）」）
  */
-export function zhiXingDaiLi(名, 参 = {}, 超时毫秒 = 5 * 60 * 1000) {
+export function zhiXingDaiLi(名, 参 = {}, 超时毫秒 = 5 * 60 * 1000, 取消信号 = null) {
     const q = 桥状态();
     const id = `tool_${++q.号}_${Date.now().toString(36)}`;
     return new Promise((resolve) => {
-        const 计时 = setTimeout(() => {
+        let 收尾 = false;
+        let 计时 = null;
+        const 清理 = () => {
+            clearTimeout(计时);
             q.等回.delete(id);
-            // 还没被取走的活儿也撤掉，免得之后有人轮询又捡起来白干
             const i = q.待取.findIndex((x) => x.id === id);
             if (i >= 0) q.待取.splice(i, 1);
-            resolve(`（工具 ${名} 执行超时：浏览器端的智能体面板没有响应。请确认酒馆页面开着，并打开过「智能体」面板）`);
-        }, 超时毫秒);
-        q.等回.set(id, (结果) => {
-            clearTimeout(计时);
+            取消信号?.removeEventListener?.('abort', 中止);
+        };
+        const 完成 = (结果) => {
+            if (收尾) return;
+            收尾 = true;
+            清理();
             resolve(String(结果 ?? ''));
-        });
+        };
+        const 中止 = () => 完成('（已取消）');
+        if (取消信号?.aborted) {
+            完成('（已取消）');
+            return;
+        }
+        计时 = setTimeout(() => {
+            完成(`（工具 ${名} 执行超时：浏览器端的智能体面板没有响应。请确认酒馆页面开着，并打开过「智能体」面板）`);
+        }, 超时毫秒);
+        q.等回.set(id, (结果) => 完成(结果));
+        取消信号?.addEventListener?.('abort', 中止, { once: true });
         const 活 = { id, 名, 参数: 参 || {} };
         const w = q.等活.shift();
         if (w) {

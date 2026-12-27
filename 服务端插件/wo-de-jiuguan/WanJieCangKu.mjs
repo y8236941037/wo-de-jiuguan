@@ -383,6 +383,7 @@ function moRenBiao() {
         唯一性: false,
         可复制性: true,
         来源: [],
+        标签: [],
         专属字符串: '',
         创建时间: 0,
         更新时间: 0,
@@ -457,6 +458,9 @@ function zhengLiTiaoMu(raw) {
         ? !唯一性
         : !(raw?.可复制性 === false || /^(否|不可复制|否$|false|0)$/i.test(String(raw?.可复制性 ?? '')));
     const 来源 = Array.isArray(raw?.来源) ? [...new Set(raw.来源.map((x) => qieZi(x, 200)).filter(Boolean))] : [];
+    // 标签（自定义世界书 / 玩家手填的「标签」字段）：字符串数组，或「、，,」分隔的字符串
+    const 标签源 = Array.isArray(raw?.标签) ? raw.标签 : String(raw?.标签 ?? '').split(/[、,，;；\n]+/);
+    const 标签 = [...new Set(标签源.map((x) => qieZi(x, 40)).filter(Boolean))];
     return {
         ...moRenBiao(),
         种类: zl,
@@ -473,6 +477,7 @@ function zhengLiTiaoMu(raw) {
         唯一性,
         可复制性: keFuZhi,
         来源,
+        标签,
         创建时间: Number(raw?.创建时间) || 0,
     };
 }
@@ -556,7 +561,7 @@ function shengChengDangAn(rec) {
         '',
         '## 标签',
         '',
-        rec.来源.length ? rec.来源.map((s) => `- ${s}`).join('\n') : '（无）',
+        [...(rec.标签 || []).map((s) => `- ${s}`), ...(rec.来源 || []).filter((s) => !(rec.标签 || []).includes(s)).map((s) => `- ${s}`)].join('\n') || '（无）',
         '',
     ].filter((x, i, a) => !(x === '' && a[i - 1] === ''));
     return line.join('\n');
@@ -1325,11 +1330,35 @@ export function cangKuBiaoJiYiXiaoShi(kuoZhan, payload = {}) {
     return cangKuTiQu(kuoZhan, r.rec.编号);
 }
 
+/**
+ * 把目录挪进仓库根的 `.回收/`（rmSync 被系统拦掉 / 文件被占用时的退路：rename 同一磁盘，几乎不会失败）。
+ * 用 `.回收` 而不是 `已消失`：`已消失/` 仍属于仓库数据、会被扫描成条目（挪进去会变重复），
+ * `.` 开头的目录扫描直接跳过，索引也不会把它当条目。
+ */
+function nuoJinHuiShou(gen, dir, qianZhui = '删') {
+    try {
+        const mu = path.join(gen, '.回收');
+        fs.mkdirSync(mu, { recursive: true });
+        const 时 = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        fs.renameSync(dir, path.join(mu, `${qianZhui}-${时}-${path.basename(dir)}`));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export function cangKuShanChu(kuoZhan, 编号) {
     const gen = cangKuLuJing(kuoZhan);
     const rec = saoSuoYouTiaoMu(gen).byId.get(jiaoYanBianHao(编号));
     if (!rec) return false;
-    fs.rmSync(rec._dir, { recursive: true, force: true });
+    const dir = rec._dir;
+    try {
+        fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+        /* 下面还有退路 */
+    }
+    // rmSync 被系统/沙箱拦掉是静默失败：目录还在就改名挪进 .回收/，保证「删掉」这件事真的生效
+    if (fs.existsSync(dir)) nuoJinHuiShou(gen, dir, '删');
     chongJianSuoYin(gen);
     return true;
 }

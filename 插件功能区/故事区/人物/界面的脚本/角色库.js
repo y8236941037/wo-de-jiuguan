@@ -33,6 +33,8 @@
  *   ctx.baoCunLeiBie?.(guShiMing, leiBie)     保存属性类别（可选，返回 Promise）
  *   ctx.loadCharacters?.('npc')                非玩家角色列表（可选，返回 Promise）
  *     返回: Array<{ name, desc?, avatar? }>
+ *   ctx.openJiaoSeShuXing?.()                  v0.20.0：玩家页人物卡上的「角色属性」入口点下去调它
+ *     （由 当前世界 → DangQianShiJie → ZhuTi.dakaiJiaoSeShuXing 注入；没注入时不显示这个入口）
  *   未提供扫描函数时，玩家页显示空状态并给出提示。
  */
 import { loadCss, xieZaiCss } from '../../../../插件本体/公共/脚本/YangShiJiaZai.js';
@@ -83,6 +85,7 @@ export function mountCharacterLibrary(container, ctx = {}) {
     let curLei = 0;           // 当前选中的类别下标（紧凑属性区）
     let guanLi = false;       // 是否展开「管理」编辑态
     let jianJieKai = false;   // 人物简介是否展开
+    let npcMap = new Map();   // 最近一次渲染的非玩家列表：下标 → { name, desc, avatar, 身份 }（入口按钮 data-open-npc-jssx=下标 用）
 
     container.innerHTML = `
         <div class="wdjg-cl">
@@ -128,6 +131,28 @@ export function mountCharacterLibrary(container, ctx = {}) {
 
     async function onClick(e) {
         if (destroyed) return;
+
+        // 打开「角色属性」面板（v0.20.0：入口从主面板卡片挪到玩家页人物卡上；非玩家页每个 NPC 也能开各自的册子）
+        if (e.target.closest('[data-open-jssx]')) {
+            if (!ctx.openJiaoSeShuXing) {
+                ctx.toast?.('角色属性面板还没准备好');
+                return;
+            }
+            const npcEl = e.target.closest('[data-open-npc-jssx]');
+            if (npcEl) {
+                const c = (npcMap.get(npcEl.getAttribute('data-open-npc-jssx')) || {});
+                ctx.openJiaoSeShuXing({
+                    类型: 'npc',
+                    名称: c.name || '未命名角色',
+                    头像: c.avatar || '',
+                    身份: c.身份 || '',
+                    简介: c.desc || '',
+                });
+                return;
+            }
+            ctx.openJiaoSeShuXing();
+            return;
+        }
 
         // 重新扫描玩家信息
         if (e.target.closest('[data-rescan-youxia]')) {
@@ -437,6 +462,19 @@ export function mountCharacterLibrary(container, ctx = {}) {
         const rescanBtn = ctx.saoMiaoYouXia
             ? '<button type="button" class="wdjg-cl-link wdjg-cl-link-rescan" data-rescan-youxia title="重新扫描玩家信息"><i class="fa-solid fa-rotate"></i> 重新扫描</button>'
             : '';
+        // v0.20.0：「角色属性」入口（主面板那张卡挪到这里）；回调没注入时不显示
+        const jssxBtn = ctx.openJiaoSeShuXing
+            ? '<button type="button" class="wdjg-cl-link wdjg-cl-link-jssx" data-open-jssx title="打开角色属性面板（人物卡 · 五维 · 状态 · 战绩）"><i class="fa-solid fa-book-open"></i> 角色属性 <span class="wdjg-cl-link-gt">›</span></button>'
+            : '';
+        const zuoBtns = [jssxBtn, desc ? `<button type="button" class="wdjg-cl-link" data-toggle-jianjie>${jianJieKai ? '收起简介' : '展开简介'}</button>` : '']
+            .filter(Boolean)
+            .join('');
+        const actHtml = zuoBtns || rescanBtn
+            ? `<div class="wdjg-cl-card-act${zuoBtns ? '' : ' is-end'}">
+                    ${zuoBtns ? `<span class="wdjg-cl-card-act-l">${zuoBtns}</span>` : ''}
+                    ${rescanBtn}
+                </div>`
+            : '';
         return `
             <div class="wdjg-cl-card" data-role="renwu-ka">
                 <div class="wdjg-cl-card-main">
@@ -455,10 +493,7 @@ export function mountCharacterLibrary(container, ctx = {}) {
                     </div>
                     <div class="wdjg-cl-yin" title="印" aria-hidden="true"></div>
                 </div>
-                ${desc ? `<div class="wdjg-cl-card-act">
-                    <button type="button" class="wdjg-cl-link" data-toggle-jianjie>${jianJieKai ? '收起简介' : '展开简介'}</button>
-                    ${rescanBtn}
-                </div>` : (rescanBtn ? `<div class="wdjg-cl-card-act is-end">${rescanBtn}</div>` : '')}
+                ${actHtml}
             </div>`;
     }
 
@@ -585,7 +620,7 @@ export function mountCharacterLibrary(container, ctx = {}) {
             <div class="wdjg-cl-list">
                 ${list
                     .map(
-                        (c) => `
+                        (c, i) => `
                     <div class="wdjg-cl-item">
                         <div class="wdjg-cl-avatar">
                             ${c.avatar ? `<img src="${esc(c.avatar)}" alt="" draggable="false">` : `<i class="${tab.icon}"></i>`}
@@ -594,10 +629,14 @@ export function mountCharacterLibrary(container, ctx = {}) {
                             <div class="wdjg-cl-name">${esc(c.name)}</div>
                             ${c.desc ? `<div class="wdjg-cl-desc">${esc(c.desc)}</div>` : ''}
                         </div>
+                        ${ctx.openJiaoSeShuXing
+                            ? `<button type="button" class="wdjg-cl-link wdjg-cl-link-jssx wdjg-cl-npc-jssx" data-open-jssx data-open-npc-jssx="${i}" title="打开「${esc(c.name)}」的角色属性面板"><i class="fa-solid fa-book-open"></i> 角色属性 <span class="wdjg-cl-link-gt">›</span></button>`
+                            : ''}
                     </div>`
                     )
                     .join('')}
             </div>`;
+        npcMap = new Map(list.map((c, i) => [String(i), c]));
     }
 
     initPlayer();

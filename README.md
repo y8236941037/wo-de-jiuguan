@@ -6,6 +6,65 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0050 · v0.21.1 非玩家 NPC 也能打开各自的「角色属性」面板（角色库 → 非玩家，每张NPC卡一个入口）
+
+- **入口**：角色库「非玩家」签页每张 NPC 卡右侧加「角色属性 ›」（`.wdjg-cl-link-jssx.wdjg-cl-npc-jssx`，`data-open-jssx data-open-npc-jssx="<下标>"`），点开的是**该 NPC 自己**的线装书属性册；和玩家页人物卡上的按钮同一套样式。回调未注入时不渲染。
+- **角色库**：`renderNPC()` 渲染后把列表缓存到 `npcMap`（下标 → `{ name, desc, avatar, 身份 }`）；`onClick` 里点 NPC 的入口 → `ctx.openJiaoSeShuXing({ 类型:'npc', 名称, 头像, 身份, 简介 })`，玩家入口仍 `ctx.openJiaoSeShuXing()`。
+- **角色属性面板**（`JiaoSeShuXing.js`，`open(ren)` 接口）：
+  - 数据按角色分开存：玩家 = `jiaoSeShuXing[存档]`（原样），非玩家 = `jiaoSeShuXing[存档].NPC[名称]`（同一份 `{ 姓名, 身份, 所属, 编号, 头像, 页[] }` 结构，新增 `duNpcShuJu()`；旧存档没有 `NPC` 字段时自动补空对象）。
+  - 非玩家默认姓名 / 头像 / 身份来自身份卡（`moRenNpc(ren)`），不拿玩家 persona 兜底；左页人物卡显示该 NPC。
+  - 右页标题仍是「角色属性」，标题旁多一枚墨红小签「非玩家 · <名字>」（`.wdjg-jssx-who`，常规宽度也显示，存档小字让位；`@container jssx (max-width:699px)` 里收窄）；`guiShuWenZi()` 写「非玩家 · 名字 · 存档名」。
+  - 导出 `{ reload, destroy, open }`：`open(x)` 切对象并回第一页、关掉浮层 / 背包册；`reload()` 保持当前对象（换存档时跟着换）。
+- **ZhuTi.js**：`dakaiJiaoSeShuXing(ren)` 支持传 NPC 对象（已挂载则 `reload()` 后 `open({ ren })`；首挂则挂载后 `open({ ren })`）；玩家进入仍 `dakaiJiaoSeShuXing()`。`loadCharacters('npc')` 每项多带 `身份`（`title · subtitle`）。
+- **样式**：`JiaoSeShuXing.css` 加 `.wdjg-jssx-who`；顺手修了原有 `@container jssx (min-width:700px)` 段少一个闭合 `}` 的问题（该段原来把后面的 `.wdjg-jssx-pager` 等规则吞进容器查询里，现在已正确闭合）。
+- **验证**：`node --check` 三个改动脚本全过；CSS 括号成对；`BanBenTongBu.mjs --check` 通过；已同步到实装目录（`public/scripts/extensions/third-party/wo-de-jiuguan`），待用户在酒馆点验。
+- **版本**：`0.21.0 → 0.21.1`（`BanBenTongBu.mjs 0.21.1`，patch）。
+
+### 0049 · v0.21.0 当前世界·「提示词」签页（预设指令 · 语言 API 接入 · 开局状态对话）· 自定义世界书（物品 ⇄ 规则文件夹双向同步）· 动态提示词注入
+
+- **当前世界第 4 签页「提示词」**：`DangQianShiJie.js` 的 `QIAN_YE` 加 `{ id:'tishi', label:'提示词' }`（图标暂借世界书摊开书），外层签页 `.wdjg-dqsj-tabs` 改 4 列；`switchTo('提示词') → 'tishi'`；`zhuangZai()` 新分支挂 `mountTiShi`（新文件 `主面板/当前世界/框架/脚本/TiShi.js` + `外观/TiShi.css`，前缀 `wdjg-dqsj-ts-`）。
+- **预设指令**：按存档存 `settings.ziDing.yuShe[存档jian]`，「保存指令」写盘；作为 sent 的世界预设，权重高于内置开局协议。
+- **语言 API 接入口**：卡片内单选「沿用酒馆预设 API（`generateRaw`）」/「在 API 库单独分配（`/agent/chat` 库 `yuyan` + 方案下拉）」，方案来自 `APIDangAn.saoTiaoMu(KU_YU_YAN)`；「刷新」重扫，「API 库」调 `ctx.openApiLib()` 打开语言 API 库（`YuYanAPIKu.js`，操作后 dispatch `wdjg-api-changed`，面板自动重读）。设置存 `settings.ziDing.apiMoShi / fangAn`。
+- **对话区**：发送后先拼「世界信息」（当前角色卡 name/description/world、最近 6 条聊天、`/savedata/state` 的玩家背包 / NPC / 玩家属性、`/ziDing/list` 已有条目、酒馆世界书名称+条目数）+ 玩家信息（`name1` + persona 简介，替换 `{{user}}/{{char}}/<user>/<bot>`）+ 预设指令 + `KAI_JU_XIE_YI` 协议（要求模型输出 `<开局状态>` 块内 `<玩家>/<人物>/<物品>` 字段）+ 本存档历史会话；停止 / 重新开始（`AbortController`）；Ctrl/Cmd+Enter 发送；失败时把输入放回输入框并显示错误。会话存服务端 `开局状态/会话.json`（`/ziDing/history`）。
+- **开局状态预览 + 写入**：助手回复（或含 `<开局状态>` 的人工消息）下挂 `yuLanKaiJu` 预览（玩家 / 人物 / 物品 列表 + 数量）与「写入开局状态」按钮 → `POST /ziDing/apply { 存档参数, 文本, 来源世界, 写当前世界:true }` → 写玩家 / 人物 / 物品三类自定义世界书条目（物品带 `同步仓库:true` 写万界仓库规则文件夹）+ 刷新 `当前世界.json`（玩家属性 / 玩家简介 / 玩家背包 / NPC 物品）+ `开局状态/玩家.json`，toast「开局状态已写入：人物 N 条、物品 N 件、玩家 X」，并 `#wdjg-ziding-changed` 通知世界书 / 角色库刷新。
+- **服务端 `ZiDingShiJieShu.mjs`**（新文件，~1220 行）：目录 `主面板/当前世界/自定义世界书/<物品|人物|其他>/<安全id>.json` + `索引.md` + `.冲突备份/`；字段解析 `duKaiJuZiDuan` 同时认 `<名>值<名>` / `<名>值</名>` 与「字段名：值」，字段别名表 `KAI_JU_BIE_MING`（名字/姓名→名称、职业→身份、描述/介绍→简介、种类→分类、材料→材料构成、品评→评价、来源→来源世界、所属/归属/持有者→谁）；`jieXiKaiJu` 解析玩家 / 人物 / 物品（物品缺省 `谁:'玩家'`），`yingYongKaiJu` 保留物品数量。`index.mjs` 注册 11 条路由：`GET /ziDing/list | get | hits | history | init`，`POST /ziDing/hits | save | delete | sync | history | apply`（`/ziDing/hits` 同时收 POST JSON——聊天文本可能很长，放 URL 会撞酒馆/Node 的「请求头过大 431」，前端与实测统一走 POST）。
+- **双向同步**：自定义物品条目保存时同步写万界仓库 `<物品>/…/<名称>_<编号>/物品档案.md`（规则文件夹）；`POST /ziDing/sync` 扫描仓库文件指纹（md/yj）回写条目（`{ 更新, 冲突, 新建, 检查 }`，双向都改则冲突备份到 `.冲突备份/`）。编辑浮层「与规则文件夹同步」按钮同一入口。
+- **自定义世界书（世界书签页）**：`世界书.js` 内层签页显示（`.wdjg-dqsj-main .wdjg-sjs-tabs { display:flex }`），「自定义世界书」顶部 `ziDingBarHtml` 工具条「新建条目 / 与规则文件夹同步」，条目由 `ZiDingZhuRu.js` 的 `saoMiaoZiDingBooks()` 经 `ctx.loadZiDingBooks` 提供（`_ziDing:true` 标记），右侧 `.wdjg-sjs-zdact` 类别徽章 +「编辑 / 删除」（开关在编辑浮层内）；`DangQianShiJie.js` 传 `ziDing: { 编辑, 新建, 删除, 同步 }`。编辑浮层 `ZiDingBianJi.js`（`.wdjg-zd-bj-*`）：类别 / 名称 / 别称 / 标签 / 身份 / 简介 / 物品区（分类 / 重量 / 来源世界 / 属性 / 材料构成 / 评价 / 效果 / 专属字符串）/ 正文 + 侧栏「动态提示词」开关、最近条数、上限、最近命中、「与规则文件夹同步」。
+- **动态提示词注入（`公共/字符串规则/脚本/ZiDingZhuRu.js`）**：`anZhuangZiDingZhuRu(getContext, getSettings)` 在 `ZhuRuKou.js` 启动时挂事件（`MESSAGE_RECEIVED/EDITED/SWIPED/SENT/CHAT_CHANGED/DELETED`，防抖 120ms、最短间隔 260ms、挂载失败 500ms 重试 20 次）；取最近 `最近条数` 条聊天文本 → `POST /ziDing/hits { 文本, 上限 }`（名称 / 别称 / 专属字符串开头标签命中）→ `setExtensionPrompt('wo-de-jiuguan-ziding-sjs', 文字, 0, 0, false, 0)`；文本+上限不变则跳过；设置 `settings.ziDing = { 启用, 最近条数, 上限, 上次命中 }`。面板接口 `ZI_DING_LEI_BIE / saoMiaoZiDingBooks / ziDingLieBiao / ziDingBaoCun / ziDingShanChu / ziDingTongBu`。
+- **链路**：`ZhuTi.dakaiDangQianShiJie` 的 ctx 新增 `getSettings / persist / openApiLib / onSynced`；`Zhu-ChuangKou.js` 当前世界 `desc: '角色库 · 世界书 · 物品 · 提示词'`。
+- **验证**：改动脚本 `node --check` 全过；`JiuGuanZiJian.mjs --check` 历史灰名单 5 文件 44 处不变、违规 0；单元测试 `.workbuddy/tmp/unit-ziding.mjs`（save 物品→万界仓库 md→改 md→sync 回写→hits 命中→人物/其他→apply 文本→当前世界.json / 玩家.json / history 存取 / delete）全部通过；真实酒馆 8000 端口实测（`real-ziding.mjs`）：当前世界 4 签页、提示词签页三张卡渲染（预设指令 / API 模式 radio + 方案下拉 / 对话区 + 发送·停止·重置）、世界书内层签页 flex 显示、自定义世界书工具条「新建条目 / 与规则文件夹同步」、编辑浮层新建物品「试炼·青锋剑」保存（落盘 `自定义世界书/物品/…json` + 万界仓库文件夹，编辑回填、同步、删除）、聊天提到条目名后 `ctx.extensionPrompts` 出现注入文字、浏览器错误 0。
+- **收尾修补（实测暴露的问题，全部已修）**：
+  - **431 请求头过大**：`GET /ziDing/hits?文本=<聊天文本>` 在长文本（含换行 yaml）时被 Node 拒为 431 → 前端 `ZiDingZhuRu.js` 改 `POST /ziDing/hits { 文本, 上限 }`，服务端 `/hits` GET/POST 都收（GET 留给短文本调试），`index.mjs` 注册 `router.post('/ziDing/hits', …)`。
+  - **`duan()` 正则只取到第一行**：`(?=^##\s|$)` 在 `m` 模式下 `$` 匹配行尾，导致「专属字符串」段只拿到 ```` ```text ````、解析回 `"text"` → 改 `(?=^##\s|\n\n##|$(?![\s\S]))`；围栏正则锚定行首尾 `^```(?:text)?[ \t]*\n([\s\S]*?)\n```[ \t]*$`，并去掉结尾 `</名称>`（条目只存开头标签）。
+  - **标签字段贯通**：`WanJieCangKu.mjs` 的 `moRenBiao()` / `zhengLiTiaoMu` 加 `标签: []`（接受数组或「、，,」分隔串），`shengChengDangAn` 的 `## 标签` 先列 `rec.标签` 再列 `rec.来源` 去重；`jieXiDangAnMd` 读回时过滤掉写入方来源「自定义世界书」，避免标签被冲成来源名。
+  - **分类变了没搬文件夹**：`baoCunZiDing` 里原本比较 `仓库.地址 !== 仓库前`（拿地址比编号），永远不会成立 → 改为比 `tiao.地址`，并在搬家后按**旧地址**删旧文件夹（`shanCangKuTiaoMu(kuoZhan, '', 旧地址)`；不能按编号查，仓库已按编号把记录指到新位置，按编号会删掉刚写的新文件夹）。
+  - **保存后紧跟 sync 被误判「两条都改了」**：保存完补记 `tiao.仓库同步时间 = Date.now()`，否则 `更新时间 > 仓库同步时间` 会把同一次界面保存判成冲突。
+  - **`fs.cpSync` 段错误**：本机 Node v22.23.4 对中文长路径 + 符号链接的真实仓库文件夹做 `cpSync` 会 segfault（`exit 139`，无异常抛出）→ `shanGuiZeWenJianJia` 的备份改手写递归 `fuZhiMuLu`（逐级 `mkdirSync` + `copyFileSync`），删除前的 `.冲突备份/删-<时间>-<文件夹名>` 稳定生成。
+  - **单测 `ENOENT`**：根因是上面「分类变了没搬文件夹」+ 单测自己持有旧 `mdPath`，一并修好（单测现在会断言新分类目录存在、旧目录已清、md 内容跟着改）。
+- **版本**：`0.20.0 → 0.21.0`（`BanBenTongBu.mjs minor`；随后并行会话把版本推到 `0.21.1`，本轮以 `0.21.1` 收尾）。
+
+### 0048 · v0.20.0 「角色属性」入口挪位：主面板卡片删掉，改由「当前世界 → 角色库 → 玩家」人物卡打开
+
+- **主面板**：`SECTIONS` 里 `{ id: 'jssx', title: '角色属性' }` 卡片删除（原在「当前世界」与「万界背包」之间），点击分支与 `ZhuTi.js` 传给 `mountMainView` 的 `openJiaoSeShuXing` 一并去掉；`NuanSeZhiZhi.css` 里所有 `[data-section="jssx"]` 规则（横卡摆位 / `角色属性.png` 插画 / 并入 wanjie·agent 的选择器项）清掉，主面板剩 7 张卡。
+- **新入口**：角色库「玩家」签页人物卡底部操作条左侧加「角色属性 ›」（`data-open-jssx`，墨红粗字 + 书本图标，悬停淡红底、› 右移）；和「展开简介」同组，右侧仍是「重新扫描」。回调没注入时（例如单独 mock 挂载角色库）这个入口不显示。
+- **链路**：`ZhuTi.dakaiDangQianShiJie` 把 `openJiaoSeShuXing: dakaiJiaoSeShuXing` 注入当前世界 ctx → `DangQianShiJie.zhuangZai` 透传给 `mountCharacterLibrary` → 点击调 `ctx.openJiaoSeShuXing()` → 原来的 `dakaiJiaoSeShuXing`（懒加载 `#wdjg-view-jssx`，已挂载则 `reload()`）→ `showView('jssx')`。面板本体 `JiaoSeShuXing.js` 未改。
+- **样式**：`角色库.css` 新增 `.wdjg-cl-card-act-l`（左侧链接组，可折行）/ `.wdjg-cl-link-jssx`（入口强调）/ `.wdjg-cl-link-rescan { margin-left: auto }`；`@container wdjgcl (max-width:470px)` 里操作条右侧留白收到 34px、链接间距收紧。`角色库.js` 人物卡操作条改为按「有无简介 / 有无扫描 / 有无回调」组合输出（`is-end` 只在只剩「重新扫描」时用）。
+- **验证**：`node --check` 四个改动脚本全过；`BanBenTongBu.mjs --check` 通过；未在真实酒馆实测（点击链路按代码核对，建议在酒馆里点一下人物卡上的「角色属性」确认）。
+- **版本**：`0.19.0 → 0.20.0`（`BanBenTongBu.mjs 0.20.0`；`ZhuRuKou.js` 里原本已是 0.20.0，这次以 manifest 为准统一）。
+
+### 0047 · v0.19.0 智能体：可停止 · 真正接入酒馆预设/世界书 · 执行玩法工具 · 插件预设世界书 · 只读任务小卡 · 反馈模板
+
+- **运行中可取消**：新增 `POST /agent2/cancel`（服务端按存档维护 `AbortController`；`/story /chat /run /continue` 同一存档同时只跑一个，其余返回 409「智能体正在运行中」）。`duiHua` 的 `signal` 一路透传到模型 `fetch`（中止即抛「已取消」）；`zhiXingDaiLi(名,参,超时,signal)` 被中止时立刻返回「（已取消）」并撤回 `待取` 里还没被浏览器取走的活儿；`跑总控` 的模型调用前后 / 每条工具调用前后都检查 `signal.aborted`，中止时任务留「进行中」、记日志「已停止」，之后仍可「继续」续跑。故事 / 总控两个签页在忙时显示「停止」按钮（`共享.取消()` → `/agent2/cancel`），取消后提示「已停止」；`/state` 多返回 `运行中`。
+- **提前注入真正接酒馆**（不再是占位文件）：面板打开 / 每次运行前由浏览器用既有公开工具扫描 `duQuJiuGuanYuSe(getContext)`（酒馆聊天补全预设）与 `saoMiaoJiuGuanShiJieShu()`（当前在用世界书），随请求体 `注入资料` 传给服务端缓存（也可 `POST /agent2/inject`），`拼系统提示` 按所选名称注入：酒馆预设取对应条目正文；世界书取该书的**启用条目**；没有时才退回 `提示词/{酒馆预设,世界书}/<名>.md` 后备文件。配置里选择项来自服务端 `/state` 的在线名单（`提示词状态` 多返 `酒馆预设在线 / 世界书在线`）。
+- **「角色卡」改成「故事 NPC」**（角色卡是酒馆功能，多作故事集；我们的角色是故事里设计的 NPC）：配置字段 `提示词注入.角色卡` → `提示词注入.NPC`；`提示词/角色卡/` → `提示词/NPC/`；`load_NPC` 读 当前世界.NPC（名称 / 随身物品 / 属性）+ 世界图鉴「角色」同名片（简介 / 补充）+ `提示词/NPC/<名>.md` 手写补充；下拉可选名单来自 `/state` 的 `提示词.NPC`（当前世界 NPC + 图鉴角色 + 手写文件）。旧导出 `load_角色卡` 保留别名兼容。
+- **执行玩法工具（新增 5 个，工具总数 8 → 13）**：`读当前世界`、`给物品`（给 玩家 或某 NPC，写入当前世界背包；图鉴没有该物品时同步写一条图鉴，**建对应物品文件夹**）、`改属性`（玩家 / NPC 属性名→值）、`解锁`、`设标记`。服务端新增 `POST /tujian/world/save`（`CangKuCunDang.xieCunDangQianShiJie` + `zhengLiDangQianShiJie` 规范玩家背包 / NPC / 属性 / 标记 / 解锁并落盘 `当前世界.json`，顺手补 `数据信息.json` 同步时间）；`/tujian/world` 与写接口统一用 `dingWeiDangQianShiJie` 定位文件夹（`文件夹 > 名称 > 存档`，并把 `<安全名>-<hash8>` 形式的存档标识还原成 `<聊天名>数据信息`）；面板读 `/tujian/world` 时补传 `名称`（CangKuJieXian / JiaoSeShuXing）。
+- **插件预设世界书**：新目录 `插件本体/主面板/智能体/预设世界书/<物品名>/条款.md`（一个物品一个文件夹；附示例 `回春丹/条款.md` 与 `说明.md`）。服务端 `读预设世界书 / 扫描预设世界书` + `GET /agent2/preset-books?存档&名称&已读=`：已读物品 = 聊天里 `<物品>` 标记解析出的名称 + 当前世界玩家背包 / NPC 物品 + 图鉴物品；读到才 `已激活`。新模块 `插件本体/公共/字符串规则/脚本/YuSheShiJieShu.js`：`anZhuangYuSheShiJieShu` 启动挂事件（收到/发送/编辑/换候选/切聊天）→ 重算 → 把**已激活**的条款经 `setExtensionPrompt('wo-de-jiuguan-yushe-sjs', …)` 注入聊天上下文（未读到不注入）。世界书面板「自定义世界书」签页顶部新增「插件预设世界书」区：每条显示 已激活 / 未读到物品，可展开看条款；`ZhuTi.js` 与 `DangQianShiJie.js` 两个挂载点都传 `loadYuSheShu`。
+- **故事回复下挂只读任务小卡**：`/story` 新建任务后把 `任务号` 写到这次故事回复的助手消息上（`标记故事任务号`）；故事签页渲染助手消息时挂 `.wdjg-znt-mc` 只读小卡（任务号 / 状态 / 完成进度 / 每条任务的类型·动作·对象 / 说明 / 结果；随忙时轮询实时刷新）；归档后的旧任务显示一行摘要卡。只在故事签页展示，操作仍在总控签页。
+- **「反馈用模板」开关**：故事配置新增 `反馈用模板`（默认关）；打开后 `故事反馈` 跳过那次模型调用，直接用模板回传，省一次调用 / token。设置抽屉故事签页多一个勾选框。
+- **旧版 `zhiNengTiDuiHua` 对话**：拍板「替换」——入口启动时检测并删除该设置键（`qingLiJiuDuiHua`），不迁移、不再读取。
+- **验证**：`node --check` 全过；`JiuGuanZiJian.mjs --check` 灰色 5 文件 44 处、违规 0；单元测试 `test-shuang.mjs` 19 项、`test-qiao.mjs`（含取消等待）/ `test-index-routes.mjs`（14 条 `/agent2/*` 路由 + 新路由）全过；真实酒馆（8000 端口）点验见下。
+- **版本**：`0.18.0 → 0.19.0`（`BanBenTongBu.mjs minor`）。
+
 ### 0046 · v0.18.0 提示词面板：「世界简介」预设（最高优先级 · 每份存档只第一次生效）
 
 - **起因**：用户要一个「提示词面板区域」，里面放插件自己的第一个提示词预设——只有第一次玩的时候起效，要求 AI 在第一次回复时先输出用 `<世界简介>…</世界简介>` 包裹的世界简介，再写故事正文；插件按标记从聊天里提取。**世界书照旧读取**（用户确认：读酒馆世界书最方便，是工具使用、不涉及侵权）。

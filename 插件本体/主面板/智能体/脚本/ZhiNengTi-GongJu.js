@@ -5,7 +5,7 @@
  * 工具都在插件自己的数据范围里转（图鉴、意见本、生图、读源码），不发外部请求、不碰密钥。
  *
  * 导出：
- *   GONG_JU_MIAO_SHU    给模型看的 tools 数组（OpenAI 格式）
+ *   GONG_JU_MIAO_SHU    给模型看的 tools 数组（OpenAI 格式；13 个工具：图鉴/意见本/方案/生图/源码 + 执行玩法 5 个）
  *   zhangBenMiaoShu     每个工具的中文名与图标（面板上显示「调用了 xx」用）
  *   zhiXingGongJu(名称, 参数, ctx)  执行一个工具，异常转成文字喂回模型（别让智能体崩）
  *
@@ -26,6 +26,11 @@ export const zhangBenMiaoShu = {
     列方案: { 名: '列方案', 图标: 'fa-solid fa-key', 说明: '列出方案库里的 API 方案（不显示密钥）' },
     生图: { 名: '生图', 图标: 'fa-solid fa-image', 说明: '用绘图 API 方案生成图片' },
     找源码: { 名: '找源码', 图标: 'fa-solid fa-magnifying-glass', 说明: '在插件源码里搜关键词' },
+    读当前世界: { 名: '读当前世界', 图标: 'fa-solid fa-earth-asia', 说明: '读当前存档的玩家背包、NPC、属性、标记、解锁' },
+    给物品: { 名: '给物品', 图标: 'fa-solid fa-gift', 说明: '给玩家或 NPC 一件物品（写入当前世界；图鉴里没有就建一个物品文件夹）' },
+    改属性: { 名: '改属性', 图标: 'fa-solid fa-sliders', 说明: '改玩家或 NPC 的一项属性' },
+    解锁: { 名: '解锁', 图标: 'fa-solid fa-unlock', 说明: '在当前世界记一条已解锁内容' },
+    设标记: { 名: '设标记', 图标: 'fa-solid fa-flag', 说明: '在当前世界设一个剧情标记' },
 };
 
 const ZONG_LEI_KE = ['物品', '角色', '技能'];
@@ -148,6 +153,140 @@ async function zhaoYuanMa({ 关键词 = '', 路径 = '' } = {}, ctx) {
     return hits.length ? hits.join('\n') : `（没有找到「${关键词}」）`;
 }
 
+/* ---------------- 执行玩法：写当前世界（玩家背包 / 属性 / 解锁 / 标记） ---------------- */
+
+function 规范世界(w) {
+    const j = w && typeof w === 'object' ? w : {};
+    const 对象 = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    return {
+        玩家背包: Array.isArray(j.玩家背包) ? j.玩家背包.map((x) => ({ ...x })) : [],
+        NPC: Array.isArray(j.NPC) ? j.NPC.map((n) => ({ ...n, 物品: Array.isArray(n?.物品) ? n.物品.map((x) => ({ ...x })) : [] })) : [],
+        属性: { ...对象(j.属性) },
+        标记: { ...对象(j.标记) },
+        解锁: Array.isArray(j.解锁) ? [...j.解锁] : [],
+    };
+}
+
+/** 读当前世界（带当前存档） */
+async function duShiJie(ctx) {
+    const cun = DANG_QIAN_CUN(ctx);
+    if (!cun) throw new Error(CUN_DANG_TISHI);
+    const q = `存档=${encodeURIComponent(cun.jian)}&名称=${encodeURIComponent(cun.ming)}`;
+    const r = await qingQiuChaJian(`/tujian/world?${q}`, undefined, 'GET');
+    return { cun, 世界: 规范世界(r?.当前世界) };
+}
+
+/** 写回当前世界（服务端会校验并落盘 当前世界.json） */
+async function cunShiJie(cun, 世界) {
+    return qingQiuChaJian('/tujian/world/save', { 存档: cun.jian, 名称: cun.ming, 当前世界: 世界 }, 'POST');
+}
+
+async function duDangQianShiJie(_a, ctx) {
+    const { 世界 } = await duShiJie(ctx);
+    const 行 = [];
+    const 物 = (x) => `${x.名称}${x.数量 !== undefined ? `×${x.数量}` : ''}${x.分类 ? `（${x.分类}）` : ''}${x.简介 ? `：${String(x.简介).replace(/\s+/g, ' ').slice(0, 60)}` : ''}`;
+    行.push(`玩家背包（${世界.玩家背包.length} 件）：${世界.玩家背包.length ? '' : '空'}`);
+    for (const x of 世界.玩家背包) 行.push(`- ${物(x)}`);
+    行.push(`NPC（${世界.NPC.length} 位）：${世界.NPC.length ? '' : '空'}`);
+    for (const n of 世界.NPC) 行.push(`- ${n.名称}${n.物品?.length ? `：${n.物品.map(物).join('、')}` : '（没有物品）'}`);
+    行.push(`属性：${JSON.stringify(世界.属性 || {})}`);
+    行.push(`标记：${JSON.stringify(世界.标记 || {})}`);
+    行.push(`解锁：${世界.解锁?.length ? 世界.解锁.join('、') : '（无）'}`);
+    return 行.join('\n');
+}
+
+async function geiWuPin({ 目标 = '玩家', 名称 = '', 数量 = 1, 分类 = '', 简介 = '' } = {}, ctx) {
+    const ming = String(名称 || '').trim();
+    if (!ming) return cuoWen('名称不能为空');
+    const 数 = Math.max(1, Math.floor(Number(数量) || 1));
+    const { cun, 世界 } = await duShiJie(ctx);
+    const 新物品 = { 名称: ming, 数量: 数, 分类: String(分类 || ''), 简介: String(简介 || '') };
+    const 合入 = (列表) => {
+        const hit = 列表.find((x) => x && x.名称 === ming);
+        if (hit) {
+            const 旧 = Number(hit.数量) || 0;
+            hit.数量 = 旧 + 数;
+            if (新物品.分类 && !hit.分类) hit.分类 = 新物品.分类;
+            if (新物品.简介 && !hit.简介) hit.简介 = 新物品.简介;
+            return `原有 ${旧} → ${hit.数量}`;
+        }
+        列表.push(新物品);
+        return '新增';
+    };
+    let 情况 = '';
+    const 目标名 = String(目标 || '玩家').trim() || '玩家';
+    if (目标名 === '玩家') {
+        情况 = `玩家背包 ${合入(世界.玩家背包)}`;
+    } else {
+        const npc = 世界.NPC.find((n) => n.名称 === 目标名);
+        if (!npc) return cuoWen(`当前世界没有 NPC「${目标名}」（现有：${世界.NPC.map((n) => n.名称).join('、') || '无'}）`);
+        if (!Array.isArray(npc.物品)) npc.物品 = [];
+        情况 = `${npc.名称} 的物品 ${合入(npc.物品)}`;
+    }
+    await cunShiJie(cun, 世界);
+    // 「给工具物品建立对应的文件夹」：图鉴里还没有这件物品 → 写一条，图鉴会为物品建独立文件夹
+    let 图鉴说明 = '';
+    try {
+        const 列 = await qingQiuChaJian(`/tujian/list?存档=${encodeURIComponent(cun.jian)}&种类=物品`, undefined, 'GET');
+        const 已有 = (列?.条目 || []).some((x) => x.名称 === ming);
+        if (!已有) {
+            await qingQiuChaJian(
+                '/tujian/save',
+                { 存档: cun.jian, 条目: [{ 种类: '物品', 名称: ming, 分类: 新物品.分类, 内容: 新物品.简介, 来源: ['智能体'], 数量: 数 }] },
+                'POST'
+            );
+            图鉴说明 = `；图鉴新建了「${ming}」物品文件夹`;
+        }
+    } catch {
+        /* 图鉴写不进去不影响背包 */
+    }
+    return `已给 ${目标名} 物品「${ming}」×${数}（${情况}）${图鉴说明}。`;
+}
+
+async function gaiShuXing({ 目标 = '玩家', 名 = '', 值 = '' } = {}, ctx) {
+    const 键 = String(名 || '').trim();
+    if (!键) return cuoWen('属性名不能为空');
+    const 值文 = 值 === undefined || 值 === null ? '' : String(值);
+    const { cun, 世界 } = await duShiJie(ctx);
+    const 目标名 = String(目标 || '玩家').trim() || '玩家';
+    if (目标名 === '玩家') {
+        世界.属性 = { ...世界.属性, [键]: 值文 };
+    } else {
+        const npc = 世界.NPC.find((n) => n.名称 === 目标名);
+        if (!npc) return cuoWen(`当前世界没有 NPC「${目标名}」（现有：${世界.NPC.map((n) => n.名称).join('、') || '无'}）`);
+        npc.属性 = { ...(npc.属性 && typeof npc.属性 === 'object' ? npc.属性 : {}), [键]: 值文 };
+    }
+    await cunShiJie(cun, 世界);
+    return `已把 ${目标名} 的属性「${键}」设为「${值文}」。`;
+}
+
+async function jieSuo({ 名称 = '', 对象 = '', 内容 = '' } = {}, ctx) {
+    const 项 = String(名称 || 对象 || 内容 || '').trim();
+    if (!项) return cuoWen('要解锁的内容不能为空');
+    const { cun, 世界 } = await duShiJie(ctx);
+    if (世界.解锁.includes(项)) return `「${项}」之前已经解锁过了。`;
+    世界.解锁.push(项);
+    await cunShiJie(cun, 世界);
+    return `已解锁「${项}」。`;
+}
+
+async function sheBiaoJi({ 名 = '', 值 = true } = {}, ctx) {
+    const 键 = String(名 || '').trim();
+    if (!键) return cuoWen('标记名不能为空');
+    let 净值 = 值;
+    if (typeof 值 === 'string') {
+        const t = 值.trim();
+        if (t === 'true') 净值 = true;
+        else if (t === 'false') 净值 = false;
+        else if (/^-?\d+(\.\d+)?$/.test(t)) 净值 = Number(t);
+        else 净值 = t;
+    }
+    const { cun, 世界 } = await duShiJie(ctx);
+    世界.标记 = { ...世界.标记, [键]: 净值 };
+    await cunShiJie(cun, 世界);
+    return `已设标记「${键}」= ${JSON.stringify(净值)}。`;
+}
+
 const XING = {
     读图鉴: duTuJian,
     写图鉴: xieTuJian,
@@ -157,6 +296,11 @@ const XING = {
     列方案: lieFangAn,
     生图: shengTu,
     找源码: zhaoYuanMa,
+    读当前世界: duDangQianShiJie,
+    给物品: geiWuPin,
+    改属性: gaiShuXing,
+    解锁: jieSuo,
+    设标记: sheBiaoJi,
 };
 
 /** 给模型看的工具说明书（OpenAI function 格式） */
@@ -255,6 +399,75 @@ export const GONG_JU_MIAO_SHU = [
             name: '找源码',
             description: '在插件源码里按关键词搜索，返回命中的文件和行（只搜已登记的少量核心文件）',
             parameters: { type: 'object', properties: { 关键词: { type: 'string' }, 路径: { type: 'string', description: '限定前缀，可空' } }, required: ['关键词'] },
+        },
+    },
+    {
+        type: 'function',
+        function: {
+            name: '读当前世界',
+            description: '读取当前存档的「当前世界」：玩家背包、NPC 与他们的随身物品、玩家属性、剧情标记、已解锁内容。「执行玩法」类任务动手前先用它确认现状',
+            parameters: { type: 'object', properties: {} },
+        },
+    },
+    {
+        type: 'function',
+        function: {
+            name: '给物品',
+            description: '执行玩法：给玩家（目标=玩家）或某个 NPC（目标=NPC 名称）一件物品，写入当前世界背包；图鉴里还没有这件物品时会顺便在图鉴新建物品文件夹',
+            parameters: {
+                type: 'object',
+                properties: {
+                    目标: { type: 'string', description: '玩家 或 NPC 的名称，默认 玩家' },
+                    名称: { type: 'string', description: '物品名称' },
+                    数量: { type: 'integer', description: '数量，默认 1' },
+                    分类: { type: 'string', description: '分类，可空' },
+                    简介: { type: 'string', description: '物品简介，可空' },
+                },
+                required: ['名称'],
+            },
+        },
+    },
+    {
+        type: 'function',
+        function: {
+            name: '改属性',
+            description: '执行玩法：改玩家（目标=玩家）或某个 NPC 的一项属性（属性名 → 值）',
+            parameters: {
+                type: 'object',
+                properties: {
+                    目标: { type: 'string', description: '玩家 或 NPC 的名称，默认 玩家' },
+                    名: { type: 'string', description: '属性名，如 修为 / 生命 / 好感' },
+                    值: { type: 'string', description: '新值（写成文字/数字）' },
+                },
+                required: ['名', '值'],
+            },
+        },
+    },
+    {
+        type: 'function',
+        function: {
+            name: '解锁',
+            description: '执行玩法：在当前世界记一条已解锁内容（如 某地图 / 某技能 / 某剧情线）',
+            parameters: {
+                type: 'object',
+                properties: { 名称: { type: 'string', description: '解锁内容名称' } },
+                required: ['名称'],
+            },
+        },
+    },
+    {
+        type: 'function',
+        function: {
+            name: '设标记',
+            description: '执行玩法：在当前世界设一个剧情标记（标记名 → true/false/文字/数字）',
+            parameters: {
+                type: 'object',
+                properties: {
+                    名: { type: 'string', description: '标记名' },
+                    值: { type: 'string', description: '标记值，如 true / false / 已完成；默认 true' },
+                },
+                required: ['名'],
+            },
         },
     },
 ];

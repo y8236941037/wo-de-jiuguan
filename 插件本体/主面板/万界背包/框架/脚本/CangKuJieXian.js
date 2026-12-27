@@ -83,7 +83,7 @@ export async function baoCunDangQian(getContext) {
     }
     // 当前世界快照：/tujian/world 读的就是 当前世界.json（/savedata/sync 写进来的那份）
     try {
-        const w = await qingQiuChaJian(`/tujian/world?存档=${encodeURIComponent(cun.jian)}`, undefined, 'GET');
+        const w = await qingQiuChaJian(`/tujian/world?存档=${encodeURIComponent(cun.jian)}&名称=${encodeURIComponent(cun.ming)}`, undefined, 'GET');
         if (w?.当前世界) 当前世界 = w.当前世界;
     } catch {
         /* 没有就按空 */

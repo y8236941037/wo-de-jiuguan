@@ -72,7 +72,7 @@
 /* ---------- 外层签页：三段并列的纸面分段签（角色库 / 世界书 / 物品），选中墨红印章 ---------- */
 .wdjg-dqsj-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     padding: 4px;
     flex: 0 0 auto;
@@ -144,12 +144,12 @@
     gap: 8px;
 }
 
-/* 世界书签页：内层「酒馆加载的世界书 / 自定义世界书」只有真有自定义数据源时才显示；默认只留酒馆加载的世界书 */
+/* 世界书签页：内层「酒馆加载的世界书 / 自定义世界书」两个数据源（v0.20.0 起自定义世界书有真数据了，内层签页显示出来） */
 .wdjg-dqsj-main .wdjg-sjs-tabs {
-    display: none;
+    display: flex;
 }
 
-/* 内层小签页（玩家 / 非玩家）做成素净的细线小签：透明底、细下划线，跟外层墨红分段签分出层次，不抢戏 */
+/* 内层签页（玩家 / 非玩家）做成素净的细线小签：透明底、细下划线，跟外层墨红分段签分出层次，不抢戏 */
 .wdjg-dqsj-main .wdjg-cl-tabs {
     gap: 14px;
     padding: 0 4px;

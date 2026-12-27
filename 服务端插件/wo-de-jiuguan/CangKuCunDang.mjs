@@ -250,6 +250,124 @@ function xieCunDang(cunMu, d) {
     );
 }
 
+/**
+ * 定位「当前世界.json」：读写两边用的文件夹名要一致。
+ * 候选顺序：文件夹（<名称>数据信息）> 名称 > 存档（存档标识 jian）；优先返回已存在的那一个。
+ * （旧代码有的地方只传 存档，有的地方传 名称 → 这里统一兼容，不再各读各的文件夹）
+ */
+export function dingWeiDangQianShiJie(kuoZhan, xinXi = {}) {
+    const 候选 = [];
+    if (xinXi?.文件夹) 候选.push({ 文件夹: xinXi.文件夹 });
+    if (xinXi?.名称) 候选.push({ 名称: xinXi.名称 });
+    // 存档标识 = <聊天名安全化>-<hash8> → 能推回真实的存档文件夹（<聊天名>数据信息）
+    const 存 = String(xinXi?.存档 || '').trim();
+    if (存) {
+        const m = 存.match(/^(.*)-[0-9a-f]{8}$/i);
+        if (m && m[1]) 候选.push({ 名称: m[1] });
+        候选.push({ 存档: 存 });
+    }
+    if (!候选.length) return { 路径: '', 存在: false };
+    let 首 = '';
+    for (const x of 候选) {
+        const p = cunDangQianShiJieLu(kuoZhan, x);
+        if (!首) 首 = p;
+        if (fs.existsSync(p)) return { 路径: p, 存在: true };
+    }
+    return { 路径: 首, 存在: false };
+}
+
+function shiPuTongDuiXiang(v) {
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+}
+
+function zhengLiWuPin(x) {
+    if (typeof x === 'string') {
+        const ming = x.trim();
+        return ming ? { 名称: ming, 数量: 1, 分类: '', 简介: '' } : null;
+    }
+    if (!x || typeof x !== 'object') return null;
+    const ming = String(x.名称 ?? x.名字 ?? '').trim();
+    if (!ming) return null;
+    let out;
+    try {
+        out = JSON.parse(JSON.stringify(x));
+    } catch {
+        out = {};
+    }
+    out.名称 = ming;
+    out.数量 = Math.max(0, Math.floor(Number(x.数量 ?? 1) || 0));
+    out.分类 = String(x.分类 ?? '');
+    out.简介 = String(x.简介 ?? x.描述 ?? '');
+    return out;
+}
+
+function zhengLiNPC(x) {
+    if (!x || typeof x !== 'object') return null;
+    let out;
+    try {
+        out = JSON.parse(JSON.stringify(x));
+    } catch {
+        out = {};
+    }
+    const ming = String(x.名称 ?? x.名字 ?? '').trim();
+    if (!ming) return null;
+    out.名称 = ming;
+    out.物品 = (Array.isArray(x.物品) ? x.物品 : []).map(zhengLiWuPin).filter(Boolean);
+    if (x.属性 !== undefined) out.属性 = shiPuTongDuiXiang(x.属性);
+    return out;
+}
+
+/** 规范化「当前世界」：玩家背包 / NPC / 属性 / 标记 / 解锁（未知字段保留，脏数据清掉） */
+export function zhengLiDangQianShiJie(原) {
+    const j = 原 && typeof 原 === 'object' && !Array.isArray(原) ? 原 : {};
+    let 净;
+    try {
+        净 = JSON.parse(JSON.stringify(j));
+    } catch {
+        净 = {};
+    }
+    净.玩家背包 = (Array.isArray(j.玩家背包) ? j.玩家背包 : []).map(zhengLiWuPin).filter(Boolean);
+    净.NPC = (Array.isArray(j.NPC) ? j.NPC : []).map(zhengLiNPC).filter(Boolean);
+    净.属性 = shiPuTongDuiXiang(j.属性);
+    净.标记 = shiPuTongDuiXiang(j.标记);
+    净.解锁 = [...new Set((Array.isArray(j.解锁) ? j.解锁 : []).map((x) => String(x ?? '').trim()).filter(Boolean))];
+    return 净;
+}
+
+/** 写「当前世界.json」（工具 / 面板写回当前世界：玩家背包、NPC、属性、标记、解锁） */
+export function xieCunDangQianShiJie(kuoZhan, xinXi = {}, 当前世界 = {}) {
+    const { 路径, 存在 } = dingWeiDangQianShiJie(kuoZhan, xinXi);
+    if (!路径) throw new CunDangCuo(400, '没有存档信息，无法写入当前世界');
+    const 净 = zhengLiDangQianShiJie(当前世界);
+    xieJson(路径, 净);
+    const mu = path.dirname(路径);
+    const metaFile = path.join(mu, '数据信息.json');
+    const 旧 = duJson(metaFile, {}) || {};
+    const cunMu = cunDangMuLu(kuoZhan, xinXi);
+    xieJson(metaFile, {
+        存档: 旧.存档 || cunMu.存档,
+        文件夹: 旧.文件夹 || cunMu.文件夹,
+        名称: 旧.名称 || xinXi.名称 || '',
+        同步时间: Date.now(),
+    });
+    const md = path.join(mu, '数据信息.md');
+    if (!fs.existsSync(md)) {
+        xieFile(
+            md,
+            [
+                `# 数据信息：${旧.名称 || xinXi.名称 || cunMu.存档}`,
+                '',
+                `- 聊天存档：${旧.存档 || cunMu.存档}`,
+                `- 存档文件夹：${旧.文件夹 || cunMu.文件夹}`,
+                `- 同步时间：${shiJianWenZi(Date.now())}`,
+                '- 内容：当前世界.json（玩家/NPC 背包）、世界图鉴.json（图鉴快照）',
+                '',
+            ].join('\n')
+        );
+    }
+    return { 文件夹: 旧.文件夹 || cunMu.文件夹, 存档: 旧.存档 || cunMu.存档, 当前世界: 净, 新建: !存在 };
+}
+
 export function cunDangShanChu(kuoZhan, xinXi = {}) {
     const cunMu = cunDangMuLu(kuoZhan, xinXi);
     if (!fs.existsSync(cunMu.mu)) return { yiShan: false };

@@ -30,12 +30,14 @@
  *   GET  /tujian/list?存档=…&种类=物品          → { ok, 种类, 条目:[…], 总数 }
  *   POST /tujian/save   { 存档, 条目:[…] }     → { ok, 新增, 更新, 未变 }     一次最多 200 条
  *   POST /tujian/delete { 存档, 种类, id }     → { ok, yiShan }
+ *   GET  /tujian/world?存档=…&名称?=…          → { ok, 当前世界:{ 玩家背包, NPC, 属性, 标记, 解锁 } }
+ *   POST /tujian/world/save { 存档, 名称?, 当前世界 } → { ok, 已存, 当前世界 }（工具写回当前世界）
  *   「物品」面板的接口在 WuPin.mjs（/items/*），同样读写这份数据。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { qingXiWenJianMing } from './GongJu.mjs';
-import { cunDangQianShiJieLu } from './CangKuCunDang.mjs';
+import { cunDangQianShiJieLu, dingWeiDangQianShiJie, xieCunDangQianShiJie } from './CangKuCunDang.mjs';
 
 /** 图鉴数据目录（相对扩展目录） */
 export const TU_JIAN_LU = ['插件功能区', '故事区', '图鉴', '框架', '数据'];
@@ -647,9 +649,30 @@ export function chuLiTuJian({ fangFa = 'GET', lu = '/', canShu = {}, shuJu = {},
             return okTi(tuJianBaoCun(lj, Array.isArray(shuJu?.条目) ? shuJu.条目 : []));
         }
         if (luJing === '/world' && fang === 'GET') {
-            // 当前世界 panel 读存档快照（/savedata/sync 写进来的 当前世界.json；路径统一走 CangKuCunDang.cunDangQianShiJieLu）
-            const wenJian = cunDangQianShiJieLu(kuoZhan, { 存档: cunDang });
-            return okTi({ 存档: cunDang, 当前世界: duJson(wenJian, null) || { 玩家背包: [], NPC: [], 属性: {} } });
+            // 当前世界 panel 读存档快照（/savedata/sync 写进来的 当前世界.json）
+            // 文件夹名统一走 CangKuCunDang：按 文件夹 > 名称 > 存档 找已存在的那份（兼容旧调用只传 存档）
+            void cunDangQianShiJieLu;
+            const 定位 = dingWeiDangQianShiJie(kuoZhan, {
+                文件夹: canShu?.文件夹,
+                名称: canShu?.名称,
+                存档: cunDang,
+            });
+            const 当前 = duJson(定位.路径, null);
+            return okTi({
+                存档: cunDang,
+                文件夹: path.basename(path.dirname(定位.路径)),
+                有存档: 定位.存在,
+                当前世界: 当前 || { 玩家背包: [], NPC: [], 属性: {}, 标记: {}, 解锁: [] },
+            });
+        }
+        if (luJing === '/world/save' && fang === 'POST') {
+            // 写回当前世界（智能体「执行玩法」工具：给物品 / 改属性 / 解锁 / 设标记）
+            const 结果 = xieCunDangQianShiJie(
+                kuoZhan,
+                { 文件夹: shuJu?.文件夹, 名称: shuJu?.名称, 存档: cunDang },
+                shuJu?.当前世界
+            );
+            return okTi({ 已存: true, ...结果 });
         }
         if (luJing === '/vanish' && fang === 'POST') {
             const zl = jiaoYanZhongLei(shuJu?.种类);

@@ -21,6 +21,11 @@
  *   提示词（v0.18.0 起）：
  *     · 字符串规则提示词（ZiFuGuiZe.anZhuangZiFuTiShi）：文首的「世界简介」预设 + 字符串规则
  *     · 世界简介预设（TiShiYuShe.anZhuangTiShiYuShe）：每份存档只注入一次；收到消息后自动提取
+ *   插件预设世界书（v0.19.0 起）：
+ *     · YuSheShiJieShu.anZhuangYuSheShiJieShu：按物品规则激活条款，只把已读到物品的条款注入聊天上下文
+ *   自定义世界书动态提示词（v0.20.0 起）：
+ *     · ZiDingZhuRu.anZhuangZiDingZhuRu：聊天里提到自定义世界书里的物品 / 人物 / 其他条目时，把该条资料注入聊天上下文
+ *   旧版设置 zhiNengTiDuiHua（v0.19.0 起）：直接丢弃，由双智能体的服务端会话替换
  *
  *   关闭主窗口 = 退出：子面板、主窗口、全局监听、面板样式全部清掉，只留顶栏按钮；
  *   下次再点按钮重新启动。
@@ -32,11 +37,13 @@ import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 import { anZhuangJianCe } from './公共/开发者监测/脚本/ChuanRuJianCe.js';
 import { anZhuangZiFuTiShi } from './公共/字符串规则/脚本/ZiFuGuiZe.js';
 import { anZhuangTiShiYuShe } from './公共/字符串规则/脚本/TiShiYuShe.js';
+import { anZhuangYuSheShiJieShu } from './公共/字符串规则/脚本/YuSheShiJieShu.js';
+import { anZhuangZiDingZhuRu } from './公共/字符串规则/脚本/ZiDingZhuRu.js';
 import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚本/TuJianZiDong.js';
 import { anZhuangCangKuTongBu } from './主面板/万界背包/框架/脚本/CangKuTongBu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.18.0';
+const VERSION = '0.21.1';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
@@ -56,6 +63,14 @@ function getSettings() {
     if (s.rememberRect === undefined) s.rememberRect = true;
     if (s.autoUpdate === undefined) s.autoUpdate = true;
     return s;
+}
+
+/** 旧版设置里的 zhiNengTiDuiHua 对话：直接丢弃（替换为双智能体的服务端会话），不再迁移/读取 */
+function qingLiJiuDuiHua() {
+    const s = getSettings();
+    if (!Object.prototype.hasOwnProperty.call(s, 'zhiNengTiDuiHua')) return false;
+    delete s.zhiNengTiDuiHua;
+    return true;
 }
 
 function persist() {
@@ -115,6 +130,15 @@ jQuery(async () => {
 
     // 提示词预设「世界简介」（v0.18.0）：收到 / 编辑 / 重roll 消息后自动提取 <世界简介>…</世界简介>，每份存档只触发一次
     anZhuangTiShiYuShe(getContext, getSettings);
+
+    // 插件预设世界书（v0.19.0）：按物品规则激活条款，只把已读到物品的条款注入聊天上下文
+    anZhuangYuSheShiJieShu(getContext);
+
+    // 自定义世界书动态提示词（v0.20.0）：聊天里提到条目名称 / 别称 / 专属字符串时，把条目资料注入聊天上下文
+    anZhuangZiDingZhuRu(getContext, getSettings);
+
+    // 旧版设置 zhiNengTiDuiHua 对话：替换，直接丢弃
+    qingLiJiuDuiHua();
 
     // 世界图鉴：挂上聊天事件，之后自动识别并归档（只挂事件，启动时不做网络请求）
     anZhuangTuJian(getContext, getSettings);

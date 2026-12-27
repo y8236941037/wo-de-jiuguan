@@ -83,7 +83,9 @@ export async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST', xuanXiang) 
             ...(xuanXiang || {}),
         });
     } catch (err) {
-        if (xuanXiang?.signal?.aborted) throw new Error('已停止');
+        // 主动中止（用户点「停止」/ 超时）时保留原始中止信号，让调用方能认出「已取消」
+        const ming = String(err?.name || '');
+        if (xuanXiang?.signal?.aborted || ming === 'AbortError' || /abort|cancel/i.test(ming)) throw err;
         throw new Error('连不上酒馆服务，请确认酒馆还在运行');
     }
     let data = null;

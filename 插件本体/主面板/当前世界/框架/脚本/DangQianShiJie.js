@@ -2,13 +2,15 @@
  * DangQianShiJie.js — 「当前世界」面板（位置：插件本体/主面板/当前世界/框架/脚本/）
  * 样式：../外观/DangQianShiJie.css    素材：../../素材/（背景-当前世界.jpg、图标-当前世界.png、图标-意见本.png）
  *
- * 主面板「当前世界」卡片打开（v0.11.0 起）。一个面板，三个签页 + 一个页脚链接：
+ * 主面板「当前世界」卡片打开（v0.11.0 起）。一个面板，四个签页 + 一个页脚链接（v0.20.0 起加「提示词」）：
  *   · 角色库 — 玩家（线装书对页同风格的人物卡 + 紧凑的玩家属性）/ 非玩家（当前聊天的角色或群成员）
  *              挂 插件功能区/故事区/人物/界面的脚本/角色库.js 的 mountCharacterLibrary
- *   · 世界书 — 当前存档在用的世界书，查看与开关条目
+ *   · 世界书 — 内层两个签页：「酒馆加载的世界书」「自定义世界书」（自定义世界书条目 + 插件预设世界书）
  *              挂 插件功能区/故事区/世界书/界面框架/世界书.js 的 mountWorldBook
  *   · 物品   — 物品面板（按种类分签页：「点心 / 日用品 / 武器 / 药剂 …」是物品册，不是背包）
  *              挂 插件功能区/故事区/物品/脚本/WuPin.js 的 mountItemPanel
+ *   · 提示词 — （v0.20.0）当前世界预设指令 + 语言 API 接入（沿用酒馆预设 / 独立 API 方案）+ 开局状态对话 + 写入开局状态
+ *              挂 当前世界/框架/脚本/TiShi.js 的 mountTiShi
  *   · 意见本 — 卡片页脚链接「意见本 · 建议与问题」打开（原「万界背包 · 意见本」）；按存档存、可提交
  * 注（v0.16.0）：原「我的背包」签页已移走 —— 「背包」（玩家 / NPC 的个人背包）放进「角色属性」面板右页页脚的方钮里，
  *    不跟角色库 / 世界书 / 物品这些签页排在一起；物品签页顶部原来的「⬅ 玩家背包」链接按钮也一并去掉。
@@ -21,11 +23,19 @@
  *   ctx.youXia                      角色库接口（saoMiaoYouXia / saoMiaoLeiBie / quGuShiMing / quLeiBie / baoCunLeiBie / loadCharacters）
  *   ctx.loadJiuGuanBooks?()         世界书接口（saoMiaoJiuGuanShiJieShu：当前存档在用的世界书）
  *   ctx.wuPin                       物品面板接口（api / toast）
+ *   ctx.getSettings? / persist?     插件设置读写（提示词签页存预设指令 / API 选择 / 动态注入开关）
+ *   ctx.openApiLib?(tab)            打开 API 方案库（提示词签页「API 库」按钮）
+ *   ctx.onSynced?(结果)             写入开局状态成功后的回调（通知主面板刷新）
+ *   ctx.openJiaoSeShuXing?()        角色属性面板（v0.20.0）：角色库玩家页人物卡上的入口用
  *   ctx.openedWith?                 'opinion'：一打开就进意见本（智能体面板跳转用）
  */
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
 import { huoQuDangQianCunDang } from '../../../../公共/脚本/CunDang.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
+import { saoMiaoYuSheShiJieShu } from '../../../../公共/字符串规则/脚本/YuSheShiJieShu.js';
+import { saoMiaoZiDingBooks, ziDingShanChu, ziDingTongBu } from '../../../../公共/字符串规则/脚本/ZiDingZhuRu.js';
+import { mountTiShi } from './TiShi.js';
+import { kaiZiDingBianJi } from './ZiDingBianJi.js';
 import { mountCharacterLibrary } from '../../../../../插件功能区/故事区/人物/界面的脚本/角色库.js';
 import { mountWorldBook } from '../../../../../插件功能区/故事区/世界书/界面框架/世界书.js';
 import { mountItemPanel } from '../../../../../插件功能区/故事区/物品/脚本/WuPin.js';
@@ -36,11 +46,13 @@ const SU_CAI = (name) => new URL('../../素材/' + name, import.meta.url).href;
 const SU_CAI_RENWU = (name) => new URL('../../../../../插件功能区/故事区/人物/素材/' + name, import.meta.url).href;
 const SU_CAI_WUPIN = (name) => new URL('../../../../../插件功能区/故事区/物品/素材/' + name, import.meta.url).href;
 
-/** 外层签页：角色库 / 世界书 / 物品（三段并列）；opinion 不在签页上（页脚链接进入） */
+/** 外层签页：角色库 / 世界书 / 物品 / 提示词（四段并列）；opinion 不在签页上（页脚链接进入） */
 const QIAN_YE = [
     { id: 'jsk', label: '角色库', 图标: SU_CAI_RENWU('图标-群侠.png') },
     { id: 'sjs', label: '世界书', 图标: new URL('../../../../../插件功能区/故事区/世界书/素材/图标-摊开书.png', import.meta.url).href },
     { id: 'wp', label: '物品', 图标: SU_CAI_WUPIN('图标-行囊.png') },
+    // v0.20.0：第 4 签页「提示词」—— 当前世界预设指令 + 语言 API 接入 + 开局状态对话
+    { id: 'tishi', label: '提示词', 图标: new URL('../../../../../插件功能区/故事区/世界书/素材/图标-摊开书.png', import.meta.url).href },
 ];
 
 function esc(text) {
@@ -94,6 +106,7 @@ export function mountDangQianShiJie(container, ctx = {}) {
     let rolePanel = null; // 角色库（人物/界面的脚本/角色库.js）
     let bookPanel = null; // 世界书（世界书/界面框架/世界书.js）
     let itemPanel = null; // 物品（物品/脚本/WuPin.js）
+    let tiShiPanel = null; // 提示词（当前世界/框架/脚本/TiShi.js，v0.20.0）
 
     /** 卸掉已挂的子面板（切签页 / 进意见本 / 销毁时都要清，不留残余） */
     function xiaoHuiZi() {
@@ -103,6 +116,8 @@ export function mountDangQianShiJie(container, ctx = {}) {
         bookPanel = null;
         itemPanel?.destroy?.();
         itemPanel = null;
+        tiShiPanel?.destroy?.();
+        tiShiPanel = null;
     }
 
     /** 已挂的子面板跟着换存档（不重建 DOM） */
@@ -110,6 +125,7 @@ export function mountDangQianShiJie(container, ctx = {}) {
         if (rolePanel) rolePanel.reload?.();
         else if (bookPanel) bookPanel.reload?.();
         else if (itemPanel) itemPanel.reload?.();
+        else if (tiShiPanel) tiShiPanel.reload?.();
     }
 
     function zhuangZai() {
@@ -119,12 +135,45 @@ export function mountDangQianShiJie(container, ctx = {}) {
             rolePanel = mountCharacterLibrary(mainEl, {
                 toast,
                 ...(ctx.youXia || {}),
+                // v0.20.0：玩家页人物卡上的「角色属性」入口 → 打开角色属性面板
+                openJiaoSeShuXing: ctx.openJiaoSeShuXing,
             });
         } else if (active === 'sjs') {
-            // 世界书：读当前存档在用的世界书（酒馆加载的世界书），自定义世界书没有数据源时显示空态
+            // 世界书：读当前存档在用的世界书（酒馆加载的世界书）+ 自定义世界书（自定义世界书条目 + 插件预设世界书）
             bookPanel = mountWorldBook(mainEl, {
                 toast,
                 loadJiuGuanBooks: ctx.loadJiuGuanBooks,
+                loadYuSheShu: () => saoMiaoYuSheShiJieShu(ctx.getContext),
+                loadZiDingBooks: () => saoMiaoZiDingBooks(),
+                ziDing: {
+                    编辑: (条目) => kaiZiDingBianJi(子面板Ctx(), 条目, { onSaved: 刷新世界书, onDeleted: 刷新世界书, onSynced: 刷新世界书 }),
+                    新建: () => kaiZiDingBianJi(子面板Ctx(), null, { onSaved: 刷新世界书, onDeleted: 刷新世界书, onSynced: 刷新世界书 }),
+                    删除: async (id) => {
+                        const 是物品条目 = /^物品_/.test(String(id || ''));
+                        const 问 = 是物品条目
+                            ? '删除这张自定义世界书物品条目？\n（会连万界仓库里的规则文件夹一起删掉；删除前旧文件夹会备份到「自定义世界书/.冲突备份/」，误删可从那里找回）'
+                            : '删除这张自定义世界书条目？';
+                        if (!globalThis.confirm?.(问)) return;
+                        try {
+                            const r = await ziDingShanChu(id);
+                            toast(r?.删仓库?.删除了 ? '已删除条目（连规则文件夹，已备份）' : '已删除条目');
+                            刷新世界书();
+                        } catch (err) {
+                            toast('删除失败：' + (err?.message || err));
+                        }
+                    },
+                    同步: async () => {
+                        try {
+                            const r = await ziDingTongBu();
+                            const 更 = r.更新 || [];
+                            const 冲 = r.冲突 || [];
+                            toast(`同步完成：更新 ${更.length} 条${冲.length ? `，冲突 ${冲.length} 条（以文件夹为准，旧条目已备份）` : ''}`);
+                            刷新世界书();
+                        } catch (err) {
+                            toast('同步失败：' + (err?.message || err));
+                        }
+                    },
+                },
             });
         } else if (active === 'wp') {
             // 物品：物品册（按种类分签页），不是背包；「背包」入口在角色属性面板的页脚
@@ -132,6 +181,37 @@ export function mountDangQianShiJie(container, ctx = {}) {
                 ...(ctx.wuPin || {}),
                 toast,
             });
+        } else if (active === 'tishi') {
+            // 提示词（v0.20.0）：当前世界预设指令 + 语言 API 接入 + 开局状态对话
+            tiShiPanel = mountTiShi(mainEl, {
+                toast,
+                getContext: ctx.getContext,
+                getSettings: ctx.getSettings,
+                persist: ctx.persist,
+                openApiLib: ctx.openApiLib,
+                loadJiuGuanBooks: ctx.loadJiuGuanBooks,
+                onSynced: (r) => {
+                    ctx.onSynced?.(r);
+                    // 世界书签页若挂着就重扫一遍
+                    bookPanel?.reload?.();
+                    rolePanel?.reload?.();
+                },
+            });
+        }
+    }
+
+    /** 给自定义世界书编辑浮层用的小 ctx */
+    function 子面板Ctx() {
+        return { toast, getContext: ctx.getContext, getSettings: ctx.getSettings, persist: ctx.persist };
+    }
+
+    /** 世界书签页挂着就重扫（自定义世界书条目变了之后） */
+    function 刷新世界书() {
+        bookPanel?.reload?.();
+        try {
+            globalThis.dispatchEvent(new CustomEvent('wdjg-ziding-changed'));
+        } catch {
+            /* 忽略 */
         }
     }
 
@@ -321,7 +401,7 @@ export function mountDangQianShiJie(container, ctx = {}) {
      */
     function switchTo(id) {
         if (destroyed) return;
-        const map = { 角色库: 'jsk', 世界书: 'sjs', 物品: 'wp', 意见本: 'opinion', player: 'jsk' };
+        const map = { 角色库: 'jsk', 世界书: 'sjs', 物品: 'wp', 提示词: 'tishi', 意见本: 'opinion', player: 'jsk' };
         const key = map[id] || id;
         if (key === 'opinion') return openOpinion(true);
         if (!QIAN_YE.some((z) => z.id === key) || active === key) return;

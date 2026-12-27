@@ -22,6 +22,7 @@ export function 挂载总控签页(el, 共享) {
             <button type="button" class="wdjg-btn" data-act="sidiao" title="清空总控的对话上下文（任务记录不受影响）">清空对话</button>
             <span class="wdjg-znt-spacer"></span>
             <span class="wdjg-znt-badge" data-role="moShi" title="点「设置」可切换方案 / 模式 / 最大步数">模式：—</span>
+            <button type="button" class="wdjg-btn wdjg-znt-stop" data-act="stop" hidden title="停止正在运行的总控（中止模型调用与工具执行）"><i class="fa-solid fa-stop"></i> 停止</button>
             <button type="button" class="wdjg-btn" data-act="shuaxin" title="重新读取任务进度与日志">刷新</button>
         </div>
         <div class="wdjg-znt-drawer" data-role="drawer" hidden></div>
@@ -46,6 +47,7 @@ export function 挂载总控签页(el, 共享) {
     const drawerEl = el.querySelector('[data-role="drawer"]');
     const moShiEl = el.querySelector('[data-role="moShi"]');
     const sendBtn = el.querySelector('[data-act="send"]');
+    const stopBtn = el.querySelector('[data-act="stop"]');
 
     let 抽屉开 = false;
     let 草稿 = '';
@@ -229,7 +231,10 @@ export function 挂载总控签页(el, 共享) {
                 return r;
             }
         } catch (err) {
-            if (!销毁了) 共享.toast('出错了：' + (err?.message || err));
+            if (!销毁了) {
+                const 文错 = String(err?.message || err);
+                共享.toast(/已取消|已停止|停止/.test(文错) ? '已停止' : '出错了：' + 文错);
+            }
             return null;
         } finally {
             if (轮询提示) clearInterval(轮询提示);
@@ -251,7 +256,10 @@ export function 挂载总控签页(el, 共享) {
         const r = await 跑动作('总控智能体在干活…', () =>
             共享.请求('/agent2/chat', { 存档: 共享.存档(), 存档名: 共享.存档名(), 玩家说: 文 })
         );
-        if (r && !销毁了 && r.状态 === '进行中') {
+        if (r && !销毁了 && r.已停止) {
+            本地 = [{ 角色: '提示', 内容: '已停止。没做完的任务还留着，可以点「继续」续跑。' }];
+            渲染聊天();
+        } else if (r && !销毁了 && r.状态 === '进行中') {
             本地 = [{ 角色: '提示', 内容: '任务还没做完（到步数上限），可以点「继续」续跑。' }];
             渲染聊天();
         }
@@ -300,7 +308,10 @@ export function 挂载总控签页(el, 共享) {
                 if (!任务) return 共享.toast('当前没有任务可续跑');
                 if (任务.状态 !== '进行中') return 共享.toast(`当前任务是「${任务.状态}」，不需要续跑`);
                 const r = await 跑动作('总控在续跑…', () => 共享.请求('/agent2/continue', { 存档: 取存(), 存档名: 共享.存档名() }));
-                if (r && !销毁了) 共享.toast(`续跑结束：${r.状态 === '完成' ? '任务完成' : r.状态 === '进行中' ? '还没做完，可再点「继续」' : String(r.状态 || '')}`);
+                if (r && !销毁了) {
+                    if (r.已停止) 共享.toast('已停止（没做完的任务可再点「继续」）');
+                    else 共享.toast(`续跑结束：${r.状态 === '完成' ? '任务完成' : r.状态 === '进行中' ? '还没做完，可再点「继续」' : String(r.状态 || '')}`);
+                }
                 return;
             }
             case 'shan': {
@@ -330,6 +341,12 @@ export function 挂载总控签页(el, 共享) {
                 }
                 return;
             }
+            case 'stop':
+                if (!共享.忙着()) return;
+                设提示('正在停止…');
+                stopBtn.disabled = true;
+                await 共享.取消();
+                return;
             case 'shuaxin': {
                 try {
                     await 共享.拉状态();
@@ -387,7 +404,10 @@ export function 挂载总控签页(el, 共享) {
         },
         同步忙() {
             if (销毁了) return;
-            sendBtn.disabled = 共享.忙着();
+            const 忙 = 共享.忙着();
+            sendBtn.disabled = 忙;
+            stopBtn.hidden = !忙;
+            stopBtn.disabled = false;
         },
         销毁() {
             销毁了 = true;

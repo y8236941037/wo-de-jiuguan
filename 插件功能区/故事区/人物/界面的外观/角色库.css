@@ -186,6 +186,13 @@
     text-overflow: ellipsis;
 }
 
+/* v0.20.0：非玩家列表每张卡右侧多一个「角色属性 ›」入口（点开该 NPC 的属性册）。
+   卡片被网格缩到 200px 宽时：给按钮固定不缩、贴顶，名字 / 简介文字区让位可截断 */
+.wdjg-cl-npc-jssx {
+    flex: 0 0 auto;
+    align-self: flex-start;
+}
+
 /* ---------- 玩家页（v0.16.0：线装书对页同风格人物卡 + 紧凑属性区） ---------- */
 
 .wdjg-cl-player {
@@ -406,6 +413,51 @@
 
 .wdjg-cl-link i {
     font-size: 10.5px;
+}
+
+/* v0.20.0：人物卡操作条左侧一组链接（角色属性 / 展开简介），右侧「重新扫描」 */
+.wdjg-cl-card-act-l {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-width: 0;
+}
+
+/* 「角色属性」入口：比普通文字链接更醒目（墨红字 + 细下划虚线，像扉页上指路的书签） */
+.wdjg-cl-link-jssx {
+    color: #9a3b26;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    padding: 1px 4px 1px 2px;
+    border-radius: 3px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.wdjg-cl-link-jssx i {
+    font-size: 11px;
+}
+
+.wdjg-cl-link-jssx .wdjg-cl-link-gt {
+    font-family: "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 14px;
+    line-height: 1;
+    margin-left: -1px;
+    transition: transform 0.15s ease;
+}
+
+.wdjg-cl-link-jssx:hover {
+    color: #7d2c1b;
+    background: rgba(154, 59, 38, 0.1);
+    text-decoration: none;
+}
+
+.wdjg-cl-link-jssx:hover .wdjg-cl-link-gt {
+    transform: translateX(2px);
+}
+
+.wdjg-cl-link-rescan {
+    margin-left: auto;
 }
 
 /* ---------- 玩家属性：紧凑两栏（左类别签 / 右条目格） ---------- */
@@ -896,6 +948,15 @@
         bottom: 4px;
         width: 26px;
         height: 26px;
+    }
+
+    /* v0.20.0：操作条多了一个「角色属性」入口，窄容器里允许折行，别把字挤掉 */
+    .wdjg-cl-card-act {
+        padding-right: 34px;
+    }
+
+    .wdjg-cl-card-act-l {
+        gap: 0 8px;
     }
 
     .wdjg-cl-sx-tabs {
