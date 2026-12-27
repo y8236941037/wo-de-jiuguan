@@ -433,14 +433,14 @@
     container: wuwei / inline-size; /* 字号按行宽 cqw 缩放，碑身比例不变形 */
 }
 
-/* 竖碑：切件做底图（113:360 长条墨碑），字分上下两截叠在碑面上 —— 名在上三分之一，数值在其下，像参考图 */
+/* 竖碑：切件做底图（262:900 暖墨色长条纸碑，非黑块），字分上下两截叠在碑面上 —— 名在上三分之一，数值在其下，像参考图 */
 .wdjg-jssx-bei {
     position: relative;
     width: 100%;
-    aspect-ratio: 113 / 360;
+    aspect-ratio: 262 / 900;
     background: var(--jssx-bei, none) center / 100% 100% no-repeat;
-    color: #ebdfc4;
-    text-shadow: 0 1px 2px rgba(14, 8, 2, 0.55);
+    color: #3b2a1a;
+    text-shadow: 0 1px 0 rgba(255, 247, 230, 0.3);
 }
 
 .wdjg-jssx-bei-zi {
@@ -480,13 +480,13 @@
 }
 
 .wdjg-jssx-bei-zhi.kong {
-    color: rgba(235, 223, 196, 0.42);
+    color: rgba(59, 42, 26, 0.38);
     font-weight: 400;
 }
 
-/* 自定义维度（属性类别不是五维时）：同样的墨碑，但更矮 */
+/* 自定义维度（属性类别不是五维时）：同一条纸碑，但更矮 */
 .wdjg-jssx-bei.wdjg-jssx-bei-ziyou {
-    aspect-ratio: 113 / 300;
+    aspect-ratio: 262 / 750;
 }
 
 /* ---------- 一页：状态（纸签 + 一枚淡朱红） ---------- */
