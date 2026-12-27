@@ -39,6 +39,7 @@ const KAI_FA_ZHE_JS = new URL('../../主面板/开发者/开发者框架面板/�
 const DANG_QIAN_SHI_JIE_JS = new URL('../../主面板/当前世界/框架/脚本/DangQianShiJie.js', import.meta.url).href;
 const WAN_JIE_BEI_BAO_JS = new URL('../../主面板/万界背包/框架/脚本/WanJieBeiBao.js', import.meta.url).href;
 const ZHI_NENG_TI_JS = new URL('../../主面板/智能体/脚本/ZhiNengTi.js', import.meta.url).href;
+const JIAO_SE_SHU_XING_JS = new URL('../../主面板/角色属性/框架/脚本/JiaoSeShuXing.js', import.meta.url).href;
 
 /** 面板版本号（qiDongZhuTi 时写入），用来和服务端插件启动时的版本比对 */
 let BAN_BEN = '';
@@ -186,6 +187,8 @@ export function qiDongZhuTi(options = {}) {
     let loadingDevPanel = false;
     let zhiNengTiPanel = null;
     let loadingZhiNengTi = false;
+    let jiaoSeShuXingPanel = null;
+    let loadingJiaoSeShuXing = false;
     let toastTimer = null;
     let apiCtx = null;
     let destroyed = false;
@@ -246,6 +249,7 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-tujian"></div>
                 <div class="wdjg-view" id="wdjg-view-kuanshi"></div>
                 <div class="wdjg-view" id="wdjg-view-agent"></div>
+                <div class="wdjg-view" id="wdjg-view-jssx"></div>
                 <footer class="wdjg-footer">
                     <span class="wdjg-ver">v${version}</span>
                     <span class="wdjg-dot"></span>
@@ -263,6 +267,7 @@ export function qiDongZhuTi(options = {}) {
             openTuJian: dakaiTuJian,
             openDev: dakaiKaiFaZhe,
             openCharacters: dakaiDangQianShiJie,
+            openJiaoSeShuXing: dakaiJiaoSeShuXing,
             openWanJie: () => dakaiWanJieBeiBao(),
             openPlayerBag: dakaiWuPin,
             openAgent: () => dakaiZhiNengTi(),
@@ -680,6 +685,34 @@ export function qiDongZhuTi(options = {}) {
         showView('agent');
     }
 
+    /* ---------------- 角色属性（按需加载；线装书对页：人物卡 + 可翻页的属性册） ---------------- */
+
+    async function dakaiJiaoSeShuXing() {
+        if (!win || destroyed || currentView === 'jssx') return;
+        if (jiaoSeShuXingPanel) {
+            jiaoSeShuXingPanel.reload?.();
+        } else {
+            if (loadingJiaoSeShuXing) return;
+            loadingJiaoSeShuXing = true;
+            try {
+                const m = await jiaZaiMoKuai(JIAO_SE_SHU_XING_JS);
+                if (!win || destroyed) return;
+                jiaoSeShuXingPanel = m.mountJiaoSeShuXing(win.querySelector('#wdjg-view-jssx'), {
+                    toast,
+                    getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    getSettings,
+                    persist,
+                });
+            } catch (err) {
+                toast('角色属性面板加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingJiaoSeShuXing = false;
+            }
+        }
+        showView('jssx');
+    }
+
     /* ---------------- 视图切换 ---------------- */
 
     function showView(name) {
@@ -696,9 +729,10 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-tujian').classList.toggle('active', name === 'tujian');
         win.querySelector('#wdjg-view-kuanshi').classList.toggle('active', name === 'kuanshi');
         win.querySelector('#wdjg-view-agent').classList.toggle('active', name === 'agent');
+        win.querySelector('#wdjg-view-jssx').classList.toggle('active', name === 'jssx');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = ['characters', 'wanjie', 'worldbook', 'items', 'dev', 'zifu', 'tujian', 'kuanshi', 'agent'].includes(name) ? '' : 'none';
+        if (backBtn) backBtn.style.display = ['characters', 'wanjie', 'worldbook', 'items', 'dev', 'zifu', 'tujian', 'kuanshi', 'agent', 'jssx'].includes(name) ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -751,6 +785,9 @@ export function qiDongZhuTi(options = {}) {
         zhiNengTiPanel?.destroy?.();
         zhiNengTiPanel = null;
 
+        jiaoSeShuXingPanel?.destroy?.();
+        jiaoSeShuXingPanel = null;
+
         floating?.destroy();
         floating = null;
 
@@ -779,6 +816,7 @@ export function qiDongZhuTi(options = {}) {
         worldBook?.reload?.();
         itemPanel?.reload?.();
         zhiNengTiPanel?.reload?.();
+        jiaoSeShuXingPanel?.reload?.();
     });
 
     build();

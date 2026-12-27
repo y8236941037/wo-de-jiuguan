@@ -25,6 +25,18 @@
  *   GET  /api/plugins/wo-de-jiuguan/savedata/state?存档=… | savedata/list
  *   POST /api/plugins/wo-de-jiuguan/savedata/sync | savedata/save | savedata/remove
  *
+ *   双智能体（ZhiNengTi-Shuang.mjs + ZhiNengTi-Qiao.mjs）：
+ *     GET  /api/plugins/wo-de-jiuguan/agent2/state?存档=…       → 配置 / 当前任务 / 进度 / 历史 / 日志 / 故事会话 / 提示词状态
+ *     POST /api/plugins/wo-de-jiuguan/agent2/config             { 角色, 配置 }
+ *     POST /api/plugins/wo-de-jiuguan/agent2/story              { 存档, 存档名, 玩家说 } → 故事回复；有任务自动跑总控并回传总结
+ *     POST /api/plugins/wo-de-jiuguan/agent2/chat               { 存档, 玩家说 } → 直接和总控对话
+ *     POST /api/plugins/wo-de-jiuguan/agent2/run | continue     { 存档 } → 跑 / 续跑当前任务
+ *     POST /api/plugins/wo-de-jiuguan/agent2/clear              { 存档, 目标:'故事'|'总控' }
+ *     POST /api/plugins/wo-de-jiuguan/agent2/task/delete        { 存档 }
+ *     POST /api/plugins/wo-de-jiuguan/agent2/tools              { 工具 } → 注册工具说明书（浏览器打开面板时）
+ *     GET  /api/plugins/wo-de-jiuguan/agent2/tool/next?等待=…    → 长轮询取一条要浏览器执行的工具活儿
+ *     POST /api/plugins/wo-de-jiuguan/agent2/tool/result         { id, 内容 } → 交回工具结果
+ *
  *   GET  /api/plugins/wo-de-jiuguan/update/check
  *        → { ok, keYong, dangQianBanBen, zuiXinBanBen, youGengXin }   （git fetch 后比较版本）
  *   POST /api/plugins/wo-de-jiuguan/update/apply
@@ -43,7 +55,9 @@ import { promisify } from 'node:util';
 import { qingXiWenJianMing } from './GongJu.mjs';
 import { chuLiWuPin } from './WuPin.mjs';
 import { chuLiTuJian } from './TuJian.mjs';
-import { chuLiZhiNengTi } from './ZhiNengTi.mjs';
+import { chuLiZhiNengTi, duiHua } from './ZhiNengTi.mjs';
+import { chuLiShuangZhiNengTi } from './ZhiNengTi-Shuang.mjs';
+import { zhuCeGongJu, quGongJu, zhiXingDaiLi, dengDaiGongZuo, jiaoHuiJieGuo } from './ZhiNengTi-Qiao.mjs';
 import { chuLiYiJian } from './YiJianBen.mjs';
 import { chuLiWanJieCangKu } from './WanJieCangKu.mjs';
 import { chuLiCangKuCunDang } from './CangKuCunDang.mjs';
@@ -469,6 +483,57 @@ export function init(router) {
     router.post('/agent/image', zhiNengTi('POST', '/image'));
     router.get('/agent/images', zhiNengTi('GET', '/images'));
     router.get('/agent/source', zhiNengTi('GET', '/source'));
+
+    /* 双智能体（ZhiNengTi-Shuang.mjs）：故事智能体 / 总控智能体 各自独立配置与会话，任务落盘、断点续跑、总结回传。
+     * 模型调用走 duiHua（方案库）；工具在浏览器端执行——服务端经 ZhiNengTi-Qiao.mjs 的队列把活儿交给
+     * 浏览器长轮询取走（/agent2/tool/next）、执行后交回（/agent2/tool/result），服务端只负责编排。 */
+    const shuangZhiNengTi = (fangFa, lu) => async (req, res) => {
+        try {
+            const r = await chuLiShuangZhiNengTi({
+                fangFa,
+                lu,
+                canShu: req.query || {},
+                shuJu: req.body || {},
+                kuoZhan: zhaoKuoZhanMuLu(),
+                duiHua: duiHua,
+                zhiXing: (ming, can) => zhiXingDaiLi(ming, can || {}),
+                工具: quGongJu(),
+            });
+            res.status(r.zhuangTai).json(r.ti);
+        } catch (err) {
+            res.status(500).json({ ok: false, cuo: '服务端插件异常：' + String(err?.message || err) });
+        }
+    };
+    router.get('/agent2/state', shuangZhiNengTi('GET', '/state'));
+    router.post('/agent2/config', shuangZhiNengTi('POST', '/config'));
+    router.post('/agent2/story', shuangZhiNengTi('POST', '/story'));
+    router.post('/agent2/chat', shuangZhiNengTi('POST', '/chat'));
+    router.post('/agent2/run', shuangZhiNengTi('POST', '/run'));
+    router.post('/agent2/continue', shuangZhiNengTi('POST', '/continue'));
+    router.post('/agent2/clear', shuangZhiNengTi('POST', '/clear'));
+    router.post('/agent2/task/delete', shuangZhiNengTi('POST', '/task/delete'));
+    /* 工具执行桥：面板挂载时注册工具说明书；运行期间长轮询取活儿 → 浏览器执行 → 交回结果 */
+    router.post(
+        '/agent2/tools',
+        jieYiBu(async (req) => ({ ok: true, 已注册: zhuCeGongJu(req.body?.工具) }))
+    );
+    router.get('/agent2/tool/next', async (req, res) => {
+        try {
+            // 浏览器那边中止了这次长轮询（面板关了 / 任务结束）：从等活队列里摘掉，别抢走下一件活儿
+            const 控 = new AbortController();
+            res.on?.('close', () => {
+                if (!res.writableEnded) 控.abort();
+            });
+            const 活儿 = await dengDaiGongZuo(Number(req.query?.等待) || 20000, 控.signal);
+            res.json({ ok: true, 活儿 });
+        } catch (err) {
+            res.status(500).json({ ok: false, cuo: '服务端插件异常：' + String(err?.message || err) });
+        }
+    });
+    router.post(
+        '/agent2/tool/result',
+        jieYiBu(async (req) => ({ ok: true, ...jiaoHuiJieGuo(req.body?.id, req.body?.内容) }))
+    );
 
     /* 万界背包 · 意见本（YiJianBen.mjs）：每条意见存一个 JSON 文件，按存档分开 */
     const yiJian = (fangFa, lu) =>

@@ -12,6 +12,7 @@ import { loadCss } from '../../公共/脚本/YangShiJiaZai.js';
 
 const SECTIONS = [
     { id: 'characters', icon: 'fa-solid fa-user-group', title: '当前世界', desc: '角色库 · 世界书 · 物品' },
+    { id: 'jssx', icon: 'fa-solid fa-scroll', title: '角色属性', desc: '人物卡 · 五维 · 状态 · 战绩，一页一页翻' },
     { id: 'wanjie', icon: 'fa-solid fa-suitcase-rolling', title: '万界背包', desc: '通用存储区：从游戏里提取的物品、人物与技能' },
     { id: 'agent', icon: 'fa-solid fa-robot', title: '智能体', desc: '给任务，自己调工具：读图鉴、生图、写意见' },
     { id: 'tujian', icon: 'fa-solid fa-book-atlas', title: '世界图鉴', desc: '自动归档物品、角色、技能' },
@@ -46,6 +47,11 @@ export function mountMainView(container, ctx = {}) {
             // 当前世界（v0.11.0 起）：一个面板收进 角色库 / 世界书 / 物品 三个签页 + 意见本页脚
             if (card.dataset.section === 'characters' && ctx.openCharacters) {
                 ctx.openCharacters();
+                return;
+            }
+            // 角色属性（v0.12.1 起）：线装书对页式人物卡 + 可翻页的属性册
+            if (card.dataset.section === 'jssx' && ctx.openJiaoSeShuXing) {
+                ctx.openJiaoSeShuXing();
                 return;
             }
             // 万界背包（v0.10.0 起，v0.11.0 保留）：通用存储区（角色 / 物品 / 技能 / 意见本）

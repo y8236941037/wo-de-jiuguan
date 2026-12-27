@@ -50,6 +50,7 @@
 
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] { grid-column: span 6; min-height: 176px; }
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"] { grid-column: span 6; min-height: 176px; }
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"] { grid-column: span 6; min-height: 176px; }
 
 /* ---------- 卡片：米黄纸条，墨色双线边框 ---------- */
 .wdjg-skin-nuanse .wdjg-card {
@@ -169,13 +170,15 @@
 .wdjg-skin-nuanse .wdjg-card[data-section="dev"]       .wdjg-card-icon { background-image: url("../素材/开发者.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-icon { background-image: url("../素材/万界背包.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-icon { background-image: url("../素材/智能体.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"] .wdjg-card-icon { background-image: url("../素材/角色属性.png"); }
 
 /* v0.10.0：万界背包 / 智能体 —— 横卡，插画在右，文字在左（跟当前世界一个排法）。
    v0.11.0：「当前世界」卡（data-section 仍是 characters，插画 角色库.png）沿用上面 characters 的横卡规则；万界背包保留。
    选择器要压过上面小卡规则 :not([data-section="characters"]):not([data-section="dev"])（同为 0,4,0，比源顺序），
    所以每个属性都带上这串 :not。 */
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"]:not([data-section="characters"]):not([data-section="dev"]),
-.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) {
+.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]),
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"]:not([data-section="characters"]):not([data-section="dev"]) {
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
@@ -189,6 +192,8 @@
 
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-icon,
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"] .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-icon,
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-icon {
     order: initial;
     position: absolute;
@@ -202,12 +207,16 @@
 
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"]:hover .wdjg-card-icon,
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"]:hover .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"]:hover .wdjg-card-icon,
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"]:not([data-section="characters"]):not([data-section="dev"]):hover .wdjg-card-icon,
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]):hover .wdjg-card-icon {
     transform: translateY(-50%) scale(1.03) rotate(-2deg);
 }
 
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-text,
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-text,
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"] .wdjg-card-text,
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-text,
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-text {
     display: block;
     padding-right: 150px;
@@ -215,7 +224,8 @@
 
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] .wdjg-card-title,
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"] .wdjg-card-title,
-.wdjg-skin-nuanse .wdjg-card[data-section="agent"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-title {
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"] .wdjg-card-title,
+.wdjg-skin-nuanse .wdjg-card[data-section="jssx"]:not([data-section="characters"]):not([data-section="dev"]) .wdjg-card-title {
     order: initial;
     justify-content: flex-start;
     font-size: 20px;

@@ -1,0 +1,485 @@
+/**
+ * JiaoSeShuXing.js — 「角色属性」面板（位置：插件本体/主面板/角色属性/框架/脚本/）
+ * 样式：../外观/JiaoSeShuXing.css    素材：../../素材/（底图、头像、九宫格切件，全部内置生图 API 出的成品）
+ *
+ * 原型：第三版「线装书对页」参考图（.workbuddy/tmp/jssx/fangan3_v.jpg）。
+ *   · 左页 = 人物卡：圆框头像 / 姓名 / 身份（身份 · 所属）/ 编号 / 页脚朱印
+ *   · 中缝 = 装订线
+ *   · 右页 = 属性册：标题「角色属性」+ 朱印 + 花饰线；
+ *              册页签（五维 / 状态 / 属性 / 战绩 …）可自由增减与改名；
+ *              一页一页翻（‹ 上一页 / 下一页 ›，也可点页签、按左右方向键），
+ *              页底显示「第壹页 · 共叁页」；
+ *              底部「编辑 / 重置」木刻方钮。
+ *
+ * 数据：按「当前存档」分开，存扩展设置（getSettings / persist），键 jiaoSeShuXing（参照角色库 youXiaLeiBie 的存法）：
+ *   { [存档 jian]: { 姓名, 身份, 所属, 编号, 头像?, 页:[{ 标题, 类型, 项:[{ 名, 值 }] }] } }
+ *   字段缺省时从酒馆 persona（name1 / persona_description）和当前角色卡取一份名字 / 身份，
+ *   属性数值由玩家在「编辑」里自己填（不臆造数值）。
+ *
+ * 导出：mountJiaoSeShuXing(container, ctx) → { reload, destroy }
+ *   ctx.toast(text)        小提示（可选）
+ *   ctx.getContext?()      酒馆 getContext（取当前存档 / persona / 角色卡）
+ *   ctx.getSettings?()     扩展设置（必填，数据来源）
+ *   ctx.persist?()         保存扩展设置
+ */
+import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
+import { huoQuDangQianCunDang } from '../../../../公共/脚本/CunDang.js';
+
+const CSS_URL = new URL('../外观/JiaoSeShuXing.css', import.meta.url).href;
+/** 素材按模块地址算成绝对 URL：面板在别的目录下打开时，写在 HTML 里的相对路径会按文档地址解析而 404 */
+const SU_CAI = (name) => new URL('../../素材/' + name, import.meta.url).href;
+
+/** 五维固定碑名（原型图里那五块竖碑）；自定义页签的维度不限于此 */
+const WU_WEI = ['力', '敏', '智', '体', '运'];
+
+/** 默认册页：没保存过数据时给这几页打底（值为空，等玩家在「编辑」里填） */
+function moRenYe() {
+    return [
+        { 标题: '五维', 类型: '五维', 项: WU_WEI.map((名) => ({ 名, 值: '' })) },
+        { 标题: '状态', 类型: '状态', 项: [] },
+        { 标题: '属性', 类型: '格子', 项: [] },
+    ];
+}
+
+const SHU_ZI = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖', '拾'];
+
+function hanShuZi(n) {
+    const v = Math.max(0, Math.floor(Number(n) || 0));
+    if (v <= 10) return SHU_ZI[v];
+    if (v < 20) return '拾' + SHU_ZI[v - 10];
+    const shi = Math.floor(v / 10);
+    const ge = v % 10;
+    return (shi > 1 ? SHU_ZI[shi] : '') + '拾' + (ge ? SHU_ZI[ge] : '');
+}
+
+function esc(text) {
+    return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/** 存档键：没打开聊天时返回空字符串（不写到公共池里，免得串档） */
+function cunJian(ctx) {
+    try {
+        return huoQuDangQianCunDang(ctx.getContext)?.jian || '';
+    } catch {
+        return '';
+    }
+}
+
+/** 整份角色属性的设置池（引用） */
+function ciDian(getSettings) {
+    const s = getSettings?.() || {};
+    if (!s.jiaoSeShuXing || typeof s.jiaoSeShuXing !== 'object') s.jiaoSeShuXing = {};
+    return s.jiaoSeShuXing;
+}
+
+/** 当前存档的数据（没有就建一份空的；返回引用） */
+function duShuJu(getSettings, jian) {
+    const ci = ciDian(getSettings);
+    if (!ci[jian] || typeof ci[jian] !== 'object') {
+        ci[jian] = { 姓名: '', 身份: '', 所属: '', 编号: '', 头像: '', 页: moRenYe() };
+    }
+    const d = ci[jian];
+    if (!Array.isArray(d.页) || !d.页.length) d.页 = moRenYe();
+    // 把每页的项规整成 { 名, 值, 类? }（截图 / 导入的旧数据可能是裸字符串）
+    d.页 = d.页.map((ye) => ({
+        标题: String(ye?.标题 || '未命名'),
+        类型: ye?.类型 === '五维' || ye?.类型 === '状态' || ye?.类型 === '格子' ? ye.类型 : '格子',
+        项: Array.isArray(ye?.项)
+            ? ye.项.map((it) => (typeof it === 'string' ? { 名: it, 值: '' } : { 名: String(it?.名 ?? ''), 值: String(it?.值 ?? ''), 类: it?.类 || '' }))
+            : [],
+    }));
+    for (const k of ['姓名', '身份', '所属', '编号', '头像']) if (d[k] === undefined) d[k] = '';
+    return d;
+}
+
+/** 从酒馆取默认的人名 / 身份 / 头像（只在没保存过时用作兜底，不写回） */
+function moRenRenWu(ctx) {
+    const c = (() => {
+        try {
+            return ctx.getContext?.() || {};
+        } catch {
+            return {};
+        }
+    })();
+    // 把 {{user}} / {{char}} / <user> 这类模板占位换成真名（persona 描述里常见）
+    const 角色 = c.characters?.[c.characterId] || {};
+    const tiHuan = (s) => String(s || '')
+        .replace(/\{\{\s*user\s*\}\}/gi, String(c.name1 || '你'))
+        .replace(/\{\{\s*char\s*\}\}/gi, String(角色.name || '角色'))
+        .replace(/<\s*user\s*>/gi, String(c.name1 || '你'))
+        .replace(/<\s*bot\s*>/gi, String(角色.name || '角色'));
+    const name = tiHuan(c.name1).trim() || String(角色.name || '').trim() || '未命名';
+    const desc = tiHuan(c.powerUserSettings?.persona_description || '').trim();
+    let 身份 = '';
+    let 所属 = '';
+    if (desc) {
+        // persona 的描述第一行常写身份，如「剑客 · 江南」或「剑客，江南人士」
+        const diYi = desc.split(/\n/)[0].replace(/^[#\s*>-]+/, '').trim().slice(0, 24);
+        const p = diYi.split(/[·•｜|,，、/]/).map((x) => x.trim()).filter(Boolean);
+        if (p.length >= 2) {
+            身份 = p[0];
+            所属 = p[1];
+        } else if (p.length === 1) {
+            身份 = p[0];
+        }
+    }
+    if (!身份 && 角色.name) 身份 = String(角色.name).slice(0, 12);
+    // 头像：persona 没有图，退而用当前角色卡的立绘。
+    // 酒馆里角色卡头像的真实地址是 /characters/<文件名>（或 /thumbnail?type=avatar&file=<文件名>）；
+    // 写 /img/avatars/… 会被当成插件静态资源而 404。给了 http(s) 绝对地址就原样用，否则统一拼 /characters/。
+    let 头像 = '';
+    const av = 角色.avatar ? String(角色.avatar) : '';
+    if (av) {
+        const m = av.match(/(?:^|\/)img\/avatars\/([^?#]+)/i);
+        const wen = m ? m[1] : av.replace(/^.*\//, '');
+        if (/^https?:\/\//i.test(av)) 头像 = av;
+        else if (av.startsWith('/characters/')) 头像 = av;
+        else 头像 = '/characters/' + encodeURIComponent(decodeURIComponent(wen));
+    }
+    return { name, 身份, 所属, 头像 };
+}
+
+export function mountJiaoSeShuXing(container, ctx = {}) {
+    loadCss(CSS_URL);
+
+    let destroyed = false;
+    let jian = cunJian(ctx);
+    let shuJu = duShuJu(ctx.getSettings, jian || '__none__');
+    let moRen = moRenRenWu(ctx);
+    let qianYe = 0; // 当前册页下标
+    let sheet = ''; // '' | 'edit'（编辑 / 重置 浮层）
+    const toast = (t) => ctx.toast?.(t);
+
+    container.innerHTML = `
+        <div class="wdjg-jssx">
+            <div class="wdjg-jssx-book">
+                <div class="wdjg-jssx-page wdjg-jssx-page-l" data-role="left"></div>
+                <div class="wdjg-jssx-spine" aria-hidden="true"></div>
+                <div class="wdjg-jssx-page wdjg-jssx-page-r" data-role="right"></div>
+            </div>
+        </div>`;
+    const root = container.querySelector('.wdjg-jssx');
+    // 全部素材走 CSS 变量（绝对 URL），CSS 里只写 var(--jssx-…)
+    const SU_CAI_MAP = {
+        '--jssx-bg': '背景-角色属性.jpg',
+        '--jssx-avatar': '头像-女子.png',
+        '--jssx-mo1': '墨迹-标题.png',
+        '--jssx-mo2': '墨迹-短.png',
+        '--jssx-line': '墨线-分隔.png',
+        '--jssx-bei': '竖碑.png',
+        '--jssx-qian': '纸签.png',
+        '--jssx-qianzhu': '纸签-朱.png',
+        '--jssx-yin': '朱印.png',
+        '--jssx-btn': '方钮.png',
+        '--jssx-jiao': '角签.png',
+        '--jssx-huan': '墨圈-头像.png',
+        '--jssx-zhi': '纸笺-编辑.jpg',
+    };
+    for (const [k, f] of Object.entries(SU_CAI_MAP)) root.style.setProperty(k, `url("${SU_CAI(f)}")`);
+    const leftEl = root.querySelector('[data-role="left"]');
+    const rightEl = root.querySelector('[data-role="right"]');
+
+    /* ---------------- 取数 ---------------- */
+
+    function shuaXin() {
+        jian = cunJian(ctx);
+        shuJu = duShuJu(ctx.getSettings, jian || '__none__');
+        moRen = moRenRenWu(ctx);
+        if (qianYe >= shuJu.页.length) qianYe = Math.max(0, shuJu.页.length - 1);
+        render();
+    }
+
+    function ming() {
+        return String(shuJu.姓名 || moRen.name || '').trim() || '未命名';
+    }
+
+    function baoCun() {
+        try {
+            ctx.persist?.();
+        } catch {
+            /* 存设置失败不影响当前界面 */
+        }
+    }
+
+    /* ---------------- 左页：人物卡 ---------------- */
+
+    /** 左页人物卡上要显示的 姓名 / 身份 / 所属（编辑表单也用它，保证「看到的」和「编辑里填的」是同一份） */
+    function zuoYe() {
+        // 未单独编辑过身份 / 所属时走酒馆 persona 推断；persona 里没有身份信息时
+        // moRen.身份 会兜底成角色卡名 —— 那就不显示，免得自家人名重复两遍
+        let 身份 = String(shuJu.身份 || moRen.身份 || '').trim();
+        let 所属 = String(shuJu.所属 || moRen.所属 || '').trim();
+        if (!shuJu.身份 && !shuJu.所属) {
+            const zi = String(moRen.name || '').trim();
+            if (身份 && 身份 === zi) 身份 = '';
+            if (所属 && 所属 === zi) 所属 = '';
+        }
+        return { 姓名: ming(), 身份, 所属 };
+    }
+
+    function renderLeft() {
+        const tou = String(shuJu.头像 || moRen.头像 || '').trim();
+        const xing = ming().slice(0, 1);
+        const { 身份, 所属 } = zuoYe();
+        const 编号 = String(shuJu.编号 || '').trim();
+        leftEl.innerHTML = `
+            <div class="wdjg-jssx-avatar">
+                ${tou ? `<img src="${esc(tou)}" alt="" onerror="this.style.display='none'">` : `<span class="wdjg-jssx-avatar-kong">${esc(xing)}</span>`}
+            </div>
+            <div class="wdjg-jssx-name">${esc(ming())}</div>
+            ${身份 || 所属 ? `<div class="wdjg-jssx-role">${esc(身份)}${身份 && 所属 ? '<span>·</span>' : ''}${esc(所属)}</div>` : ''}
+            <div class="wdjg-jssx-rule"></div>
+            <div class="wdjg-jssx-no">编号 <b>${esc(编号 || '—')}</b></div>
+            <div class="wdjg-jssx-seal" title="印章" aria-hidden="true"></div>`;
+    }
+
+    /* ---------------- 右页：册页 ---------------- */
+
+    function renderRight() {
+        const 页 = shuJu.页;
+        const n = 页.length;
+        const i = Math.min(Math.max(0, qianYe), n - 1);
+        const ye = 页[i];
+
+        rightEl.innerHTML = `
+            <div class="wdjg-jssx-top">
+                <div class="wdjg-jssx-title">角色属性</div>
+                <span class="wdjg-jssx-cun" title="${esc(jian ? '当前存档：' + jian : '尚未打开聊天')}">${jian ? esc(jian.split('-').slice(0, -1).join('-') || jian) : '未开档'}</span>
+                <div class="wdjg-jssx-title-seal" title="印" aria-hidden="true"></div>
+            </div>
+            <div class="wdjg-jssx-orn" aria-hidden="true"></div>
+            <div class="wdjg-jssx-ce">
+                <div class="wdjg-jssx-tabs" role="tablist">
+                    ${页.map((y, k) => `<button type="button" class="wdjg-jssx-tab${k === i ? ' active' : ''}" data-act="go" data-i="${k}" role="tab" aria-selected="${k === i}">${esc(y.标题)}<span class="wdjg-jssx-tab-n">${k + 1}</span></button>`).join('')}
+                </div>
+                <div class="wdjg-jssx-leaf" data-role="leaf"></div>
+                <div class="wdjg-jssx-pager">
+                    <button type="button" class="wdjg-jssx-pager-btn" data-act="prev" ${i === 0 ? 'disabled' : ''} title="上一页">‹ 上一页</button>
+                    <span class="wdjg-jssx-pageno">第 <b>${hanShuZi(i + 1)}</b> 页 · 共 ${hanShuZi(n)} 页</span>
+                    <button type="button" class="wdjg-jssx-pager-btn" data-act="next" ${i >= n - 1 ? 'disabled' : ''} title="下一页">下一页 ›</button>
+                </div>
+            </div>
+            <div class="wdjg-jssx-foot">
+                <button type="button" class="wdjg-jssx-btn" data-act="edit">编辑</button>
+                <button type="button" class="wdjg-jssx-btn" data-act="reset">重置</button>
+            </div>`;
+
+        const leaf = rightEl.querySelector('[data-role="leaf"]');
+        leaf.innerHTML = renderLeaf(ye, i);
+
+        if (sheet) rightEl.insertAdjacentHTML('beforeend', sheet === 'reset' ? renderResetSheet() : renderEditSheet(i));
+    }
+
+    /** 一页的内容：按类型分三种排法（五维 / 状态 / 格子） */
+    function renderLeaf(ye, i) {
+        const 项 = ye.项 || [];
+        const 有值 = 项.some((it) => String(it.值 || '').trim() !== '');
+        const 头 = `<div class="wdjg-jssx-leaf-title">${esc(ye.标题)}</div>`;
+        const 空 = (t) => `<div class="wdjg-jssx-kong"><i class="fa-solid fa-feather-pointed"></i><div>${t}</div><div>点下面「编辑」填写本页。</div></div>`;
+
+        if (ye.类型 === '五维') {
+            // 固定五块竖碑（力敏智体运）；少于五个也把五维补齐，缺的值显示「—」
+            const map = new Map(项.map((it) => [String(it.名 || ''), it]));
+            const list = WU_WEI.map((k) => map.get(k) || { 名: k, 值: '' });
+            return 头 + `<div class="wdjg-jssx-wuwei">
+                ${list.map((it) => { const v = String(it.值 ?? '').trim(); return `<div class="wdjg-jssx-bei"><span class="wdjg-jssx-bei-zi">${esc(it.名)}</span><span class="wdjg-jssx-bei-zhi${v ? (v.length >= 3 ? ' chang' : '') : ' kong'}">${esc(v || '—')}</span></div>`; }).join('')}
+            </div>`;
+        }
+
+        if (ye.类型 === '状态') {
+            if (!项.length || !有值 && !项.some((it) => String(it.名 || '').trim())) return 头 + 空('还没有状态标签');
+            return 头 + `<div class="wdjg-jssx-tags">
+                ${项.map((it) => {
+                    const lei = it.类 === '朱' ? ' zhuhong' : it.类 === '淡' ? ' tan' : '';
+                    return `<span class="wdjg-jssx-tag${lei}">${esc(it.名 || it.值 || '')}</span>`;
+                }).join('')}
+            </div>`;
+        }
+
+        // 格子：名 + 值
+        const 有用 = 项.filter((it) => String(it.名 || '').trim() || String(it.值 || '').trim());
+        if (!有用.length) return 头 + 空('这一页还是空的');
+        return 头 + `<div class="wdjg-jssx-grid">
+            ${有用.map((it) => `<div class="wdjg-jssx-cell"><span class="wdjg-jssx-cell-k">${esc(it.名 || '—')}</span><span class="wdjg-jssx-cell-v">${esc(it.值 || '—')}</span></div>`).join('')}
+        </div>`;
+    }
+
+    /* ---------------- 编辑浮层 ---------------- */
+
+    function renderEditSheet(i) {
+        const ye = shuJu.页[i];
+        const 是状态 = ye.类型 === '状态';
+        return `
+        <div class="wdjg-jssx-sheet" data-role="sheet">
+            <h4>编辑 · ${esc(ye.标题)}</h4>
+            <div class="wdjg-jssx-form">
+                <div class="wdjg-jssx-row"><label>姓名</label><input type="text" name="姓名" maxlength="16" value="${esc(shuJu.姓名 || moRen.name || '')}" placeholder="角色姓名"></div>
+                <div class="wdjg-jssx-row"><label>身份</label><input type="text" name="身份" maxlength="16" value="${esc(zuoYe().身份)}" placeholder="如：医者 / 剑客"></div>
+                <div class="wdjg-jssx-row"><label>所属</label><input type="text" name="所属" maxlength="16" value="${esc(zuoYe().所属)}" placeholder="如：南疆 / 江南·青溪"></div>
+                <div class="wdjg-jssx-row"><label>编号</label><input type="text" name="编号" maxlength="12" value="${esc(shuJu.编号 || '')}" placeholder="如：007"></div>
+            </div>
+            <div class="wdjg-jssx-row"><label>本页</label><input type="text" name="页标题" maxlength="8" value="${esc(ye.标题)}" placeholder="页签名字，如 五维 / 状态 / 战绩"></div>
+            <h4 style="margin-top:4px">${esc(ye.标题)} · ${是状态 ? '标签' : '条目'}</h4>
+            <div class="wdjg-jssx-form" data-role="items">
+                ${(ye.项 || []).map((it, k) => 是状态
+                    ? `<div class="wdjg-jssx-row" data-k="${k}"><label>标签</label><input type="text" name="状态名" maxlength="12" value="${esc(it.名 || it.值 || '')}" placeholder="如：安好 / 疲惫 / 灵力+2"><button type="button" class="wdjg-jssx-pager-btn" data-act="del-item" data-i="${k}" title="删掉">删</button></div>`
+                    : `<div class="wdjg-jssx-row" data-k="${k}"><label>${esc(it.名 || '条目')}</label><input type="text" name="项名" maxlength="10" value="${esc(it.名 || '')}" placeholder="名"><input type="text" name="项值" maxlength="16" value="${esc(it.值 || '')}" placeholder="值"><button type="button" class="wdjg-jssx-pager-btn" data-act="del-item" data-i="${k}" title="删掉">删</button></div>`).join('')}
+            </div>
+            <p class="wdjg-jssx-sheet-hint">五维页的五个值填在「力 / 敏 / 智 / 体 / 运」里；状态页每条是一个标签（第一枚可设成朱红）。</p>
+            <div class="wdjg-jssx-sheet-acts">
+                <button type="button" class="wdjg-jssx-pager-btn wdjg-jssx-addbtn" data-act="add-item">＋ 加一条</button>
+                <button type="button" class="wdjg-jssx-pager-btn" data-act="edit-cancel">取消</button>
+                <button type="button" class="wdjg-jssx-btn" data-act="edit-save">保存</button>
+            </div>
+        </div>`;
+    }
+
+    function renderResetSheet() {
+        return `
+        <div class="wdjg-jssx-sheet" data-role="sheet">
+            <h4>重置</h4>
+            <p class="wdjg-jssx-sheet-hint">把这份存档的角色属性恢复成初始状态（姓名 / 身份 / 编号清空，三页恢复为「五维 / 状态 / 属性」的空册）。<br>只影响当前存档，万界仓库与图鉴不受影响。</p>
+            <div class="wdjg-jssx-sheet-acts">
+                <button type="button" class="wdjg-jssx-pager-btn" data-act="reset-cancel">取消</button>
+                <button type="button" class="wdjg-jssx-btn" data-act="reset-ok">确定重置</button>
+            </div>
+        </div>`;
+    }
+
+    /**
+     * 收集编辑浮层里的输入。
+     * @param {boolean} jinShu  true = 保存（空条目丢掉）；false = 只看当前输入（保留空行，等重绘后继续填）
+     */
+    function shouJiBiaoDan(jinShu = false) {
+        const sh = root.querySelector('[data-role="sheet"]');
+        if (!sh) return;
+        for (const k of ['姓名', '身份', '所属', '编号']) {
+            const inp = sh.querySelector(`[name="${k}"]`);
+            if (inp) shuJu[k] = inp.value.trim();
+        }
+        const ye = shuJu.页[qianYe];
+        if (!ye) return;
+        const 标题 = sh.querySelector('[name="页标题"]')?.value.trim();
+        if (标题) ye.标题 = 标题;
+        const 行 = [...sh.querySelectorAll('[data-role="items"] [data-k]')];
+        const 新项 = [];
+        for (const row of 行) {
+            if (ye.类型 === '状态') {
+                const v = row.querySelector('[name="状态名"]')?.value.trim() || '';
+                if (v || !jinShu) 新项.push({ 名: v, 值: '', 类: v ? (新项.length === 0 ? '朱' : '') : '' });
+            } else {
+                const 名 = row.querySelector('[name="项名"]')?.value.trim() || '';
+                const 值 = row.querySelector('[name="项值"]')?.value.trim() || '';
+                if (名 || 值 || !jinShu) 新项.push({ 名, 值, 类: '' });
+            }
+        }
+        if (ye.类型 === '五维') {
+            // 五个固定碑都要在，缺的补空；自定义的条目排在后面
+            const map = new Map();
+            for (const it of 新项) if (it.名 && !map.has(it.名)) map.set(it.名, it);
+            ye.项 = WU_WEI.map((k) => map.get(k) || { 名: k, 值: '', 类: '' })
+                .concat(新项.filter((it) => !WU_WEI.includes(it.名)));
+        } else {
+            ye.项 = 新项;
+        }
+    }
+
+    function render() {
+        renderLeft();
+        renderRight();
+    }
+
+    /* ---------------- 事件 ---------------- */
+
+    function onRootClick(e) {
+        const el = e.target.closest('[data-act]');
+        if (!el || !root.contains(el)) return;
+        const act = el.dataset.act;
+
+        if (act === 'prev') { if (qianYe > 0) { qianYe--; sheet = ''; renderRight(); } return; }
+        if (act === 'next') { if (qianYe < shuJu.页.length - 1) { qianYe++; sheet = ''; renderRight(); } return; }
+        if (act === 'go') { const k = Number(el.dataset.i); if (Number.isInteger(k) && k >= 0 && k < shuJu.页.length) { qianYe = k; sheet = ''; renderRight(); } return; }
+        if (act === 'edit') { sheet = sheet === 'edit' ? '' : 'edit'; renderRight(); return; }
+        if (act === 'reset') { sheet = sheet === 'reset' ? '' : 'reset'; renderRight(); return; }
+        if (act === 'edit-cancel' || act === 'reset-cancel') { sheet = ''; renderRight(); return; }
+        if (act === 'reset-ok') {
+            shuJu.页 = moRenYe();
+            shuJu.姓名 = '';
+            shuJu.身份 = '';
+            shuJu.所属 = '';
+            shuJu.编号 = '';
+            shuJu.头像 = '';
+            qianYe = 0;
+            sheet = '';
+            baoCun();
+            toast('已重置这份存档的角色属性');
+            render();
+            return;
+        }
+        if (act === 'del-item' || act === 'add-item') {
+            // 浮层里改了还没保存：先把输入框的当前内容收进 shuJu（暂存），再增删，避免重绘丢字
+            shouJiBiaoDan();
+            const ye = shuJu.页[qianYe];
+            if (!ye) return;
+            if (act === 'del-item') {
+                const k = Number(el.dataset.i);
+                if (Number.isInteger(k) && k >= 0 && k < ye.项.length) ye.项.splice(k, 1);
+            } else {
+                ye.项.push({ 名: '', 值: '', 类: '' });
+            }
+            renderRight();
+            return;
+        }
+        if (act === 'edit-save') {
+            shouJiBiaoDan(true);
+            sheet = '';
+            baoCun();
+            toast('已保存');
+            render();
+            return;
+        }
+    }
+
+    /** 左右方向键翻页（只在面板内、且不在输入框里时生效） */
+    function onKey(e) {
+        if (destroyed) return;
+        const tag = String(e.target?.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        // 面板没打开（视图切走了）不抢方向键
+        if (!container.querySelector('.wdjg-jssx') || container.offsetParent === null) return;
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        // 焦点在按钮上时：阻止浏览器把方向键当「移动焦点」再触发 click，统一由这里翻页
+        e.preventDefault();
+        if (e.key === 'ArrowLeft') { if (qianYe > 0) { qianYe--; sheet = ''; renderRight(); } }
+        else if (qianYe < shuJu.页.length - 1) { qianYe++; sheet = ''; renderRight(); }
+    }
+
+    root.addEventListener('click', onRootClick);
+    document.addEventListener('keydown', onKey);
+
+    /* ---------------- 启动 ---------------- */
+
+    render();
+
+    return {
+        reload() {
+            if (destroyed) return;
+            sheet = '';
+            qianYe = 0; // 换存档 / 重新打开：回到第一页
+            shuaXin();
+        },
+        destroy() {
+            if (destroyed) return;
+            destroyed = true;
+            root.removeEventListener('click', onRootClick);
+            document.removeEventListener('keydown', onKey);
+            container.innerHTML = '';
+            xieZaiCss(CSS_URL);
+        },
+    };
+}

@@ -1,0 +1,956 @@
+/* ============================================================
+   角色属性面板样式（位置：插件本体/主面板/角色属性/框架/外观/）
+   由 框架/脚本/JiaoSeShuXing.js 打开时加载，关闭时卸载。
+
+   原型：第三版「线装书对页」参考图（fangan3_v.jpg）。
+   素材：全部来自内置生图 API（见开发规则「美术素材」一节）。
+     · 背景-角色属性.jpg —— 摊开的线装古书对页（宣纸 / 中缝装订针 / 回纹边框 / 梅枝 / 远山）
+     · 九宫格切件：墨迹-标题 / 墨迹-短 / 墨线-分隔 / 竖碑 / 纸签 / 纸签-朱 / 朱印 / 方钮 / 角签
+     · 头像-女子.png —— 古装女子圆形头像（无人像时兜底）
+   版面：左页人物卡（圆框头像 / 楷体姓名 / 身份 · 所属 / 编号 / 右下角签 + 朱印）
+         右页属性册（墨迹标题 + 朱印 / 云纹分隔线 / 墨迹小标题 / 竖碑 / 纸签 / 数值格 / 翻页）
+   所有图片用 --jssx-* 变量（JS 里按模块地址解析成绝对 URL 后挂上来）。
+   ============================================================ */
+
+.wdjg-jssx {
+    z-index: 1; /* 视图容器 ::before/::after 是角花和内框（z-index 0），内容要压在它们上面 */
+    position: relative;
+    container: jssx / inline-size; /* 版面按面板自身宽度（酒馆窗口固定 560px）自适应，不随浏览器视口 */
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    color: var(--wdjg-ink, #3b2a1a);
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 13px;
+    background-color: #e8dcc0;
+}
+
+/* 整本书：背景就是摊开的线装书对页（中缝在 50% - 0.3%） */
+.wdjg-jssx-book {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 320px;
+    display: flex;
+    box-sizing: border-box;
+    background:
+        var(--jssx-bg, none) center / 100% 100% no-repeat;
+}
+
+/* 左页 / 右页：直接叠在书本底图上，不再画自己的纸底和边框 */
+.wdjg-jssx-page {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.wdjg-jssx-page-l {
+    flex: 0 0 50%;
+    align-items: center;
+    padding: 22px 24px 16px 34px;
+}
+
+.wdjg-jssx-page-r {
+    flex: 1 1 auto;
+    padding: 18px 24px 14px 28px;
+}
+
+/* 中缝本身画在底图里了，这里只留一条「不可见」的占位，让左右页各自避开装订线 */
+.wdjg-jssx-spine {
+    display: none;
+}
+
+/* ---------- 左页：人物卡 ---------- */
+
+/* 头像：外沿不是规整圆环，而是一圈枯笔水墨（墨圈-头像.png），头像边缘轻微虚化融进纸里 */
+.wdjg-jssx-avatar {
+    position: relative;
+    width: 148px;
+    height: 148px;
+    margin: 6px auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    box-shadow: none;
+}
+
+/* 兜底头像（没有人物图时显示古装女子淡彩像），只在没有 img 时露出 */
+.wdjg-jssx-avatar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--jssx-avatar, none) center 24% / cover no-repeat, #ecdfc4;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 90%, rgba(0, 0, 0, 0) 100%);
+    mask-image: radial-gradient(circle at 50% 50%, #000 90%, rgba(0, 0, 0, 0) 100%);
+    z-index: 0;
+}
+
+/* 枯笔墨圈：叠在头像外沿，带断笔飞白，像参考图那样不是几何圆 */
+.wdjg-jssx-avatar::after {
+    content: '';
+    position: absolute;
+    inset: -13px;
+    background: var(--jssx-huan, none) center / 100% 100% no-repeat;
+    pointer-events: none;
+    z-index: 2;
+    transform: rotate(-6deg);
+}
+
+.wdjg-jssx-avatar img {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 24%;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 91%, rgba(0, 0, 0, 0) 100%);
+    mask-image: radial-gradient(circle at 50% 50%, #000 91%, rgba(0, 0, 0, 0) 100%);
+}
+
+.wdjg-jssx-avatar .wdjg-jssx-avatar-kong {
+    position: relative;
+    z-index: 1;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 44px;
+    color: rgba(91, 61, 34, 0.42);
+    user-select: none;
+}
+
+.wdjg-jssx-name {
+    margin-top: 2px;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    line-height: 1.22;
+    color: #241608;
+    text-align: center;
+    text-shadow: 0 1px 0 rgba(255, 252, 240, 0.55);
+    word-break: break-all;
+}
+
+.wdjg-jssx-role {
+    margin-top: 5px;
+    font-size: 13.5px;
+    letter-spacing: 1.5px;
+    color: #43301d;
+    text-align: center;
+}
+
+.wdjg-jssx-role span {
+    color: #8a7355;
+    margin: 0 4px;
+}
+
+.wdjg-jssx-rule {
+    width: 74%;
+    height: 0;
+    margin: 8px 0 6px;
+    border-top: 1px solid rgba(91, 61, 34, 0.45);
+    box-shadow: 0 2px 0 rgba(255, 250, 235, 0.35);
+}
+
+.wdjg-jssx-no {
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: #43301d;
+}
+
+.wdjg-jssx-no b {
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+/* 左页右下角的角签 + 朱印（名字落款，像画上的钤印） */
+.wdjg-jssx-seal {
+    position: absolute;
+    right: 18px;
+    bottom: 16px;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--jssx-yin, none) center / contain no-repeat;
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
+    opacity: 0.92;
+    transform: rotate(-2deg);
+    user-select: none;
+    pointer-events: none;
+}
+
+/* ---------- 右页：标题区 ---------- */
+
+.wdjg-jssx-top {
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 10px;
+    padding-right: 46px;
+    min-width: 0;
+}
+
+.wdjg-jssx-title {
+    position: relative;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: #201307;
+    line-height: 1.2;
+    white-space: nowrap;
+    padding-left: 2px;
+    text-shadow: 0 1px 0 rgba(255, 252, 240, 0.5);
+}
+
+/* 右上角朱印：直接用切件 */
+.wdjg-jssx-title-seal {
+    position: absolute;
+    right: 0;
+    top: -1px;
+    width: 30px;
+    height: 30px;
+    background: var(--jssx-yin, none) center / contain no-repeat;
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
+    transform: rotate(2deg);
+    opacity: 0.92;
+    user-select: none;
+    pointer-events: none;
+}
+
+/* 云纹分隔线：切件墨线拉满整行 */
+.wdjg-jssx-orn {
+    flex: 0 0 auto;
+    margin: 5px 0 4px;
+    height: 9px;
+    background:
+        var(--jssx-line, none) left center / 100% 100% no-repeat;
+}
+
+/* 标题右侧的存档小字（不是按钮，只是告知这份属性册属于哪一档） */
+.wdjg-jssx-cun {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 10.5px;
+    line-height: 1.2;
+    letter-spacing: 0;
+    color: #93795a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: none;
+}
+
+/* ---------- 右页：册页（页签 + 页内容 + 翻页） ---------- */
+
+.wdjg-jssx-ce {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* 册页页签 */
+.wdjg-jssx-tabs {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 3px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid rgba(91, 61, 34, 0.32);
+}
+
+.wdjg-jssx-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid rgba(91, 61, 34, 0.45);
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(180deg, #f2e6cc, #e6d4ae);
+    color: #6f5638;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 11.5px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    outline: none;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.wdjg-jssx-tab:hover {
+    color: #2a1a0e;
+    background: #f8f0dc;
+}
+
+.wdjg-jssx-tab.active {
+    color: #f8f0dc;
+    border-color: #5f2314;
+    background: linear-gradient(180deg, var(--wdjg-c-accent-hi, #b8502f), var(--wdjg-seal, #9a3b26));
+    box-shadow: inset 0 0 0 1px rgba(248, 240, 220, 0.4);
+}
+
+.wdjg-jssx-tab .wdjg-jssx-tab-n {
+    font-family: var(--wdjg-ui-font, sans-serif);
+    font-size: 10px;
+    opacity: 0.75;
+}
+
+/* 一页的内容区：翻页时整块换掉 */
+.wdjg-jssx-leaf {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px 2px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wdjg-jssx-leaf::-webkit-scrollbar {
+    width: 5px;
+}
+
+.wdjg-jssx-leaf::-webkit-scrollbar-thumb {
+    background: rgba(91, 61, 34, 0.35);
+    border-radius: 3px;
+}
+
+/* 页眉小标题：墨迹笔刷切件 + 白字 */
+.wdjg-jssx-leaf-title {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 2px 20px 3px 10px;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 14.5px;
+    letter-spacing: 2px;
+    color: #f8f0dc;
+    background: var(--jssx-mo2, none) left center / 100% 100% no-repeat;
+    text-shadow: 0 1px 1px rgba(30, 18, 8, 0.55);
+    white-space: nowrap;
+}
+
+/* 翻页条：上一页 / 页码 / 下一页 */
+.wdjg-jssx-pager {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "prev next" "no no";
+    align-items: center;
+    column-gap: 4px;
+    row-gap: 3px;
+    padding-top: 5px;
+    margin-top: 2px;
+    border-top: 1px solid rgba(91, 61, 34, 0.3);
+    white-space: nowrap;
+}
+
+.wdjg-jssx-pager > [data-act="prev"] { grid-area: prev; justify-self: start; }
+.wdjg-jssx-pager > [data-act="next"] { grid-area: next; justify-self: end; }
+
+.wdjg-jssx-pager-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 23px;
+    padding: 0 6px;
+    border: none;
+    background: var(--jssx-btn, none) center / 100% 100% no-repeat;
+    color: #3a2716;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    outline: none;
+    line-height: 1;
+    white-space: nowrap;
+    word-break: keep-all;
+    text-shadow: 0 1px 0 rgba(255, 250, 235, 0.5);
+    transition: filter 0.12s ease, transform 0.12s ease;
+}
+
+.wdjg-jssx-pager-btn:hover:not(:disabled) {
+    color: #7a2414;
+    filter: brightness(1.04);
+}
+
+.wdjg-jssx-pager-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.wdjg-jssx-pager-btn:disabled {
+    opacity: 0.32;
+    cursor: default;
+}
+
+.wdjg-jssx-pageno {
+    grid-area: no;
+    min-width: 0;
+    text-align: center;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 11.5px;
+    letter-spacing: 0.5px;
+    color: #6f5638;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wdjg-jssx-pageno b {
+    color: #9a3b26;
+}
+
+/* ---------- 一页：五维（力敏智体运五块竖碑） ---------- */
+
+.wdjg-jssx-wuwei {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    padding: 4px 0 0;
+    align-items: start;
+    container: wuwei / inline-size; /* 字号按行宽 cqw 缩放，碑身比例不变形 */
+}
+
+/* 竖碑：切件做底图（113:360 长条墨碑），字分上下两截叠在碑面上 —— 名在上三分之一，数值在其下，像参考图 */
+.wdjg-jssx-bei {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 113 / 360;
+    background: var(--jssx-bei, none) center / 100% 100% no-repeat;
+    color: #ebdfc4;
+    text-shadow: 0 1px 2px rgba(14, 8, 2, 0.55);
+}
+
+.wdjg-jssx-bei-zi {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 18%;
+    text-align: center;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 17px;
+    font-size: 6.4cqw;
+    line-height: 1;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+
+.wdjg-jssx-bei-zhi {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 46%;
+    text-align: center;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 16px;
+    font-size: 5.6cqw;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.wdjg-jssx-bei-zhi.chang {
+    font-size: 13px;
+    font-size: 4.4cqw;
+    letter-spacing: -0.5px;
+}
+
+.wdjg-jssx-bei-zhi.kong {
+    color: rgba(235, 223, 196, 0.42);
+    font-weight: 400;
+}
+
+/* 自定义维度（属性类别不是五维时）：同样的墨碑，但更矮 */
+.wdjg-jssx-bei.wdjg-jssx-bei-ziyou {
+    aspect-ratio: 113 / 300;
+}
+
+/* ---------- 一页：状态（纸签 + 一枚淡朱红） ---------- */
+
+.wdjg-jssx-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 4px 0 2px;
+}
+
+.wdjg-jssx-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 62px;
+    height: 31px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    background: var(--jssx-qian, none) center / 100% 100% no-repeat;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 13.5px;
+    letter-spacing: 1.5px;
+    color: #2f1f10;
+    line-height: 1;
+    user-select: text;
+}
+
+.wdjg-jssx-tag.zhuhong {
+    background-image: var(--jssx-qianzhu, none);
+    color: #7a2414;
+    text-shadow: 0 1px 0 rgba(255, 246, 228, 0.45);
+}
+
+.wdjg-jssx-tag.tan {
+    filter: saturate(0.75) brightness(1.04);
+    color: #8a2a18;
+}
+
+/* ---------- 一页：战绩（数值格子，像碑帖里的分栏） ---------- */
+
+.wdjg-jssx-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 2px;
+}
+
+.wdjg-jssx-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 42px;
+    padding: 5px 2px;
+    box-sizing: border-box;
+    border: 1px solid rgba(91, 61, 34, 0.42);
+    border-radius: 2px;
+    background: rgba(248, 240, 220, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(255, 251, 240, 0.65), 0 1px 0 rgba(91, 61, 34, 0.18);
+}
+
+.wdjg-jssx-cell i {
+    font-size: 12px;
+    color: #9a3b26;
+    opacity: 0.85;
+}
+
+.wdjg-jssx-cell-k {
+    font-family: var(--wdjg-serif, serif);
+    font-size: 11.5px;
+    letter-spacing: 1px;
+    color: #6f5638;
+    line-height: 1.2;
+}
+
+.wdjg-jssx-cell-v {
+    font-family: var(--wdjg-serif, serif);
+    font-size: 15px;
+    font-weight: 700;
+    color: #241608;
+    line-height: 1.15;
+}
+
+/* ---------- 一页：空白提示（没数据时） ---------- */
+
+.wdjg-jssx-kong {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 18px 10px;
+    text-align: center;
+    color: #6f5638;
+    border: 1.5px dashed rgba(91, 61, 34, 0.36);
+    border-radius: 3px;
+    background: rgba(248, 240, 220, 0.4);
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.wdjg-jssx-kong i {
+    font-size: 22px;
+    color: #9a3b26;
+    opacity: 0.8;
+}
+
+/* ---------- 页脚：编辑 / 重置（方钮切件做底） ---------- */
+
+.wdjg-jssx-foot {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding-top: 6px;
+    margin-top: 2px;
+}
+
+.wdjg-jssx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: var(--jssx-btn, none) center / 100% 100% no-repeat;
+    color: #241608;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-weight: 700;
+    text-shadow: 0 1px 0 rgba(255, 250, 235, 0.6);
+    cursor: pointer;
+    outline: none;
+    line-height: 1;
+    white-space: nowrap;
+    transition: filter 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.wdjg-jssx-btn:hover {
+    color: #7a2414;
+    filter: brightness(1.05);
+}
+
+.wdjg-jssx-btn:active {
+    transform: translateY(1px);
+}
+
+.wdjg-jssx-foot .wdjg-jssx-btn {
+    min-width: 86px;
+    height: 34px;
+    padding: 0 14px;
+    font-size: 14.5px;
+    letter-spacing: 3px;
+}
+
+/* ---------- 编辑浮层（编辑 / 重置 时盖在右页上） ---------- */
+
+.wdjg-jssx-sheet {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 12px 12px;
+    box-sizing: border-box;
+    background: var(--jssx-zhi, none) center / cover no-repeat, #efe4ca;
+    border: 1px solid rgba(91, 61, 34, 0.5);
+    border-radius: 3px;
+    box-shadow:
+        inset 0 0 0 2px rgba(250, 243, 226, 0.55),
+        inset 0 0 22px rgba(120, 86, 46, 0.2),
+        0 0 18px rgba(40, 24, 10, 0.32);
+    overflow-y: auto;
+}
+
+.wdjg-jssx-sheet h4 {
+    margin: 0;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 17px;
+    letter-spacing: 3px;
+    color: #241608;
+}
+
+.wdjg-jssx-sheet-hint {
+    margin: 0;
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 11px;
+    line-height: 1.55;
+    color: #8a7355;
+}
+
+.wdjg-jssx-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wdjg-jssx-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wdjg-jssx-row label {
+    flex: 0 0 42px;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 12.5px;
+    letter-spacing: 0;
+    color: #43301d;
+}
+
+.wdjg-jssx-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 26px;
+    padding: 0 6px;
+    border: 1px solid rgba(91, 61, 34, 0.5);
+    border-radius: 2px;
+    background: rgba(251, 246, 232, 0.92);
+    color: #2a1a0e;
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 12.5px;
+    outline: none;
+}
+
+.wdjg-jssx-row input:focus {
+    border-color: #9a3b26;
+    box-shadow: 0 0 0 2px rgba(154, 59, 38, 0.18);
+}
+
+.wdjg-jssx-sheet-acts {
+    position: sticky;
+    bottom: -12px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: auto -12px -12px;
+    padding: 6px 12px 8px;
+    background: linear-gradient(180deg, rgba(240, 229, 203, 0) 0%, rgba(240, 229, 203, 0.94) 32%, #f0e5cb 100%);
+}
+
+.wdjg-jssx-sheet-acts .wdjg-jssx-pager-btn {
+    height: 28px;
+    padding: 0 12px;
+    font-size: 12.5px;
+}
+
+.wdjg-jssx-sheet-acts .wdjg-jssx-btn {
+    min-width: 74px;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 13.5px;
+    letter-spacing: 2px;
+}
+
+/* 「＋ 加一条」放吸底条左侧，滚动表单时也能随手加 */
+.wdjg-jssx-sheet-acts .wdjg-jssx-addbtn {
+    margin-right: auto;
+}
+
+/* 重置页的确认按钮用朱红字提示分量 */
+.wdjg-jssx-sheet-acts .wdjg-jssx-btn[data-act="reset-ok"] {
+    color: #8f2c18;
+}
+
+/* ============================================================
+   版面自适应 —— 用容器查询（按面板自身宽度，不按浏览器视口）。
+   酒馆主窗口固定 560px 宽；面板「A- / A+」缩放时会改变布局宽度，同样会触发下面规则。
+   ============================================================ */
+
+/* 常规宽度（酒馆主窗口 560px）：标题右边不挂存档小字，免得挤掉标题 */
+@container jssx (max-width: 699px) {
+    .wdjg-jssx-cun {
+        display: none;
+    }
+}
+
+/* 更窄（容器 < 440px）：头像再小一号、字距收紧 */
+@container jssx (max-width: 440px) {
+    .wdjg-jssx-page-l {
+        padding: 18px 16px 12px 22px;
+    }
+
+    .wdjg-jssx-page-r {
+        padding: 14px 18px 10px 20px;
+    }
+
+    .wdjg-jssx-avatar {
+        width: 112px;
+        height: 112px;
+        margin: 4px auto 10px;
+    }
+
+    .wdjg-jssx-avatar::after {
+        inset: -10px;
+    }
+
+    .wdjg-jssx-name {
+        font-size: 21px;
+        letter-spacing: 3px;
+    }
+
+    .wdjg-jssx-role {
+        font-size: 12.5px;
+        letter-spacing: 1px;
+    }
+
+    .wdjg-jssx-title {
+        font-size: 20px;
+        letter-spacing: 3px;
+    }
+
+    .wdjg-jssx-title-seal {
+        width: 26px;
+        height: 26px;
+    }
+
+    .wdjg-jssx-leaf-title {
+        font-size: 13px;
+        min-height: 25px;
+        padding: 2px 16px 3px 9px;
+    }
+
+    .wdjg-jssx-foot .wdjg-jssx-btn {
+        min-width: 72px;
+        height: 30px;
+        font-size: 13px;
+        letter-spacing: 2px;
+    }
+}
+
+/* 更宽（容器 ≥ 700px，整体缩小字号或宽屏时）：留白放宽、头像更大、翻页条回到一行 */
+@container jssx (min-width: 700px) {
+    .wdjg-jssx-page-l {
+        padding: 30px 54px 22px 62px;
+    }
+
+    .wdjg-jssx-page-r {
+        padding: 26px 56px 18px 62px;
+    }
+
+    .wdjg-jssx-avatar {
+        width: 170px;
+        height: 170px;
+        margin: 8px auto 16px;
+    }
+
+    .wdjg-jssx-avatar::after {
+        inset: -16px;
+    }
+
+    .wdjg-jssx-name {
+        font-size: 32px;
+        letter-spacing: 6px;
+    }
+
+    .wdjg-jssx-role {
+        margin-top: 6px;
+        font-size: 15.5px;
+        letter-spacing: 2.5px;
+    }
+
+    .wdjg-jssx-rule {
+        margin: 10px 0 8px;
+    }
+
+    .wdjg-jssx-no {
+        font-size: 14.5px;
+        letter-spacing: 2.5px;
+    }
+
+    .wdjg-jssx-title {
+        font-size: 27px;
+        letter-spacing: 6px;
+    }
+
+    .wdjg-jssx-title-seal {
+        width: 36px;
+        height: 36px;
+    }
+
+    .wdjg-jssx-orn {
+        margin: 7px 0 6px;
+        height: 11px;
+    }
+
+    .wdjg-jssx-leaf-title {
+        font-size: 16px;
+        min-height: 32px;
+        padding: 2px 26px 4px 14px;
+    }
+
+    .wdjg-jssx-tag {
+        min-width: 72px;
+        height: 34px;
+        padding: 0 16px;
+        font-size: 15px;
+        letter-spacing: 2px;
+    }
+
+    .wdjg-jssx-cell {
+        min-height: 48px;
+    }
+
+    .wdjg-jssx-cell-v {
+        font-size: 16px;
+    }
+
+    .wdjg-jssx-foot {
+        gap: 18px;
+        padding-top: 8px;
+    }
+
+    .wdjg-jssx-foot .wdjg-jssx-btn {
+        min-width: 96px;
+        height: 38px;
+        padding: 0 18px;
+        font-size: 16px;
+        letter-spacing: 4px;
+    }
+
+    .wdjg-jssx-pager {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "prev no next";
+    }
+
+    .wdjg-jssx-pager-btn {
+        padding: 0 8px;
+        font-size: 12px;
+    }
+
+    .wdjg-jssx-pageno {
+        font-size: 12px;
+        letter-spacing: 1px;
+    }
+
+    .wdjg-jssx-sheet {
+        gap: 8px;
+        padding: 14px 16px;
+    }
+
+    .wdjg-jssx-sheet h4 {
+        font-size: 19px;
+        letter-spacing: 4px;
+    }
+
+    .wdjg-jssx-row label {
+        flex: 0 0 58px;
+        font-size: 13px;
+        letter-spacing: 1px;
+    }
+
+    .wdjg-jssx-row input {
+        height: 28px;
+        padding: 0 8px;
+        font-size: 13px;
+    }
+
+    .wdjg-jssx-sheet-acts {
+        bottom: -14px;
+        margin: auto -16px -14px;
+        padding: 8px 16px 10px;
+    }
+}

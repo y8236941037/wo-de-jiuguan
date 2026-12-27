@@ -130,7 +130,7 @@ async function qingQiuMoXing(fangAn, body, signal) {
  * @param {object} opts { kuoZhan, 库?, 方案?, messages, tools?, 温度?, 思考?, signal? }
  * @returns {{ 内容, 工具调用:[{id,名称,参数}], 用法, 模型 }}
  */
-export async function duiHua({ kuoZhan, 库 = 'yuyan', 方案, messages, tools, 温度, 思考, signal } = {}) {
+export async function duiHua({ kuoZhan, 库 = 'yuyan', 方案, messages, tools, 温度, 思考, 强制JSON, signal } = {}) {
     const fangAn = zhaoFangAn(kuoZhan, 库, 方案);
     const si = Math.max(0, Math.min(2, Number(温度 ?? 0.3)));
     const body = {
@@ -144,11 +144,18 @@ export async function duiHua({ kuoZhan, 库 = 'yuyan', 方案, messages, tools, 
     }
     const dang = SI_KAO_DANG[思考];
     if (dang) body.reasoning_effort = dang;
+    // 双智能体的故事智能体 JSON 模式：要求模型只回 JSON 对象（response_format）
+    if (强制JSON) body.response_format = { type: 'json_object' };
 
     let { res, raw } = await qingQiuMoXing(fangAn, body, signal);
     // 有的模型不认 reasoning_effort：去掉再试一次
     if (!res.ok && body.reasoning_effort && (res.status === 400 || res.status === 422)) {
         delete body.reasoning_effort;
+        ({ res, raw } = await qingQiuMoXing(fangAn, body, signal));
+    }
+    // 中转 / 模型不认 response_format：去掉再试一次
+    if (!res.ok && body.response_format && (res.status === 400 || res.status === 422)) {
+        delete body.response_format;
         ({ res, raw } = await qingQiuMoXing(fangAn, body, signal));
     }
     if (!res.ok) {
