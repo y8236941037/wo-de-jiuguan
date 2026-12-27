@@ -10,6 +10,13 @@
  *   · 属性类别不写死：先读已保存的类别，再可从世界书扫描类别合并进来
  *   · 类别 / 属性都能按故事自行添加、改名、删除、改值，改动自动保存
  *
+ * v0.16.0 玩家页重做（放进「当前世界 → 角色库」这种签页里，不再占半屏）：
+ *   · 人物卡：跟「角色属性」线装书对页同风格（枯笔墨圈头像 / 楷体姓名 / 身份 · 所属 / 墨线 / 编号 / 朱印）；
+ *     人物卡底下「简介」一行，点一下/「展开」再展开全文并显示「重新扫描」
+ *   · 玩家属性：紧凑两栏 —— 左边类别签（带条数），右边当前类别的条目格（名 / 值，点格直接改值当输入框）；
+ *     平时只显示一屏；「管理」展开编辑态（类别改名 / 删除、属性名 / 值 / 删除、新增类别 / 新增属性），
+ *     改动仍自动保存到 youXiaLeiBie[存档]
+ *
  * 导出：mountCharacterLibrary(container, ctx) → { destroy }
  *   ctx.toast?.(text)                          小提示（可选）
  *   注意：所有数据都按「当前存档」区分（见 插件本体/公共/脚本/CunDang.js）。
@@ -73,6 +80,9 @@ export function mountCharacterLibrary(container, ctx = {}) {
     let guShiMing = '';       // 当前存档的分开键（没有存档时为空）
     let leiBie = [];          // [{ 名称, 属性: [{ 名, 值 }] }]
     let leiBieLoaded = false;
+    let curLei = 0;           // 当前选中的类别下标（紧凑属性区）
+    let guanLi = false;       // 是否展开「管理」编辑态
+    let jianJieKai = false;   // 人物简介是否展开
 
     container.innerHTML = `
         <div class="wdjg-cl">
@@ -120,14 +130,40 @@ export function mountCharacterLibrary(container, ctx = {}) {
         if (destroyed) return;
 
         // 重新扫描玩家信息
-        if (e.target.closest('[data-rescan-youXia]')) {
+        if (e.target.closest('[data-rescan-youxia]')) {
             await rescanYouXia();
             return;
         }
 
+        // 选类别（紧凑属性区左边的类别签）
+        const leiTab = e.target.closest('[data-lei-tab]');
+        if (leiTab) {
+            const k = Number(leiTab.dataset.leiTab);
+            if (Number.isInteger(k) && k >= 0 && k < leiBie.length && k !== curLei) {
+                curLei = k;
+                renderPlayer({ keepScroll: true });
+            }
+            return;
+        }
+
+        // 展开 / 收起「管理」编辑态
+        if (e.target.closest('[data-toggle-guanli]')) {
+            guanLi = !guanLi;
+            if (guanLi) jianJieKai = false;
+            renderPlayer({ keepScroll: true });
+            return;
+        }
+
+        // 简介展开 / 收起
+        if (e.target.closest('[data-toggle-jianjie]')) {
+            jianJieKai = !jianJieKai;
+            renderPlayer({ keepScroll: true });
+            return;
+        }
+
         // 扫描世界书类别
-        if (e.target.closest('[data-scan-leiBie]')) {
-            const scanBtn = e.target.closest('[data-scan-leiBie]');
+        if (e.target.closest('[data-scan-leibie]')) {
+            const scanBtn = e.target.closest('[data-scan-leibie]');
             scanBtn?.setAttribute('disabled', '1');
             scanBtn.textContent = '扫描中…';
             try {
@@ -150,9 +186,9 @@ export function mountCharacterLibrary(container, ctx = {}) {
             return;
         }
 
-        // 添加类别
-        if (e.target.closest('[data-tian-jia-leiBie]')) {
-            const ming = bodyEl.querySelector('[data-xin-leiBie]')?.value?.trim();
+        // 添加类别（管理态底部的输入框）
+        if (e.target.closest('[data-tian-jia-leibie]')) {
+            const ming = bodyEl.querySelector('[data-xin-leibie]')?.value?.trim();
             if (!ming) {
                 ctx.toast?.('请先填写类别名称');
                 return;
@@ -162,27 +198,30 @@ export function mountCharacterLibrary(container, ctx = {}) {
                 return;
             }
             leiBie.push(xinLeiBie(ming));
+            curLei = leiBie.length - 1;
             await saveLeiBie();
             renderPlayer();
             return;
         }
 
         // 删除类别
-        const delLeiBie = e.target.closest('[data-shan-leiBie]');
+        const delLeiBie = e.target.closest('[data-shan-leibie]');
         if (delLeiBie) {
-            const xuHao = Number(delLeiBie.dataset.shanLeiBie);
+            const xuHao = Number(delLeiBie.getAttribute('data-shan-leibie'));
             const { 名称 } = leiBie[xuHao] || {};
             leiBie.splice(xuHao, 1);
+            if (curLei >= leiBie.length) curLei = Math.max(0, leiBie.length - 1);
             await saveLeiBie();
             renderPlayer();
             ctx.toast?.(`已删除类别「${名称 || ''}」`);
             return;
         }
 
-        // 添加属性（某个类别下）
-        if (e.target.closest('[data-tian-jia-shuXing]')) {
-            const leiBieXuHao = Number(e.target.closest('[data-tian-jia-shuXing]').dataset.leiBie);
-            const ming = bodyEl.querySelector(`[data-xin-shuXing-leiBie="${leiBieXuHao}"]`)?.value?.trim();
+        // 添加属性（管理态里某个类别下）
+        if (e.target.closest('[data-tian-jia-shuxing]')) {
+            const btn = e.target.closest('[data-tian-jia-shuxing]');
+            const leiBieXuHao = Number(btn.getAttribute('data-tian-jia-shuxing'));
+            const ming = bodyEl.querySelector(`[data-xin-shuxing-leibie="${leiBieXuHao}"]`)?.value?.trim();
             if (!ming) {
                 ctx.toast?.('请先填写属性名称');
                 return;
@@ -194,20 +233,23 @@ export function mountCharacterLibrary(container, ctx = {}) {
                 return;
             }
             target.属性.push({ 名: ming, 值: '' });
+            curLei = leiBieXuHao;
             await saveLeiBie();
             renderPlayer();
             return;
         }
 
         // 删除属性
-        const delShuXing = e.target.closest('[data-shan-shuXing]');
+        const delShuXing = e.target.closest('[data-shan-shuxing]');
         if (delShuXing) {
-            const pos = safeJson(delShuXing.dataset.shanShuXing) || {};
+            const pos = safeJson(delShuXing.getAttribute('data-shan-shuxing')) || {};
+            /* 用 getAttribute 读（属性名含大写字母时 dataset 键会被浏览器小写成 shanshuxing，取不到；v0.16.0 踩过坑） */
+            if (pos.lei === undefined || pos.shuXing === undefined) return;
             const target = leiBie[Number(pos.lei)];
             if (!target) return;
             target.属性.splice(Number(pos.shuXing), 1);
+            renderPlayer({ keepScroll: true });
             await saveLeiBie();
-            renderPlayer();
             return;
         }
 
@@ -223,19 +265,28 @@ export function mountCharacterLibrary(container, ctx = {}) {
     async function onChange(e) {
         if (destroyed) return;
         const el = e.target;
+        if (!el || !el.dataset) return;
+        // v0.16.0：HTML 属性名大小写坑——标签里写 data-shuXingZhi 时，浏览器会把属性名整段小写成
+        // data-shuxingzhi；写 data-shuxing-zhi 则变成 data-shuxing-zhi。dataset.shuXingZhi / getAttribute('data-shuxingzhi')
+        // 都取不到！所以这里统一按「连字符小写名」读：data-shuxing-zhi / data-shuxing-ming / data-leibie-name。
+        const du = (name) => {
+            const raw = el.getAttribute('data-' + name);
+            return raw === undefined ? null : raw;
+        };
+        const has = (name) => du(name) !== null;
 
-        if (el.dataset.leiBieName !== undefined) {
-            const leiBieXuHao = Number(el.dataset.leiBieName);
-            const ming = el.value.trim();
+        if (has('leibie-name')) {
+            const leiBieXuHao = Number(du('leibie-name'));
+            const ming = String(el.value ?? '').trim();
             if (leiBie[leiBieXuHao] && ming) {
                 leiBie[leiBieXuHao].名称 = ming;
                 await saveLeiBie();
             }
             return;
         }
-        if (el.dataset.shuXingMing !== undefined) {
-            const pos = safeJson(el.dataset.shuXingMing) || {};
-            const ming = el.value.trim();
+        if (has('shuxing-ming')) {
+            const pos = safeJson(du('shuxing-ming')) || {};
+            const ming = String(el.value ?? '').trim();
             const target = leiBie[Number(pos.lei)]?.属性[Number(pos.shuXing)];
             if (target && ming) {
                 target.名 = ming;
@@ -243,11 +294,11 @@ export function mountCharacterLibrary(container, ctx = {}) {
             }
             return;
         }
-        if (el.dataset.shuXingZhi !== undefined) {
-            const pos = safeJson(el.dataset.shuXingZhi) || {};
+        if (has('shuxing-zhi')) {
+            const pos = safeJson(du('shuxing-zhi')) || {};
             const target = leiBie[Number(pos.lei)]?.属性[Number(pos.shuXing)];
             if (target) {
-                target.值 = el.value;
+                target.值 = el.value ?? '';
                 await saveLeiBie();
             }
         }
@@ -335,88 +386,167 @@ export function mountCharacterLibrary(container, ctx = {}) {
 
     /* ---------------- 渲染：玩家页 ---------------- */
 
-    function renderPlayer() {
+    /**
+     * 玩家页渲染。
+     * @param {{ keepScroll?: boolean }} opt  keepScroll：只改选中的类别 / 展开收起管理时保留滚动位置
+     */
+    function renderPlayer(opt = {}) {
         if (!youXiaLoaded || destroyed) return;
         if (!guShiMing) {
             bodyEl.innerHTML = noSaveHtml();
             return;
         }
 
+        const prevScroll = opt.keepScroll ? bodyEl.scrollTop : 0;
+
         if (!youXia) {
             bodyEl.innerHTML = `
                 <div class="wdjg-cl-empty">
                     <i class="${TABS[0].icon}"></i>
                     <div>${esc(TABS[0].empty)}</div>
-                    ${ctx.saoMiaoYouXia ? '<button type="button" class="wdjg-cl-btn" data-rescan-youXia>重新扫描</button>' : '<div>请先在酒馆里准备玩家角色卡</div>'}
+                    ${ctx.saoMiaoYouXia ? '<button type="button" class="wdjg-cl-btn" data-rescan-youxia>重新扫描</button>' : '<div>请先在酒馆里准备玩家角色卡</div>'}
                 </div>`;
             return;
         }
 
+        if (curLei >= leiBie.length) curLei = Math.max(0, leiBie.length - 1);
+        if (curLei < 0) curLei = 0;
+
         bodyEl.innerHTML = `
             <div class="wdjg-cl-player">
-                <div class="wdjg-cl-player-card">
-                    <div class="wdjg-cl-avatar">
-                        ${youXia.avatar ? `<img src="${esc(youXia.avatar)}" alt="" draggable="false">` : `<i class="${TABS[0].icon}"></i>`}
+                ${renWuKaHtml()}
+                ${shuXingQuHtml()}
+            </div>`;
+        bodyEl.scrollTop = prevScroll;
+    }
+
+    /** 人物卡：跟「角色属性」线装书对页同风格（枯笔墨圈头像 / 楷体姓名 / 身份 · 所属 / 墨线 / 编号 / 朱印） */
+    function renWuKaHtml() {
+        const xing = String(youXia.name || '未命名玩家').trim().slice(0, 1) || '侠';
+        const tou = String(youXia.avatar || '').trim();
+        // 身份 · 所属：有头衔（persona title）优先当头衔行，否则用描述里拆出的 身份 · 所属
+        const touXian = String(youXia.title || '').trim();
+        const shenFen = String(youXia.身份 || '').trim();
+        const suoShu = String(youXia.所属 || '').trim();
+        let hang = '';
+        if (touXian) hang = `${esc(touXian)}${shenFen || suoShu ? `<span>·</span>${esc(shenFen)}${shenFen && suoShu ? '<span>·</span>' : ''}${esc(suoShu)}` : ''}`;
+        else if (shenFen || suoShu) hang = `${esc(shenFen)}${shenFen && suoShu ? '<span>·</span>' : ''}${esc(suoShu)}`;
+        const desc = String(youXia.desc || '').replace(/\s+/g, ' ').trim();
+        const 编号 = String(youXia.编号 || '').trim();
+        const 故事 = String(guShiMing || '').trim();
+        const rescanBtn = ctx.saoMiaoYouXia
+            ? '<button type="button" class="wdjg-cl-link wdjg-cl-link-rescan" data-rescan-youxia title="重新扫描玩家信息"><i class="fa-solid fa-rotate"></i> 重新扫描</button>'
+            : '';
+        return `
+            <div class="wdjg-cl-card" data-role="renwu-ka">
+                <div class="wdjg-cl-card-main">
+                    <div class="wdjg-cl-huan">
+                        ${tou ? `<img src="${esc(tou)}" alt="" draggable="false" onerror="this.style.display='none'">` : `<span class="wdjg-cl-huan-zi">${esc(xing)}</span>`}
                     </div>
-                    <div class="wdjg-cl-text">
+                    <div class="wdjg-cl-card-wen">
                         <div class="wdjg-cl-name">${esc(youXia.name || '未命名玩家')}</div>
-                        ${youXia.desc ? `<div class="wdjg-cl-desc">${esc(youXia.desc)}</div>` : '<div class="wdjg-cl-desc">（简介为空）</div>'}
+                        ${hang ? `<div class="wdjg-cl-role">${hang}</div>` : ''}
+                        <div class="wdjg-cl-rule"></div>
+                        <div class="wdjg-cl-meta">
+                            <span class="wdjg-cl-no">编号 <b>${esc(编号 || '—')}</b></span>
+                            ${故事 ? `<span class="wdjg-cl-story">故事 <b>${esc(故事)}</b></span>` : ''}
+                        </div>
+                        ${desc ? `<div class="wdjg-cl-jianJie${jianJieKai ? ' open' : ''}" data-role="jianJie">${esc(desc)}</div>` : ''}
                     </div>
-                    ${ctx.saoMiaoYouXia ? '<button type="button" class="wdjg-cl-btn" data-rescan-youXia title="重新扫描玩家信息"><i class="fa-solid fa-rotate"></i> 重新扫描</button>' : ''}
+                    <div class="wdjg-cl-yin" title="印" aria-hidden="true"></div>
                 </div>
-                <div class="wdjg-cl-shuXing">
-                    <div class="wdjg-cl-shuXing-head">
-                        <div class="wdjg-cl-shuXing-title">玩家属性</div>
-                        <div class="wdjg-cl-guShi">当前故事：${esc(guShiMing || '默认')}</div>
-                        <button type="button" class="wdjg-cl-btn" data-scan-leiBie title="扫描世界书里的属性分类">
-                            <i class="fa-solid fa-magnifying-glass"></i> 扫描世界书类别
-                        </button>
-                    </div>
-                    ${leiBie.length
-                        ? leiBie.map((l, i) => leiBieHtml(l, i)).join('')
-                        : '<div class="wdjg-cl-leiBie-empty">还没有属性类别，点「扫描世界书类别」或自己添加</div>'}
-                    <div class="wdjg-cl-tian-jia">
-                        <input type="text" class="wdjg-cl-input" data-xin-leiBie placeholder="新类别名称，如：灵气 / 真气">
-                        <button type="button" class="wdjg-cl-btn" data-tian-jia-leiBie><i class="fa-solid fa-plus"></i> 添加类别</button>
-                    </div>
-                </div>
+                ${desc ? `<div class="wdjg-cl-card-act">
+                    <button type="button" class="wdjg-cl-link" data-toggle-jianjie>${jianJieKai ? '收起简介' : '展开简介'}</button>
+                    ${rescanBtn}
+                </div>` : (rescanBtn ? `<div class="wdjg-cl-card-act is-end">${rescanBtn}</div>` : '')}
             </div>`;
     }
 
-    function leiBieHtml(lei, i) {
+    /** 玩家属性：紧凑两栏（左类别签 / 右条目格），管理态展开编辑 */
+    function shuXingQuHtml() {
+        if (!leiBie.length) {
+            return `
+                <div class="wdjg-cl-sx">
+                    <div class="wdjg-cl-sx-head">
+                        <div class="wdjg-cl-sx-title">玩家属性</div>
+                        <div class="wdjg-cl-sx-tools">
+                            <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm" data-scan-leibie title="扫描世界书里的属性分类"><i class="fa-solid fa-magnifying-glass"></i> 扫描世界书</button>
+                            <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm" data-toggle-guanli>${guanLi ? '完成' : '管理'}</button>
+                        </div>
+                    </div>
+                    <div class="wdjg-cl-leiBie-empty">还没有属性类别${guanLi ? '' : '。点「扫描世界书」或「管理」自己加'}。</div>
+                    ${guanLi ? `<div class="wdjg-cl-xin">
+                        <input type="text" class="wdjg-cl-input" data-xin-leibie placeholder="新类别名称，如：灵气 / 真气">
+                        <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm" data-tian-jia-leibie><i class="fa-solid fa-plus"></i> 添加类别</button>
+                    </div>` : ''}
+                </div>`;
+        }
+        const cur = leiBie[curLei] || leiBie[0];
+        return `
+            <div class="wdjg-cl-sx${guanLi ? ' is-guanLi' : ''}">
+                <div class="wdjg-cl-sx-head">
+                    <div class="wdjg-cl-sx-title">玩家属性</div>
+                    <div class="wdjg-cl-sx-tools">
+                        <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm" data-scan-leibie title="扫描世界书里的属性分类"><i class="fa-solid fa-magnifying-glass"></i> 扫描世界书</button>
+                        <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm${guanLi ? ' is-on' : ''}" data-toggle-guanli>${guanLi ? '完成' : '管理'}</button>
+                    </div>
+                </div>
+                <div class="wdjg-cl-sx-body">
+                    <div class="wdjg-cl-sx-tabs" role="tablist">
+                        ${leiBie.map((l, i) => `
+                            <button type="button" class="wdjg-cl-sx-tab${i === curLei ? ' active' : ''}" role="tab" aria-selected="${i === curLei}" data-lei-tab="${i}">
+                                <span class="wdjg-cl-sx-tab-name">${esc(l.名称 || '未命名')}</span><span class="wdjg-cl-sx-tab-n">${l.属性.length}</span>
+                            </button>`).join('')}
+                    </div>
+                    <div class="wdjg-cl-sx-panel">
+                        ${guanLi ? leiGuanLiHtml(cur, curLei) : leiGeZiHtml(cur)}
+                    </div>
+                </div>
+                ${guanLi ? `<div class="wdjg-cl-xin">
+                    <input type="text" class="wdjg-cl-input" data-xin-leibie placeholder="新类别名称，如：灵气 / 真气">
+                    <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm" data-tian-jia-leibie><i class="fa-solid fa-plus"></i> 添加类别</button>
+                </div>` : ''}
+            </div>`;
+    }
+
+    /** 只看态：当前类别的条目格（名 / 值；值可点击直接改，失焦自动保存） */
+    function leiGeZiHtml(lei) {
+        if (!lei.属性.length) {
+            return `<div class="wdjg-cl-leiBie-empty">「${esc(lei.名称)}」下还没有属性。${guanLi ? '' : '点「管理」加一条。'}</div>`;
+        }
+        return `<div class="wdjg-cl-gezi">
+            ${lei.属性.map((s, j) => {
+                const pos = esc(JSON.stringify({ lei: curLei, shuXing: j }));
+                const kong = !String(s.值 || '').trim();
+                return `<div class="wdjg-cl-ge">
+                    <span class="wdjg-cl-ge-k" title="${esc(s.名)}">${esc(s.名 || '—')}</span>
+                    <input type="text" class="wdjg-cl-ge-v${kong ? ' kong' : ''}" data-shuxing-zhi='${pos}' value="${esc(s.值)}" placeholder="—" aria-label="${esc(s.名)}" spellcheck="false">
+                </div>`;
+            }).join('')}
+        </div>`;
+    }
+
+    /** 管理态：当前类别改名 / 删除 + 属性行（名 / 值 / 删）+ 加属性 */
+    function leiGuanLiHtml(lei, i) {
         return `
             <div class="wdjg-cl-leiBie">
                 <div class="wdjg-cl-leiBie-head">
-                    <input type="text" class="wdjg-cl-input wdjg-cl-leiBie-name" data-leiBie-name="${i}"
-                           value="${esc(lei.名称)}" placeholder="类别名称">
-                    <button type="button" class="wdjg-cl-btn wdjg-cl-btn-del" data-shan-leiBie="${i}" title="删除类别">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
+                    <input type="text" class="wdjg-cl-input wdjg-cl-leiBie-name" data-leibie-name="${i}" value="${esc(lei.名称)}" placeholder="类别名称">
+                    <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm wdjg-cl-btn-del" data-shan-leibie="${i}" title="删除类别"><span class="wdjg-cl-x">×</span></button>
                 </div>
                 ${lei.属性.length
                     ? `<div class="wdjg-cl-shuXing-list">
-                        ${lei.属性
-                            .map(
-                                (s, j) => `
+                        ${lei.属性.map((s, j) => `
                             <div class="wdjg-cl-shuXing-row">
-                                <input type="text" class="wdjg-cl-input wdjg-cl-shuXing-ming"
-                                    data-shuXing-ming='${esc(JSON.stringify({ lei: i, shuXing: j }))}'
-                                    value="${esc(s.名)}" placeholder="属性名">
-                                <input type="text" class="wdjg-cl-input wdjg-cl-shuXing-zhi"
-                                    data-shuXing-zhi='${esc(JSON.stringify({ lei: i, shuXing: j }))}'
-                                    value="${esc(s.值)}" placeholder="数值">
-                                <button type="button" class="wdjg-cl-btn wdjg-cl-btn-del"
-                                    data-shan-shuXing='${esc(JSON.stringify({ lei: i, shuXing: j }))}' title="删除属性">
-                                    <i class="fa-solid fa-xmark"></i>
-                                </button>
-                            </div>`
-                            )
-                            .join('')}
+                                <input type="text" class="wdjg-cl-input wdjg-cl-shuXing-ming" data-shuxing-ming='${esc(JSON.stringify({ lei: i, shuXing: j }))}' value="${esc(s.名)}" placeholder="属性名">
+                                <input type="text" class="wdjg-cl-input wdjg-cl-shuXing-zhi" data-shuxing-zhi='${esc(JSON.stringify({ lei: i, shuXing: j }))}' value="${esc(s.值)}" placeholder="数值">
+                                <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm wdjg-cl-btn-del" data-shan-shuxing='${esc(JSON.stringify({ lei: i, shuXing: j }))}' title="删除属性"><span class="wdjg-cl-x">×</span></button>
+                            </div>`).join('')}
                     </div>`
                     : '<div class="wdjg-cl-leiBie-empty">该类别下还没有属性</div>'}
                 <div class="wdjg-cl-tian-jia wdjg-cl-tian-jia-shuXing">
-                    <input type="text" class="wdjg-cl-input" data-xin-shuXing-leiBie="${i}" placeholder="新属性名，如：金丹期">
-                    <button type="button" class="wdjg-cl-btn" data-tian-jia-shuXing="${i}" data-leiBie="${i}"><i class="fa-solid fa-plus"></i> 添加属性</button>
+                    <input type="text" class="wdjg-cl-input" data-xin-shuxing-leibie="${i}" placeholder="新属性名，如：金丹期">
+                    <button type="button" class="wdjg-cl-btn wdjg-cl-btn-sm" data-tian-jia-shuxing="${i}"><i class="fa-solid fa-plus"></i> 添加属性</button>
                 </div>
             </div>`;
     }
@@ -481,6 +611,9 @@ export function mountCharacterLibrary(container, ctx = {}) {
             youXiaLoaded = false;
             leiBie = [];
             leiBieLoaded = false;
+            curLei = 0;
+            guanLi = false;
+            jianJieKai = false;
             if (activeTab === 'player') initPlayer();
             else renderNPC();
         },

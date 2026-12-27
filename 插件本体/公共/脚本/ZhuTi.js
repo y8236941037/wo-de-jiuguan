@@ -269,7 +269,6 @@ export function qiDongZhuTi(options = {}) {
             openCharacters: dakaiDangQianShiJie,
             openJiaoSeShuXing: dakaiJiaoSeShuXing,
             openWanJie: () => dakaiWanJieBeiBao(),
-            openPlayerBag: dakaiWuPin,
             openAgent: () => dakaiZhiNengTi(),
         });
         // 按设置里保存的款式套上主面板（默认款式不加任何类名）
@@ -338,15 +337,113 @@ export function qiDongZhuTi(options = {}) {
 
     /* ---------------- 角色库（按需加载） ---------------- */
 
+    /**
+     * 当前聊天在用的玩家身份（酒馆 persona，没有 persona 时退回角色卡）。
+     *   · name / desc：name1、persona_description（{{user}} 等占位换成真名）
+     *   · title：persona 自带的头衔（power_user.persona_descriptions[头像].title，可空）
+     *   · avatar：persona 头像（/thumbnail?type=persona&file=…），没设 persona 头像时退回角色卡立绘
+     *   · 身份 / 所属：persona 描述第一行按「·｜|,，、/」拆出来的身份、所属（没有就留空）
+     */
+    function saoMiaoYouXiaRenWu() {
+        const c = globalThis.SillyTavern?.getContext?.() || {};
+        // 新版酒馆把 power_user 并进了 powerUserSettings（getContext() 上不一定有 power_user），两处都看
+        const ps = c.powerUserSettings || {};
+        const pu = c.power_user || ps;
+        const 角色 = c.characters?.[c.characterId] || {};
+        const tiHuan = (s) =>
+            String(s || '')
+                .replace(/\{\{\s*user\s*\}\}/gi, String(c.name1 || '你'))
+                .replace(/\{\{\s*char\s*\}\}/gi, String(角色.name || '角色'))
+                .replace(/<\s*user\s*>/gi, String(c.name1 || '你'))
+                .replace(/<\s*bot\s*>/gi, String(角色.name || '角色'));
+        const name = String(c.name1 || '').trim() || '玩家';
+        const desc = tiHuan(ps.persona_description || '').slice(0, 2000);
+        // 当前 persona 头像：ctx.user_avatar 可能不挂在 getContext() 上，再看 power_user 的 default_persona，最后看 persona 列表第一项
+        const personas = pu.personas && typeof pu.personas === 'object' ? pu.personas : {};
+        const descs = pu.persona_descriptions && typeof pu.persona_descriptions === 'object' ? pu.persona_descriptions : {};
+        // 「已有头像文件」的 persona：既在 personas 表里，又有描述记录（persona_descriptions 的 key 就是实际头像文件名）
+        // 实测酒馆里 personas 可能残留改名前/改名后的旧 key（文件已不存在），拿它去请求 /thumbnail 会 404，所以要挑实际存在的
+        const avatars = Object.keys(personas).filter((k) => descs[k] !== undefined || Object.keys(descs).length === 0);
+        const 候选 = [
+            String(c.user_avatar || '').trim(),
+            String(ps.user_avatar || '').trim(),
+            String(pu.default_persona || '').trim(),
+        ].filter((k) => k && (descs[k] !== undefined || personas[k] !== undefined));
+        // 同名的有一堆时，优先有描述记录、且 persona 自带 title/persona_description 的那个
+        const 实存 = (k) => descs[k] !== undefined;
+        let personaAv =
+            候选.find((k) => 实存(k) && avatars.includes(k)) ||
+            候选.find((k) => avatars.includes(k)) ||
+            avatars.find((k) => personas[k] === name && 实存(k)) ||
+            avatars.find((k) => personas[k] === name) ||
+            avatars[0] ||
+            '';
+        if (!personaAv) personaAv = 候选[0] || '';
+        let 头像 = '';
+        if (personaAv && personas[personaAv] !== undefined) {
+            头像 = `/thumbnail?type=persona&file=${encodeURIComponent(personaAv)}`;
+        } else {
+            const av = 角色.avatar ? String(角色.avatar) : '';
+            if (av) {
+                const m = av.match(/(?:^|\/)img\/avatars\/([^?#]+)/i);
+                const wen = m ? m[1] : av.replace(/^.*\//, '');
+                if (/^https?:\/\//i.test(av) || av.startsWith('/characters/')) 头像 = av;
+                else 头像 = '/characters/' + encodeURIComponent(decodeURIComponent(wen));
+            }
+        }
+        const title = String((personaAv && descs[personaAv]?.title) || '').replace(/<[^>]+>/g, '').trim().slice(0, 12);
+        // 身份 · 所属只从「短字段」里拆（标题 / 姓名括号 / 首行很短才认），
+        // 不要把一整段 persona 描述的第一句当成身份（v0.16.0 实测：真人描述第一句有 80 多字，整段塞进身份行会被截断）。
+        // 规则：① persona title 按「·｜|,，、/」拆出 身份 · 所属；② 名字后面括号里的字（如「潇潇下（38岁）」）；③ 描述首行 ≤ 16 字且含分隔符。
+        const splitDuan = (txt) => {
+            const arr = String(txt || '').split(/[·•｜|,，、/]/).map((x) => x.trim()).filter(Boolean);
+            return arr;
+        };
+        let 身份 = '';
+        let 所属 = '';
+        // title 常见两种写法：「身份：门派弟子」「门派弟子·青云宗」「某派弟子·门派」，也可能是年龄「38岁」——年龄不当身份
+        const nianLing = /^\d+\s*岁$/;
+        const titleClean = String(title || '').replace(/^身份\s*[:：]\s*/, '').trim();
+        const tDuan = splitDuan(titleClean);
+        if (tDuan.length >= 2) {
+            [身份, 所属] = tDuan;
+        } else if (tDuan.length === 1 && !nianLing.test(tDuan[0])) {
+            身份 = tDuan[0];
+        }
+        // 名字后面的括号（如「张三（剑客）」）：是「身份」类型的才拿去当身份，「38岁」这种年龄跳过
+        if (!身份) {
+            const kuo = String(c.name1 || '').match(/[（(]([^）)]{1,20})[）)]/);
+            if (kuo && !/^\d+\s*岁$/.test(kuo[1].trim())) 身份 = kuo[1].trim();
+        }
+        if (!身份 && desc) {
+            const diYi = desc.split(/\n/)[0].replace(/^[#\s*>-]+/, '').trim();
+            if (diYi.length <= 16 && /[·•｜|,，、\/]/.test(diYi)) {
+                const p = splitDuan(diYi);
+                if (p.length >= 2) {
+                    [身份, 所属] = p;
+                }
+            }
+        }
+        // 去掉身份里重复出现的名字（title 有时写「潇潇下·38岁」）
+        if (身份 === name) 身份 = '';
+        return { name, desc, title, avatar: 头像, 身份, 所属 };
+    }
+
     /** 玩家扫描回调：角色库「玩家」标签页的数据来源 */
     const youXiaCtx = {
         /** 扫描玩家信息：玩家 = 当前聊天里正在用的玩家身份（persona）。没打开聊天返回 null */
         async saoMiaoYouXia() {
             if (!huoQuDangQianCunDang()) return null;
-            const c = globalThis.SillyTavern?.getContext?.() || {};
-            const name = String(c.name1 || '').trim() || '玩家';
-            const desc = String(c.powerUserSettings?.persona_description || '').slice(0, 2000);
-            return { name, desc, shuXing: qiuShuXing(desc) };
+            const ren = saoMiaoYouXiaRenWu();
+            return {
+                name: ren.name,
+                desc: ren.desc,
+                title: ren.title,
+                avatar: ren.avatar,
+                身份: ren.身份,
+                所属: ren.所属,
+                shuXing: qiuShuXing(ren.desc),
+            };
         },
 
         /** 扫描这份存档正在用的世界书里的属性分类（不看别的世界书）；没打开聊天返回 [] */
@@ -592,7 +689,7 @@ export function qiDongZhuTi(options = {}) {
 
     /**
      * 打开当前世界；tab 传 'opinion' 一打开直接进「意见本」（原万界背包的意见本）
-     * 物品签页顶部的「⬅ 玩家背包」链接按钮 → openPlayerBag → dakaiWuPin（物品面板视图）
+     * v0.16.0 起「背包」不在当前世界签页里了：入口在「角色属性」面板右页页脚（dakaiJiaoSeShuXing 传 wuPin）
      */
     async function dakaiDangQianShiJie(tab) {
         if (!win || destroyed) return;
@@ -611,7 +708,6 @@ export function qiDongZhuTi(options = {}) {
                     youXia: youXiaCtx,
                     wuPin: wuPinCtx,
                     loadJiuGuanBooks: saoMiaoJiuGuanShiJieShu,
-                    openPlayerBag: dakaiWuPin,
                     openedWith: tab || '',
                 });
             } catch (err) {
@@ -702,6 +798,8 @@ export function qiDongZhuTi(options = {}) {
                     getContext: () => globalThis.SillyTavern?.getContext?.() || null,
                     getSettings,
                     persist,
+                    // 右页页脚的「背包」：当前世界存档里玩家 / NPC 的个人背包（/tujian/world + 存档转移）
+                    wuPin: wuPinCtx,
                 });
             } catch (err) {
                 toast('角色属性面板加载失败：' + (err?.message || err));

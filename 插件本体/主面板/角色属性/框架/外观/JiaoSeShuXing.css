@@ -9,6 +9,7 @@
      · 头像-女子.png —— 古装女子圆形头像（无人像时兜底）
    版面：左页人物卡（圆框头像 / 楷体姓名 / 身份 · 所属 / 编号 / 右下角签 + 朱印）
          右页属性册（墨迹标题 + 朱印 / 云纹分隔线 / 墨迹小标题 / 竖碑 / 纸签 / 数值格 / 翻页）
+         v0.16.0 右页页脚多一枚「背包」方钮：点开后右页整页换成背包册（玩家 / NPC 的个人背包、重新整理、存档转移）
    所有图片用 --jssx-* 变量（JS 里按模块地址解析成绝对 URL 后挂上来）。
    ============================================================ */
 
@@ -598,7 +599,7 @@
     opacity: 0.8;
 }
 
-/* ---------- 页脚：编辑 / 重置（方钮切件做底） ---------- */
+/* ---------- 页脚：背包 / 编辑 / 重置（方钮切件做底） ---------- */
 
 .wdjg-jssx-foot {
     flex: 0 0 auto;
@@ -637,11 +638,254 @@
 }
 
 .wdjg-jssx-foot .wdjg-jssx-btn {
-    min-width: 86px;
+    min-width: 78px;
     height: 34px;
-    padding: 0 14px;
+    padding: 0 10px;
     font-size: 14.5px;
-    letter-spacing: 3px;
+    letter-spacing: 2px;
+}
+
+/* 页脚「背包」方钮里的小酒坛图标（跟「当前世界」的背包图标同一张素材） */
+.wdjg-jssx-foot-ico {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-right: 2px;
+    background: var(--jssx-bag, none) center / contain no-repeat;
+    flex: 0 0 auto;
+}
+
+/* ---------- 背包册（右页整页；页脚「背包」打开） ---------- */
+
+.wdjg-jssx-bag {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.wdjg-jssx-bag-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(91, 61, 34, 0.32);
+}
+
+.wdjg-jssx-bag-back {
+    flex: 0 0 auto;
+    align-self: center;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid rgba(91, 61, 34, 0.45);
+    border-radius: 3px;
+    background: linear-gradient(180deg, #f2e6cc, #e6d4ae);
+    color: #5b4227;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", serif);
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    outline: none;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.wdjg-jssx-bag-back:hover {
+    color: #f8f0dc;
+    background: linear-gradient(180deg, #a94428, #9a3b26);
+    border-color: #5f2314;
+}
+
+.wdjg-jssx-bag-title {
+    flex: 0 0 auto;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: #201307;
+    line-height: 1.2;
+    text-shadow: 0 1px 0 rgba(255, 252, 240, 0.5);
+}
+
+.wdjg-jssx-bag-cun {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 10.5px;
+    line-height: 1.2;
+    color: #93795a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+    user-select: none;
+}
+
+/* 看谁的背包：玩家 / NPC 纸签小钮 */
+.wdjg-jssx-bag-whos {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.wdjg-jssx-bag-who {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid rgba(91, 61, 34, 0.45);
+    border-radius: 3px;
+    background: rgba(248, 240, 220, 0.6);
+    color: #5b4227;
+    font-family: var(--wdjg-serif, serif);
+    font-size: 12px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    outline: none;
+    line-height: 1;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wdjg-jssx-bag-who:hover {
+    color: #2a1a0e;
+    background: #f8f0dc;
+}
+
+.wdjg-jssx-bag-who.active {
+    color: #f8f0dc;
+    border-color: #5f2314;
+    background: linear-gradient(180deg, var(--wdjg-c-accent-hi, #b8502f), var(--wdjg-seal, #9a3b26));
+    box-shadow: inset 0 0 0 1px rgba(248, 240, 220, 0.4);
+}
+
+/* 物品列表：每条一枚小纸笺（名 / 数量 / 分类·简介） */
+.wdjg-jssx-bag-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px 2px 2px 0;
+}
+
+.wdjg-jssx-bag-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.wdjg-jssx-bag-list::-webkit-scrollbar-thumb {
+    background: rgba(91, 61, 34, 0.35);
+    border-radius: 3px;
+}
+
+.wdjg-jssx-bag-item {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+    padding: 5px 8px;
+    border: 1px solid rgba(91, 61, 34, 0.34);
+    border-radius: 2px;
+    background: rgba(248, 240, 220, 0.62);
+    box-shadow: inset 0 0 0 1px rgba(255, 251, 240, 0.6), 0 1px 0 rgba(91, 61, 34, 0.16);
+}
+
+.wdjg-jssx-bag-item-name {
+    font-family: var(--wdjg-serif, serif);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #241608;
+}
+
+.wdjg-jssx-bag-item-n {
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 11px;
+    padding: 0 5px;
+    border-radius: 2px;
+    border: 1px solid rgba(154, 59, 38, 0.45);
+    color: #8a2a18;
+    background: rgba(248, 240, 220, 0.8);
+    white-space: nowrap;
+}
+
+.wdjg-jssx-bag-item-d {
+    flex: 1 1 100%;
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 11px;
+    line-height: 1.45;
+    color: #7a6045;
+    overflow-wrap: anywhere;
+}
+
+.wdjg-jssx-bag-empty {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 14px 8px;
+    text-align: center;
+    color: #6f5638;
+    border: 1.5px dashed rgba(91, 61, 34, 0.36);
+    border-radius: 3px;
+    background: rgba(248, 240, 220, 0.4);
+    font-family: var(--wdjg-ui-font, "Microsoft YaHei", sans-serif);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.wdjg-jssx-bag-empty i {
+    font-size: 20px;
+    color: #9a3b26;
+    opacity: 0.8;
+}
+
+.wdjg-jssx-bag-empty p {
+    margin: 0;
+}
+
+.wdjg-jssx-bag-hint {
+    font-size: 11px;
+    color: #8a7355;
+}
+
+.wdjg-jssx-bag-acts {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(91, 61, 34, 0.3);
+}
+
+.wdjg-jssx-bag-acts .wdjg-jssx-pager-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12.5px;
+}
+
+.wdjg-jssx-bag-acts .wdjg-jssx-btn {
+    min-width: 78px;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 13.5px;
+    letter-spacing: 2px;
 }
 
 /* ---------- 编辑浮层（编辑 / 重置 时盖在右页上） ---------- */
@@ -813,11 +1057,36 @@
         padding: 2px 16px 3px 9px;
     }
 
+    .wdjg-jssx-foot {
+        gap: 6px;
+    }
+
+    /* 窄容器：背包 / 编辑 / 重置 三钮只占文字宽度，不再挤掉「第 X 页 · 共 Y 页」 */
     .wdjg-jssx-foot .wdjg-jssx-btn {
-        min-width: 72px;
+        min-width: 0;
         height: 30px;
-        font-size: 13px;
-        letter-spacing: 2px;
+        padding: 0 8px;
+        font-size: 12.5px;
+        letter-spacing: 0;
+    }
+
+    .wdjg-jssx-foot-ico {
+        width: 14px;
+        height: 14px;
+        margin-right: 1px;
+    }
+
+    .wdjg-jssx-pager-btn {
+        min-width: 56px;
+        height: 26px;
+        padding: 0 8px;
+        font-size: 12px;
+        letter-spacing: 1px;
+    }
+
+    .wdjg-jssx-bag-title {
+        font-size: 19px;
+        letter-spacing: 3px;
     }
 }
 
@@ -904,12 +1173,37 @@
     }
 
     .wdjg-jssx-foot .wdjg-jssx-btn {
-        min-width: 96px;
+        min-width: 92px;
         height: 38px;
-        padding: 0 18px;
+        padding: 0 16px;
         font-size: 16px;
-        letter-spacing: 4px;
+        letter-spacing: 3px;
     }
+
+    .wdjg-jssx-foot-ico {
+        width: 20px;
+        height: 20px;
+    }
+
+    .wdjg-jssx-bag-title {
+        font-size: 25px;
+        letter-spacing: 5px;
+    }
+
+    .wdjg-jssx-bag-who {
+        height: 26px;
+        padding: 0 12px;
+        font-size: 13px;
+    }
+
+    .wdjg-jssx-bag-item {
+        padding: 6px 10px;
+    }
+
+    .wdjg-jssx-bag-item-name {
+        font-size: 15px;
+    }
+}
 
     .wdjg-jssx-pager {
         grid-template-columns: auto minmax(0, 1fr) auto;

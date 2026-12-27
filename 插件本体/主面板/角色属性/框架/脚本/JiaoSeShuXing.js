@@ -9,7 +9,11 @@
  *              册页签（五维 / 状态 / 属性 / 战绩 …）可自由增减与改名；
  *              一页一页翻（‹ 上一页 / 下一页 ›，也可点页签、按左右方向键），
  *              页底显示「第壹页 · 共叁页」；
- *              底部「编辑 / 重置」木刻方钮。
+ *              底部「背包 / 编辑 / 重置」木刻方钮。
+ *   v0.16.0：「背包」入口挪到这里（原「当前世界」面板的「我的背包」签页，不和世界书 / 物品排在一起）。
+ *              点右页页脚「背包」→ 右页换成背包册（同纸笺样式）：可看 玩家 / NPC 的个人背包（只展示拥有物），
+ *              「重新整理」按这份聊天的存档重新同步，「存档转移」把当前世界 + 图鉴写进存档文件夹；
+ *              左上「‹ 返回」回到属性册。数据来自 /tujian/world（当前世界.json）与 CangKuTongBu.js。
  *
  * 数据：按「当前存档」分开，存扩展设置（getSettings / persist），键 jiaoSeShuXing（参照角色库 youXiaLeiBie 的存法）：
  *   { [存档 jian]: { 姓名, 身份, 所属, 编号, 头像?, 页:[{ 标题, 类型, 项:[{ 名, 值 }] }] } }
@@ -21,13 +25,18 @@
  *   ctx.getContext?()      酒馆 getContext（取当前存档 / persona / 角色卡）
  *   ctx.getSettings?()     扩展设置（必填，数据来源）
  *   ctx.persist?()         保存扩展设置
+ *   ctx.wuPin?             可选：物品/存档接口（保留给后续扩展）；背包现在直接走 CangKuTongBu + /tujian/world
  */
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
 import { huoQuDangQianCunDang } from '../../../../公共/脚本/CunDang.js';
+import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
+import { shuJuXinXiMing, chongXinZhengLi, baoCunDangQian } from '../../../万界背包/框架/脚本/CangKuTongBu.js';
 
 const CSS_URL = new URL('../外观/JiaoSeShuXing.css', import.meta.url).href;
 /** 素材按模块地址算成绝对 URL：面板在别的目录下打开时，写在 HTML 里的相对路径会按文档地址解析而 404 */
 const SU_CAI = (name) => new URL('../../素材/' + name, import.meta.url).href;
+/** 背包册页脚方钮的小酒坛图标：跟「当前世界」的背包图标同一张素材（当前世界/素材/图标-玩家背包.png） */
+const SU_CAI_BAG = new URL('../../../当前世界/素材/图标-玩家背包.png', import.meta.url).href;
 
 /** 五维固定碑名（原型图里那五块竖碑）；自定义页签的维度不限于此 */
 const WU_WEI = ['力', '敏', '智', '体', '运'];
@@ -152,7 +161,10 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
     let shuJu = duShuJu(ctx.getSettings, jian || '__none__');
     let moRen = moRenRenWu(ctx);
     let qianYe = 0; // 当前册页下标
-    let sheet = ''; // '' | 'edit'（编辑 / 重置 浮层）
+    let sheet = ''; // '' | 'edit' | 'reset'（编辑 / 重置 浮层）| 'bag'（背包册，占满右页）
+    let bagState = null; // { 载入中, 玩家背包:[], NPC:[], 属性:{}, cuo }
+    let bagWho = '玩家';
+    let bagSeq = 0;
     const toast = (t) => ctx.toast?.(t);
 
     container.innerHTML = `
@@ -181,6 +193,7 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         '--jssx-zhi': '纸笺-编辑.jpg',
     };
     for (const [k, f] of Object.entries(SU_CAI_MAP)) root.style.setProperty(k, `url("${SU_CAI(f)}")`);
+    root.style.setProperty('--jssx-bag', `url("${SU_CAI_BAG}")`);
     const leftEl = root.querySelector('[data-role="left"]');
     const rightEl = root.querySelector('[data-role="right"]');
 
@@ -246,6 +259,12 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         const i = Math.min(Math.max(0, qianYe), n - 1);
         const ye = 页[i];
 
+        if (sheet === 'bag') {
+            rightEl.innerHTML = `
+                <div class="wdjg-jssx-bag" data-role="bag">${renderBagHtml()}</div>`;
+            return;
+        }
+
         rightEl.innerHTML = `
             <div class="wdjg-jssx-top">
                 <div class="wdjg-jssx-title">角色属性</div>
@@ -265,6 +284,7 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
                 </div>
             </div>
             <div class="wdjg-jssx-foot">
+                <button type="button" class="wdjg-jssx-btn wdjg-jssx-btn-bag" data-act="bag" title="玩家 / NPC 的个人背包"><i class="wdjg-jssx-foot-ico" aria-hidden="true"></i>背包</button>
                 <button type="button" class="wdjg-jssx-btn" data-act="edit">编辑</button>
                 <button type="button" class="wdjg-jssx-btn" data-act="reset">重置</button>
             </div>`;
@@ -273,6 +293,97 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         leaf.innerHTML = renderLeaf(ye, i);
 
         if (sheet) rightEl.insertAdjacentHTML('beforeend', sheet === 'reset' ? renderResetSheet() : renderEditSheet(i));
+    }
+
+    /* ---------------- 背包册（右页整页；入口 = 页脚「背包」） ---------------- */
+
+    function renderBagHtml() {
+        const st = bagState;
+        const cun = cunMing();
+        if (!st || st.载入中) {
+            return `
+                <div class="wdjg-jssx-bag-head">
+                    <button type="button" class="wdjg-jssx-bag-back" data-act="bag-close">‹ 返回</button>
+                    <div class="wdjg-jssx-bag-title">背包</div>
+                </div>
+                <div class="wdjg-jssx-bag-empty"><i class="fa-solid fa-spinner fa-spin"></i><p>正在读当前世界的存档……</p></div>`;
+        }
+        const npcList = Array.isArray(st.NPC) ? st.NPC : [];
+        const 列表 = bagWho === '玩家' ? (Array.isArray(st.玩家背包) ? st.玩家背包 : []) : (npcList.find((n) => n.名称 === bagWho)?.物品 || []);
+        const who = (id, label, on) => `<button type="button" class="wdjg-jssx-bag-who${on ? ' active' : ''}" data-act="bag-who" data-who="${esc(id)}" role="tab" aria-selected="${on}">${esc(label)}</button>`;
+        return `
+            <div class="wdjg-jssx-bag-head">
+                <button type="button" class="wdjg-jssx-bag-back" data-act="bag-close">‹ 返回</button>
+                <div class="wdjg-jssx-bag-title">背包</div>
+                <span class="wdjg-jssx-bag-cun" title="${esc(cun.jian)}">${esc(cun.cun ? cun.ming : '未开档')}</span>
+            </div>
+            <div class="wdjg-jssx-bag-whos" role="tablist">
+                ${who('玩家', '玩家', bagWho === '玩家')}
+                ${npcList.map((n) => who(n.名称, n.名称, n.名称 === bagWho)).join('')}
+            </div>
+            ${st.cuo
+                ? `<div class="wdjg-jssx-bag-empty"><i class="fa-solid fa-triangle-exclamation"></i><p>${esc(st.cuo)}</p></div>`
+                : `<div class="wdjg-jssx-bag-list">
+                    ${列表.length
+                        ? 列表.map((it) => `
+                            <div class="wdjg-jssx-bag-item">
+                                <span class="wdjg-jssx-bag-item-name">${esc(it.名称)}</span>
+                                <span class="wdjg-jssx-bag-item-n">× ${esc(it.数量 ?? 1)}</span>
+                                <span class="wdjg-jssx-bag-item-d">${esc(it.分类 || '')}${it.分类 && it.简介 ? ' · ' : ''}${esc(it.简介 || '')}</span>
+                            </div>`).join('')
+                        : `<div class="wdjg-jssx-bag-empty"><i class="fa-solid fa-feather-pointed"></i><p>${bagWho === '玩家' ? '玩家背包还是空的。' : '这个 NPC 的背包还是空的。'}</p><p class="wdjg-jssx-bag-hint">当前世界只在存档里有内容：把物品放进背包后，这里才会显示。</p></div>`}
+                </div>`}
+            <div class="wdjg-jssx-bag-acts">
+                <button type="button" class="wdjg-jssx-pager-btn" data-act="bag-sync" title="按这份聊天的存档重新同步当前世界"><i class="fa-solid fa-rotate"></i> 重新整理</button>
+                <button type="button" class="wdjg-jssx-btn" data-act="bag-save" title="把当前世界 + 世界图鉴写进存档文件夹">存档转移</button>
+            </div>`;
+    }
+
+    /** 当前存档的显示名（没有存档返回 { cun:false }） */
+    function cunMing() {
+        try {
+            const c = huoQuDangQianCunDang(ctx.getContext);
+            if (!c) return { cun: false, jian: '', ming: '' };
+            return { cun: true, jian: c.jian, ming: `${c.ming} · ${shuJuXinXiMing(c)}` };
+        } catch {
+            return { cun: false, jian: '', ming: '' };
+        }
+    }
+
+    async function loadBag() {
+        const my = ++bagSeq;
+        bagState = { 载入中: true, 玩家背包: [], NPC: [], 属性: {}, cuo: '' };
+        if (sheet === 'bag') renderRight();
+        const c = (() => {
+            try {
+                return huoQuDangQianCunDang(ctx.getContext);
+            } catch {
+                return null;
+            }
+        })();
+        if (!c) {
+            bagState = { 载入中: false, 玩家背包: [], NPC: [], 属性: {}, cuo: '' };
+            if (sheet === 'bag' && my === bagSeq) renderRight();
+            return;
+        }
+        try {
+            await chongXinZhengLi(ctx.getContext);
+            const w = await qingQiuChaJian(`/tujian/world?存档=${encodeURIComponent(c.jian)}`, undefined, 'GET');
+            if (my !== bagSeq) return;
+            const dq = w?.当前世界 || {};
+            bagState = {
+                载入中: false,
+                玩家背包: Array.isArray(dq.玩家背包) ? dq.玩家背包 : [],
+                NPC: Array.isArray(dq.NPC) ? dq.NPC : [],
+                属性: dq.属性 || {},
+                cuo: '',
+            };
+            if (bagWho !== '玩家' && !bagState.NPC.some((n) => n.名称 === bagWho)) bagWho = '玩家';
+        } catch (err) {
+            if (my !== bagSeq) return;
+            bagState = { 载入中: false, 玩家背包: [], NPC: [], 属性: {}, cuo: String(err?.message || err) };
+        }
+        if (sheet === 'bag' && !destroyed) renderRight();
     }
 
     /** 一页的内容：按类型分三种排法（五维 / 状态 / 格子） */
@@ -396,10 +507,45 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
 
     /* ---------------- 事件 ---------------- */
 
+    let bagBusy = false; // 背包册的「重新整理 / 存档转移」进行中
+
     function onRootClick(e) {
         const el = e.target.closest('[data-act]');
         if (!el || !root.contains(el)) return;
         const act = el.dataset.act;
+
+        /* ---- 背包册 ---- */
+        if (act === 'bag') {
+            if (sheet === 'bag') return;
+            sheet = 'bag';
+            bagState = null;
+            renderRight();
+            loadBag().catch(() => {});
+            return;
+        }
+        if (act === 'bag-close') { sheet = ''; renderRight(); return; }
+        if (act === 'bag-who') {
+            const w = el.dataset.who || '玩家';
+            if (w === bagWho) return;
+            bagWho = w;
+            renderRight();
+            return;
+        }
+        if (act === 'bag-sync') {
+            if (bagBusy) return;
+            bagBusy = true;
+            loadBag().then(() => { bagBusy = false; toast('已按这份聊天的存档重新整理'); }).catch(() => { bagBusy = false; });
+            return;
+        }
+        if (act === 'bag-save') {
+            if (bagBusy) return;
+            bagBusy = true;
+            baoCunDangQian(ctx.getContext)
+                .then((r) => toast(r?.ok === false ? r.cuo : '已存档转移：当前世界 + 世界图鉴 → 数据信息存档'))
+                .catch((err) => toast(err?.message || String(err)))
+                .finally(() => { bagBusy = false; });
+            return;
+        }
 
         if (act === 'prev') { if (qianYe > 0) { qianYe--; sheet = ''; renderRight(); } return; }
         if (act === 'next') { if (qianYe < shuJu.页.length - 1) { qianYe++; sheet = ''; renderRight(); } return; }
@@ -450,8 +596,8 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         if (destroyed) return;
         const tag = String(e.target?.tagName || '').toUpperCase();
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        // 面板没打开（视图切走了）不抢方向键
-        if (!container.querySelector('.wdjg-jssx') || container.offsetParent === null) return;
+        // 面板没打开（视图切走了）/ 背包册打开时不抢方向键
+        if (!container.querySelector('.wdjg-jssx') || container.offsetParent === null || sheet === 'bag') return;
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         // 焦点在按钮上时：阻止浏览器把方向键当「移动焦点」再触发 click，统一由这里翻页
         e.preventDefault();

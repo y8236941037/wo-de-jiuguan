@@ -2,10 +2,12 @@
    当前世界面板样式（位置：插件本体/主面板/当前世界/框架/外观/）
    由 框架/脚本/DangQianShiJie.js 打开时加载，关闭时卸载。
    v0.11.0：「当前世界」面板 = 三个签页 + 一个页脚链接
-     角色库（玩家 / 非玩家，挂 插件功能区/故事区/人物/界面的脚本/角色库.js）
+     角色库（玩家 / 非玩家，挂 插件功能区/故事区/人物/界面的脚本/角色库.js；v0.16.0 玩家页改成线装书对页同风格）
      世界书（酒馆加载的世界书，挂 插件功能区/故事区/世界书/界面框架/世界书.js）
-     物品（挂 插件功能区/故事区/物品/脚本/WuPin.js；顶部「玩家背包」链接按钮 → 物品面板视图）
+     物品（物品册，挂 插件功能区/故事区/物品/脚本/WuPin.js；v0.16.0 图标换成行囊）
      意见本（卡片页脚链接打开）
+   v0.16.0：去掉「我的背包」签页（4 签 → 3 签）与物品签页顶部「⬅ 玩家背包」链接按钮；
+     「背包」移到角色属性面板右页页脚（JiaoSeShuXing.css 的 .wdjg-jssx-bag*）
    暖色纸质主题：沿用公共令牌 --wdjg-c-* / --wdjg-paper* / --wdjg-ink*；
    素材在 当前世界/素材/（本文件在 框架/外观/，往上三层）：背景 背景-当前世界.jpg；图标 图标-*.png。
    ============================================================ */
@@ -67,7 +69,7 @@
     color: var(--wdjg-ink-soft, #6f5638);
 }
 
-/* ---------- 外层签页：三段并列的纸面分段签（玩家 / 非玩家 / 玩家背包），选中墨红印章 ---------- */
+/* ---------- 外层签页：三段并列的纸面分段签（角色库 / 世界书 / 物品），选中墨红印章 ---------- */
 .wdjg-dqsj-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -395,9 +397,7 @@
     }
 }
 
-/* 玩家背包签页：物品面板顶部那条「⬅ 玩家背包」链接按钮，贴左对齐。
-   公共方章按钮覆盖层（.wdjg-window .wdjg-btn…）优先级比面板自己的样式高，
-   纸白底上图标字色会被压成纸白——这里用更高权重的选择器把字色改回墨色 */
+/* ---------- 物品签页的顶链（物品面板自带，外层不再传 topLink；万一有别的入口传了，也保持墨字） ---------- */
 .wdjg-window .wdjg-dqsj-main .wdjg-wp-toplink {
     align-self: flex-start;
     color: #2a1a0e;
@@ -415,98 +415,4 @@
 
 .wdjg-window .wdjg-dqsj-main .wdjg-wp-toplink:hover i {
     color: #f8f0dc;
-}
-
-/* ---------- 我的背包（玩家 / NPC 的个人背包，只展示拥有物） ---------- */
-.wdjg-dqsj-bag {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 4px 2px 8px;
-}
-
-.wdjg-dqsj-bag-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.wdjg-dqsj-bag-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 16px;
-    font-weight: 700;
-    color: #2a1a0e;
-    letter-spacing: 1px;
-}
-
-.wdjg-dqsj-bag-title img {
-    width: 22px;
-    height: 22px;
-}
-
-.wdjg-dqsj-bag-cun {
-    font-size: 12px;
-    color: #6b543d;
-}
-
-.wdjg-dqsj-bag-whos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
-
-.wdjg-dqsj-bag-who-label {
-    font-size: 12px;
-    color: #6b543d;
-}
-
-.wdjg-dqsj-bag-who {
-    padding: 3px 10px;
-    border: 1px solid rgba(120, 90, 60, 0.35);
-    border-radius: 999px;
-    background: rgba(255, 250, 235, 0.55);
-    font-size: 12.5px;
-    color: #2a1a0e;
-    cursor: pointer;
-    user-select: none;
-}
-
-.wdjg-dqsj-bag-who.active {
-    background: #8a4b2a;
-    border-color: #8a4b2a;
-    color: #f8f0dc;
-}
-
-.wdjg-dqsj-bag-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 60px;
-}
-
-.wdjg-dqsj-bag-item {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 8px;
-    padding: 6px 10px;
-    border: 1px solid rgba(120, 90, 60, 0.25);
-    border-radius: 6px;
-    background: rgba(255, 250, 235, 0.45);
-}
-
-.wdjg-dqsj-bag-item-name {
-    font-weight: 600;
-    color: #2a1a0e;
-}
-
-.wdjg-dqsj-bag-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
 }
