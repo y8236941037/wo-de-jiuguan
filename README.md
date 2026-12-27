@@ -6,6 +6,20 @@ SillyTavern 扩展插件。
 
 ## 版本
 
+### 0045 · v0.17.0 开发规则改版：不碰酒馆源码，只走「提示词约定格式」＋酒馆代码自检
+
+- **起因**：为避免将来和酒馆作者 / 第三方产生版权纠纷，用户要求改开发规则——**不碰酒馆的代码**，要数据只靠两件事：① 在提示词里约定「AI 输出必须带的格式」；② 按这个格式、从输出内容里把数据读回来。
+- **规则改动**（`开发规则.md`）：
+  - 总原则新增第 6 条「不碰酒馆源码，只走格式约定」：酒馆安装目录里的代码不读、不抄、不 import、不改、不复制；只走两条路——官方对外接口（`getContext()` 公开只读字段、`eventSource.on` 事件、`setExtensionPrompt` 注入提示词、自己的 `/api/plugins/wo-de-jiuguan/*`）与「提示词约定输出格式 → 按标记读回」（范式：`公共/字符串规则/脚本/ZiFuGuiZe.js` 的 `shengChengTiShi()` + `chouQu()`）。
+  - 新增 **§十一 酒馆代码 & 内部状态审计**：判定口径（合规 / 灰色历史遗留 / 违规）、本轮审计结论、**历史灰名单**（5 个文件 44 处，只减不增，每行都写了怎么拆）、保留的官方用法清单。
+  - 禁止事项补一条：不读、不抄、不改酒馆源码；不复制它的函数实现、不往它的目录写脚本。
+- **审计结论（这一版先查自己有没有动酒馆的代码）**：
+  - **没有动**。仓库 `git ls-files` 与历史 123 个提交里都没有酒馆源码（`public/…` / `scripts/…` / `lib/…` / `*.user.js`）；95 个代码/样式文件里没有 `eval` / `new Function` / `MutationObserver`，没有读写酒馆的 `localStorage`（只存自己的 `wdjg.window.*` 窗口位置），没有往酒馆目录写文件。
+  - 酒馆安装目录 `git status` 只有 `?? config.yaml.bak-wo-de-jiuguan`（安装脚本做的备份），**源码文件无改动**；`config.yaml` 只被安装脚本改过 `enableServerPlugins: false → true` 一项；两个目录联接是安装方式本身。
+  - **历史灰色点（只减不增，已登记）**：`JiuGuanShuJu.js`（动态 import 酒馆的 `world-info.js / script.js / power-user.js / openai.js` + 读内部变量，20 处）、`YingYongXuanZe.js`「应用全局」（点酒馆设置界面 DOM、改 `oai_settings`、斜杠命令，20 处）、`ZhuRuKou.js`（`from '…/extensions.js' / '…/script.js'`，2 处）、`APIDangAn.js`（`import('script.js')` 拿请求头，1 处）、`GengXin.js`（同，1 处）。明确违规则 0。
+- **新增自检工具** `插件本体/工具/JiuGuanZiJian.mjs`：`node 插件本体/工具/JiuGuanZiJian.mjs [--check|--json]` —— 扫 `插件本体 / 插件功能区 / 服务端插件` 的 js/mjs/css/html（跳过资源与用户数据、注释不算），对照 `开发规则.md` §十一 历史灰名单；新文件碰酒馆内部或超过登记次数 → 报违规并退出码 1。
+- **版本**：`0.16.0 → 0.17.0`（`BanBenTongBu.mjs minor`）；`JiuGuanZiJian.mjs --check`：灰色 5 文件 44 处全部在灰名单内、违规 0。
+
 ### 0044 · v0.16.0 角色库玩家页改版（线装书对页同款人物卡 · 紧凑属性区）＋「背包」移进角色属性面板
 
 - **玩家信息重做**（当前世界 → 角色库 → 玩家）：按「角色属性」线装书对页的同款风格做了一张适合放进签页的米白纸卡（`.wdjg-cl-card`）：枯笔墨圈头像 `墨圈-头像.png`（64px，`::after` 墨圈 `inset:-7px`）+ 楷体姓名 + 身份 / 所属行 + 虚线分隔 + 「编号 / 故事」一行 + 单行简介（省略号，点「展开简介 / 收起简介」展开）；朱印 `朱印.png` 移到卡片底部右下角（`right:8px; bottom:5px`），操作行（「展开简介」「重新扫描」）在卡片底部虚线行——右留 40px 给朱印让位，不再压字。
