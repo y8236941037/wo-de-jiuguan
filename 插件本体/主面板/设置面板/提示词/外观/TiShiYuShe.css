@@ -1,0 +1,229 @@
+/* ============================================================
+   提示词面板样式（位置：插件本体/主面板/设置面板/提示词/外观/）
+   由 脚本/TiShiYuShe.js 在打开面板时加载，关闭时卸载
+   和「字符串提取」同一套暖色纸质：纸卡、楷体墨红小标题、纸面输入框、纸签标签。
+   前缀 wdjg-ts-
+   ============================================================ */
+
+.wdjg-ts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 2px 16px;
+    color: #3b2a1a;
+    font-size: 13px;
+}
+
+.wdjg-ts-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wdjg-ts-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #2a1a0e;
+}
+
+.wdjg-ts-title i {
+    color: #9a3b26;
+    font-size: 15px;
+}
+
+.wdjg-ts-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #6f5638;
+    cursor: pointer;
+}
+
+.wdjg-ts-switch input {
+    accent-color: #9a3b26;
+    cursor: pointer;
+}
+
+/* 分区纸卡 */
+.wdjg-ts-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 11px 13px;
+    border-radius: 5px;
+    border: 1.5px solid rgba(91, 61, 34, 0.42);
+    background: linear-gradient(170deg, #fbf5e6, #f3e8cf);
+    box-shadow: inset 0 0 0 2px rgba(248, 240, 220, 0.55), 0 2px 0 rgba(91, 61, 34, 0.12);
+}
+
+.wdjg-ts-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 8px;
+    border-left: 3px solid #9a3b26;
+    font-family: var(--wdjg-serif, "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", "SimSun", serif);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #2a1a0e;
+}
+
+.wdjg-ts-note {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #6f5638;
+}
+
+.wdjg-ts-empty {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #6f5638;
+    padding: 7px 9px;
+    border-radius: 3px;
+    border: 1px dashed rgba(91, 61, 34, 0.35);
+    background: rgba(253, 248, 236, 0.6);
+}
+
+/* 预设卡片 */
+.wdjg-ts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wdjg-ts-yu {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 11px;
+    border-radius: 3px;
+    background: linear-gradient(170deg, #fdf8ec, #f6ecd5);
+    border: 1px solid rgba(91, 61, 34, 0.28);
+    border-left: 3px solid rgba(154, 59, 38, 0.55);
+}
+
+.wdjg-ts-yu-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-ts-yu-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: #2a1a0e;
+}
+
+.wdjg-ts-yu-head .wdjg-ts-switch {
+    margin-left: auto;
+}
+
+.wdjg-ts-yu-desc {
+    font-size: 12px;
+    line-height: 1.65;
+    color: #4a3520;
+}
+
+.wdjg-ts-yu-fmt {
+    font-size: 12px;
+    color: #6f5638;
+}
+
+.wdjg-ts-yu-ex {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #6f5638;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* 纸签 */
+.wdjg-ts-tag {
+    padding: 1px 7px;
+    border-radius: 2px;
+    font-size: 11px;
+    border: 1px solid rgba(154, 59, 38, 0.38);
+    background: rgba(154, 59, 38, 0.06);
+    color: #9a3b26;
+    white-space: nowrap;
+}
+
+.wdjg-ts-tag.ok {
+    border-color: rgba(79, 122, 50, 0.5);
+    background: rgba(79, 122, 50, 0.08);
+    color: #4f7a32;
+}
+
+/* 本存档拿到的世界简介 */
+.wdjg-ts-get {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 11px;
+    border-radius: 3px;
+    background: linear-gradient(170deg, #fbf5e6, #f5ebd4);
+    border: 1px solid rgba(91, 61, 34, 0.25);
+    border-left: 3px solid rgba(79, 122, 50, 0.6);
+}
+
+.wdjg-ts-get-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wdjg-ts-get-title {
+    font-weight: 700;
+    color: #2a1a0e;
+}
+
+.wdjg-ts-get-time {
+    margin-left: auto;
+    font-size: 11px;
+    color: #6f5638;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.wdjg-ts-get-text {
+    line-height: 1.7;
+    color: #2a1a0e;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* 提示词预览 */
+.wdjg-ts-pre {
+    margin: 0;
+    padding: 9px 11px;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-radius: 3px;
+    background: #fdf8ec;
+    border: 1.5px solid rgba(91, 61, 34, 0.32);
+    box-shadow: inset 0 1px 2px rgba(91, 61, 34, 0.08);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #3b2a1a;
+}
+
+.wdjg-ts-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}

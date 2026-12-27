@@ -17,10 +17,12 @@
  *   jiaoYanZiDingYi(input, getSettings)      校验并生成一条自定义规则 → { ok, 规则?, cuo? }
  *   shanChuZiDingYi(getSettings, id)         删除一条自定义规则
  *   chouQu(messages, rules)                  提取：{ 规则: [{ id, 名称, 数量, 未闭合, 项, 截断 }], 总数 }
- *   shengChengTiShi(rules, fuJia)            生成提示词文字
+ *   shengChengTiShi(rules, fuJia, getSettings, cun) 生成提示词文字（含「世界简介」预设；cun = 当前存档）
  *   shuaXinTiShi(getContext, getSettings)    按当前设置刷新注入（关闭时注入空字符串）
  *   anZhuangZiFuTiShi(getContext, getSettings) 启动时调用一次：应用注入
  */
+import { huoQuDangQianCunDang } from '../../脚本/CunDang.js';
+import { huoQuTiShiSheZhi, yingGaiZhuRu } from './TiShiYuShe.js';
 
 const TI_SHI_KEY = 'wo-de-jiuguan-zifu';
 const XIANG_SHI_MING_ZUI_CHANG = 20;
@@ -168,10 +170,49 @@ export function chouQu(messages, rules) {
 
 /* ---------------- 提示词 ---------------- */
 
-/** 把规则写成给 API 看的说明。自定义规则和内置规则一起写进去，补充说明附在最后 */
-export function shengChengTiShi(rules, fuJia = '') {
+/** 世界简介预设的提示词（最高优先级：第一次回复时先输出世界简介，再写故事正文） */
+function shiJieJianJieDuan() {
+    const k = '<世界简介>';
+    const j = '</世界简介>';
+    return [
+        '【最高优先级 · 世界简介 · 只在新开存档的第一次回复生效】',
+        '这是这段故事的开头。请先写出世界简介：把故事的背景、地点、时代、主要势力等，用 ' + k + ' 与 ' + j + ' 包裹，',
+        '放在回复的最前面、故事正文之前。',
+        '格式示例：' + k + '这里写世界简介（两三句话到一小段）' + j,
+        '世界简介写完，再接着写故事正文（正文里不要重复世界简介）。',
+        '此后每一轮的回复都不需要再写世界简介。',
+    ].join('\n');
+}
+
+/**
+ * 把规则写成给 API 看的说明。自定义规则和内置规则一起写进去，补充说明附在最后。
+ * @param {Array} rules         huoQuGuiZe 的结果
+ * @param {string} fuJia        补充说明
+ * @param {object} [getSettings] 设置取值函数（用来判断「世界简介」预设开关 & 这份存档是否已拿到简介）
+ * @param {object|null} [cun]   当前存档（huoQuDangQianCunDang 的结果）：
+ *                              · 不传（undefined）→ 不知道存档：开关开着就写「世界简介」；
+ *                              · 传了（含 null）→ 只有「开关开着 + 这份存档还没拿到过简介」才写。
+ */
+export function shengChengTiShi(rules, fuJia = '', getSettings = null, cun = undefined) {
     const guiZe = Array.isArray(rules) ? rules : [];
-    const lines = ['【字符串规则】插件会识别下列标记，生成内容时必须严格遵守：'];
+    const lines = [];
+
+    // 最高优先级：世界简介预设（只在这份存档还没拿到过世界简介时写进去）
+    let yuSheKai = true;
+    if (getSettings) {
+        try {
+            yuSheKai = huoQuTiShiSheZhi(getSettings).shiJieJianJie.启用 !== false;
+        } catch {
+            yuSheKai = true;
+        }
+    }
+    let zhuShe = yuSheKai;
+    if (yuSheKai && cun !== undefined) {
+        zhuShe = !!(cun && getSettings && yingGaiZhuRu(getSettings, cun));
+    }
+    if (zhuShe) lines.push(shiJieJianJieDuan());
+
+    lines.push('【字符串规则】插件会识别下列标记，生成内容时必须严格遵守：');
 
     const wupin = guiZe.find((g) => g.id === 'wupin');
     const zhonglei = guiZe.find((g) => g.id === 'wupin-zhonglei');
@@ -212,7 +253,18 @@ export function shuaXinTiShi(getContext, getSettings) {
         return { ok: false, cuo: '酒馆没提供 setExtensionPrompt，无法注入字符串规则提示词' };
     }
     const zi = huoQuZiFuSheZhi(getSettings);
-    const text = zi.tiShiKaiGuan ? shengChengTiShi(huoQuGuiZe(getSettings), zi.tiShiFuJia) : '';
+    if (!zi.tiShiKaiGuan) {
+        ctx.setExtensionPrompt(TI_SHI_KEY, '', 0, 0, false, 0);
+        return { ok: true, 开启: false };
+    }
+    // 当前存档：决定「世界简介」预设还要不要写进去（每份存档只第一次注入）
+    let cun = null;
+    try {
+        cun = huoQuDangQianCunDang(getContext);
+    } catch {
+        cun = null;
+    }
+    const text = shengChengTiShi(huoQuGuiZe(getSettings), zi.tiShiFuJia, getSettings, cun);
     // position 0 = IN_PROMPT（酒馆 extension_prompt_types.IN_PROMPT），role 0 = SYSTEM
     ctx.setExtensionPrompt(TI_SHI_KEY, text, 0, 0, false, 0);
     return { ok: true, 开启: !!text };

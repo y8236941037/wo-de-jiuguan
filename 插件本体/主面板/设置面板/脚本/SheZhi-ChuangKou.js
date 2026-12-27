@@ -138,6 +138,13 @@ export function mountSettingsView(container, ctx = {}) {
                     </div>
                     <button type="button" class="wdjg-btn" id="wdjg-set-zifu">打开</button>
                 </div>
+                <div class="wdjg-set-row" data-icon="毛笔">
+                    <div class="wdjg-set-row-text">
+                        <div class="wdjg-set-row-title">提示词</div>
+                        <div class="wdjg-set-row-desc">插件自带的提示词预设（世界简介）· 每份存档只第一次生效</div>
+                    </div>
+                    <button type="button" class="wdjg-btn" id="wdjg-set-tishi">打开</button>
+                </div>
             </div>
             <div class="wdjg-set-group">
                 <div class="wdjg-set-group-title" data-icon="齿轮">关 于</div>
@@ -187,6 +194,11 @@ export function mountSettingsView(container, ctx = {}) {
     // 字符串提取 → 打开字符串提取面板（主窗口里的一个视图）
     container.querySelector('#wdjg-set-zifu').addEventListener('click', () => {
         ctx.openZiFu?.();
+    });
+
+    // 提示词 → 打开提示词面板（主窗口里的一个视图；v0.18.0）
+    container.querySelector('#wdjg-set-tishi').addEventListener('click', () => {
+        ctx.openTiShi?.();
     });
 
     // 绘图 API 设置 → 打开绘图 API 库（本地绘图页）

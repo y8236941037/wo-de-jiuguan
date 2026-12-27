@@ -18,6 +18,10 @@
  *
  *   启动后会静默检查一次新版本（有新版本就自动升级，见 公共/脚本/GengXin.js）。
  *
+ *   提示词（v0.18.0 起）：
+ *     · 字符串规则提示词（ZiFuGuiZe.anZhuangZiFuTiShi）：文首的「世界简介」预设 + 字符串规则
+ *     · 世界简介预设（TiShiYuShe.anZhuangTiShiYuShe）：每份存档只注入一次；收到消息后自动提取
+ *
  *   关闭主窗口 = 退出：子面板、主窗口、全局监听、面板样式全部清掉，只留顶栏按钮；
  *   下次再点按钮重新启动。
  */
@@ -27,11 +31,12 @@ import { jiaZaiMoKuai } from './公共/脚本/AnXuJiaZai.js';
 import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 import { anZhuangJianCe } from './公共/开发者监测/脚本/ChuanRuJianCe.js';
 import { anZhuangZiFuTiShi } from './公共/字符串规则/脚本/ZiFuGuiZe.js';
+import { anZhuangTiShiYuShe } from './公共/字符串规则/脚本/TiShiYuShe.js';
 import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚本/TuJianZiDong.js';
 import { anZhuangCangKuTongBu } from './主面板/万界背包/框架/脚本/CangKuTongBu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
@@ -107,6 +112,9 @@ jQuery(async () => {
 
     // 字符串规则提示词：启动时就按已保存的设置注入（面板关闭也继续生效）
     anZhuangZiFuTiShi(getContext, getSettings);
+
+    // 提示词预设「世界简介」（v0.18.0）：收到 / 编辑 / 重roll 消息后自动提取 <世界简介>…</世界简介>，每份存档只触发一次
+    anZhuangTiShiYuShe(getContext, getSettings);
 
     // 世界图鉴：挂上聊天事件，之后自动识别并归档（只挂事件，启动时不做网络请求）
     anZhuangTuJian(getContext, getSettings);

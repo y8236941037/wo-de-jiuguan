@@ -23,6 +23,7 @@ import { initFloatingWindow } from './ChuangKou.js';
 import { mountMainView, mountSettingsButton, setSettingsButtonActive } from '../../主面板/脚本/Zhu-ChuangKou.js';
 import { yingYongKuanShi } from '../../主面板/款式/脚本/KuanShi.js';
 const ZI_FU_JS = new URL('../../主面板/设置面板/字符串提取/脚本/ZiFuChuanTiQu.js', import.meta.url).href;
+const TI_SHI_JS = new URL('../../主面板/设置面板/提示词/脚本/TiShiYuShe.js', import.meta.url).href;
 const KUAN_SHI_XUAN_ZE_JS = new URL('../../主面板/设置面板/款式选择/脚本/KuanShiXuanZe.js', import.meta.url).href;
 
 const GONG_GONG_CSS = new URL('../外观/GongGongYangShi.css', import.meta.url).href;
@@ -181,6 +182,8 @@ export function qiDongZhuTi(options = {}) {
     let loadingItemPanel = false;
     let zifuPanel = null;
     let loadingZiFu = false;
+    let tiShiPanel = null;
+    let loadingTiShi = false;
     let devPanel = null;
     let kuanShiPanel = null;
     let loadingKuanShi = false;
@@ -246,6 +249,7 @@ export function qiDongZhuTi(options = {}) {
                 <div class="wdjg-view" id="wdjg-view-items"></div>
                 <div class="wdjg-view" id="wdjg-view-dev"></div>
                 <div class="wdjg-view" id="wdjg-view-zifu"></div>
+                <div class="wdjg-view" id="wdjg-view-tishi"></div>
                 <div class="wdjg-view" id="wdjg-view-tujian"></div>
                 <div class="wdjg-view" id="wdjg-view-kuanshi"></div>
                 <div class="wdjg-view" id="wdjg-view-agent"></div>
@@ -299,7 +303,7 @@ export function qiDongZhuTi(options = {}) {
         if (settingsBtn) actionsEl.insertBefore(settingsBtn, win.querySelector('#wdjg-btn-close'));
 
         win.querySelector('#wdjg-btn-close').addEventListener('click', guanBi);
-        win.querySelector('#wdjg-btn-back').addEventListener('click', () => showView(['zifu', 'kuanshi'].includes(currentView) ? 'settings' : 'main'));
+        win.querySelector('#wdjg-btn-back').addEventListener('click', () => showView(['zifu', 'kuanshi', 'tishi'].includes(currentView) ? 'settings' : 'main'));
 
         document.addEventListener('keydown', onKeydown);
         showView('main');
@@ -324,6 +328,7 @@ export function qiDongZhuTi(options = {}) {
                     toast,
                     openApiLib: apiCtx.openApiLib,
                     openZiFu: () => dakaiZiFu(),
+                    openTiShi: () => dakaiTiShi(),
                     openKuanShi: () => dakaiKuanShi(),
                 });
                 settingsMounted = true;
@@ -628,6 +633,34 @@ export function qiDongZhuTi(options = {}) {
         showView('zifu');
     }
 
+    /* ---------------- 提示词（设置面板里的入口，按需加载；v0.18.0） ---------------- */
+
+    async function dakaiTiShi() {
+        if (!win || destroyed || currentView === 'tishi') return;
+        if (tiShiPanel) {
+            tiShiPanel.reload?.();
+        } else {
+            if (loadingTiShi) return;
+            loadingTiShi = true;
+            try {
+                const m = await jiaZaiMoKuai(TI_SHI_JS);
+                if (!win || destroyed) return;
+                tiShiPanel = m.mountTiShiYuShe(win.querySelector('#wdjg-view-tishi'), {
+                    getContext: () => globalThis.SillyTavern?.getContext?.() || null,
+                    getSettings,
+                    persist,
+                    toast,
+                });
+            } catch (err) {
+                toast('提示词面板加载失败：' + (err?.message || err));
+                return;
+            } finally {
+                loadingTiShi = false;
+            }
+        }
+        showView('tishi');
+    }
+
     /* ---------------- 开发者面板（按需加载） ---------------- */
 
     async function dakaiKaiFaZhe() {
@@ -824,13 +857,14 @@ export function qiDongZhuTi(options = {}) {
         win.querySelector('#wdjg-view-items').classList.toggle('active', name === 'items');
         win.querySelector('#wdjg-view-dev').classList.toggle('active', name === 'dev');
         win.querySelector('#wdjg-view-zifu').classList.toggle('active', name === 'zifu');
+        win.querySelector('#wdjg-view-tishi').classList.toggle('active', name === 'tishi');
         win.querySelector('#wdjg-view-tujian').classList.toggle('active', name === 'tujian');
         win.querySelector('#wdjg-view-kuanshi').classList.toggle('active', name === 'kuanshi');
         win.querySelector('#wdjg-view-agent').classList.toggle('active', name === 'agent');
         win.querySelector('#wdjg-view-jssx').classList.toggle('active', name === 'jssx');
         setSettingsButtonActive(win.querySelector('#wdjg-btn-settings'), name === 'settings');
         const backBtn = win.querySelector('#wdjg-btn-back');
-        if (backBtn) backBtn.style.display = ['characters', 'wanjie', 'worldbook', 'items', 'dev', 'zifu', 'tujian', 'kuanshi', 'agent', 'jssx'].includes(name) ? '' : 'none';
+        if (backBtn) backBtn.style.display = ['characters', 'wanjie', 'worldbook', 'items', 'dev', 'zifu', 'tishi', 'tujian', 'kuanshi', 'agent', 'jssx'].includes(name) ? '' : 'none';
     }
 
     /* ---------------- 开关 / 销毁 ---------------- */
@@ -870,6 +904,9 @@ export function qiDongZhuTi(options = {}) {
 
         zifuPanel?.destroy?.();
         zifuPanel = null;
+
+        tiShiPanel?.destroy?.();
+        tiShiPanel = null;
 
         tuJianPanel?.destroy?.();
         tuJianPanel = null;
