@@ -53,7 +53,8 @@ async function duTiaoMu(id) {
 export function kaiZiDingBianJi(ctx = {}, 条目 = null, 回调 = {}) {
     guanBiFuCeng();
     const 新建 = !条目 || !条目.id;
-    let tiao = 条目 ? JSON.parse(JSON.stringify(条目)) : { 类别: '人物', 名称: '', 别称: [], 简介: '', 身份: '', 标签: '', 正文: '', 分类: '其他', 属性: [], 材料构成: [], 重量: '', 评价: '', 效果: '', 来源世界: '', 专属字符串: '' };
+    let tiao = 条目 ? JSON.parse(JSON.stringify(条目)) : { 类别: '其他', 名称: '', 别称: [], 简介: '', 身份: '', 标签: '', 正文: '', 分类: '其他', 属性: [], 材料构成: [], 重量: '', 评价: '', 效果: '', 来源世界: '', 专属字符串: '' };
+    const 可选类别 = ['物品', '其他', ...(tiao.类别 === '人物' ? ['人物'] : [])];
     let 保存中 = false;
 
     const 层 = document.createElement('div');
@@ -70,7 +71,7 @@ export function kaiZiDingBianJi(ctx = {}, 条目 = null, 回调 = {}) {
                 <div class="wdjg-zd-bj-form">
                     <div class="wdjg-zd-bj-grid">
                         <label>类别<select data-f="类别" class="wdjg-input">
-                            ${['物品', '人物', '其他'].map((x) => `<option value="${x}" ${tiao.类别 === x ? 'selected' : ''}>${x}</option>`).join('')}
+                            ${可选类别.map((x) => `<option value="${x}" ${tiao.类别 === x ? 'selected' : ''}>${x}</option>`).join('')}
                         </select></label>
                         <label>名称<input data-f="名称" class="wdjg-input" maxlength="60" value="${esc(tiao.名称 || '')}" placeholder="物品名 / NPC 名 / 条目名"></label>
                         <label>别称<input data-f="别称" class="wdjg-input" value="${esc((tiao.别称 || []).join('、'))}" placeholder="用、分隔（聊天里提到别称也算命中）"></label>

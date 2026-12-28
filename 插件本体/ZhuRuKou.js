@@ -39,11 +39,12 @@ import { anZhuangZiFuTiShi } from './公共/字符串规则/脚本/ZiFuGuiZe.js'
 import { anZhuangTiShiYuShe } from './公共/字符串规则/脚本/TiShiYuShe.js';
 import { anZhuangYuSheShiJieShu } from './公共/字符串规则/脚本/YuSheShiJieShu.js';
 import { anZhuangZiDingZhuRu } from './公共/字符串规则/脚本/ZiDingZhuRu.js';
+import { anZhuangRenWu } from './公共/字符串规则/脚本/RenWu.js';
 import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚本/TuJianZiDong.js';
 import { anZhuangCangKuTongBu } from './主面板/万界背包/框架/脚本/CangKuTongBu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.21.2';
+const VERSION = '0.22.0';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
@@ -136,6 +137,7 @@ jQuery(async () => {
 
     // 自定义世界书动态提示词（v0.20.0）：聊天里提到条目名称 / 别称 / 专属字符串时，把条目资料注入聊天上下文
     anZhuangZiDingZhuRu(getContext, getSettings);
+    anZhuangRenWu(getContext, getSettings, persist);
 
     // 旧版设置 zhiNengTiDuiHua 对话：替换，直接丢弃
     qingLiJiuDuiHua();

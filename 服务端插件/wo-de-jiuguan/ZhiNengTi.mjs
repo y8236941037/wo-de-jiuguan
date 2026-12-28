@@ -287,7 +287,7 @@ export function lieChuTu(kuoZhan, qianZhui = '') {
 /* ---------------- 源码索引（给「找源码」工具用） ---------------- */
 
 /** 找源码时跳过的目录名（素材、工具脚本、依赖、隐藏目录） */
-const TIAO_GUO_MU = new Set(['node_modules', '素材', '资源', '工具', '参考图', '.git', '.workbuddy', '用户数据']);
+const TIAO_GUO_MU = new Set(['node_modules', '素材', '资源', '工具', '参考图', '.git', '.workbuddy', '用户数据', '自定义世界书', '数据信息', '万界仓库', '储存的会话']);
 const YUAN_MA_HOU_ZHUI = /\.(js|mjs|cjs|css|json|md)$/i;
 const ZUI_DUO_WEN_JIAN = 500;
 const DAN_WEN_JIAN_ZI = 200000;

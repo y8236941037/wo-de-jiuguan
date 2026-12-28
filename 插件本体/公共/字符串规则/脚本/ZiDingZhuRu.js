@@ -15,6 +15,7 @@
  *   anZhuangZiDingZhuRu(getContext, getSettings)  启动时调用一次：挂事件 + 首次注入
  */
 import { qingQiuChaJian } from '../../脚本/JiuGuanShuJu.js';
+import { duRenWu, renWuKaiQi, renWuZhuangTai } from './RenWu.js';
 
 export const ZI_DING_ZHU_RU_KEY = 'wo-de-jiuguan-ziding-sjs';
 
@@ -192,16 +193,32 @@ export const ZI_DING_LEI_BIE = ['物品', '人物', '其他'];
 export async function saoMiaoZiDingBooks() {
     const r = await qingQiuChaJian('/ziDing/list', undefined, 'GET');
     const 条目 = Array.isArray(r.条目) ? r.条目 : [];
-    const 数 = (lb) => 条目.filter((x) => x.类别 === lb).length;
+    // 人物志由当前聊天的 <人物> 卡派生；旧版世界树里手填的「人物」仅留档，不再混入人物列表。
+    const 故事人物 = duRenWu().map((x) => ({
+        key: x.姓名,
+        content: [x.性别, x.年龄, x.职业, x.种族, x.人物介绍].filter(Boolean).join(' · ') || '故事人物卡',
+        enabled: true,
+        _ziDing: true,
+        _renWu: true,
+        id: `renwu:${x.姓名}`,
+        类别: '人物',
+        名称: x.姓名,
+    }));
+    const 其他 = 条目.filter((x) => x.类别 !== '人物');
+    const 全部 = [...故事人物, ...其他];
+    const 状态 = renWuZhuangTai();
+    const 开关 = renWuKaiQi() ? '已开启' : '已关闭';
+    const 数 = (lb) => 其他.filter((x) => x.类别 === lb).length;
     const 书 = {
         name: '自定义世界书',
-        desc: `物品 ${数('物品')} · 人物 ${数('人物')} · 其他 ${数('其他')}（插件随时可读；物品条目与万界仓库规则文件夹双向同步）`,
+        desc: `本局人物 ${故事人物.length} 人 · 当前注入 ${状态.激活?.length || 0} 人 · 人物提示词${开关}${其他.length ? ` · 物品 ${数('物品')} · 其他 ${数('其他')}` : ''}（每位故事人物一个条目，随聊天更新；旧版手填人物仅留档）`,
         enabled: true,
-        entries: 条目.map((x) => ({
+        entries: 全部.map((x) => ({
             key: x.名称,
             content: x.简介 || x.正文 || x.身份 || '',
             enabled: true,
             _ziDing: true,
+            _renWu: !!x._renWu,
             id: x.id,
             类别: x.类别,
             名称: x.名称,

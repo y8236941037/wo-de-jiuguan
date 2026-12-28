@@ -132,6 +132,11 @@ export function mountWorldBook(container, ctx = {}) {
             render(activeTab);
             return;
         }
+        const renWuBtn = e.target.closest('[data-renwu]');
+        if (renWuBtn) {
+            ctx.openRenWu?.(renWuBtn.dataset.renwu || '');
+            return;
+        }
         // v0.20.0：自定义世界书条目操作（新建 / 编辑 / 删除 / 同步）
         const zidBtn = e.target.closest('[data-zid]');
         if (zidBtn && ctx.ziDing) {
@@ -228,7 +233,7 @@ export function mountWorldBook(container, ctx = {}) {
         return `<div class="wdjg-sjs-zdbar">
             <button type="button" class="wdjg-sjs-btn primary" data-zid="new"><i class="fa-solid fa-plus"></i> 新建条目</button>
             <button type="button" class="wdjg-sjs-btn" data-zid="sync" title="外部改了万界仓库规则文件夹 → 写回这里的物品条目"><i class="fa-solid fa-arrows-rotate"></i> 与规则文件夹同步</button>
-            <span class="wdjg-sjs-scan-info">物品条目和万界仓库规则文件夹双向同步；聊天里提到条目名称 / 别称 / 专属字符串时会自动注入聊天提示词</span>
+            <span class="wdjg-sjs-scan-info">人物随故事回复自动建条目与独立文件夹；被剧情提到时才把资料和性格注入 AI。物品 / 其他条目仍按名称命中注入。</span>
         </div>`;
     }
 
@@ -378,9 +383,15 @@ export function mountWorldBook(container, ctx = {}) {
                 ${entries
                     .map((e) => {
                         const en = e?.enabled !== false;
-                        // v0.20.0：自定义世界书条目（一条 = 一个 NPC / 物品 / 其他资料）——右侧显示 编辑 / 删除
+                        // 故事人物只读展示，点击打开属性册；旧版手填人物不再列出。
                         const 自定 = e?._ziDing;
-                        const 操作 = 自定 && ctx.ziDing
+                        const 故事人物 = e?._renWu;
+                        const 操作 = 故事人物
+                            ? `<div class="wdjg-sjs-zdact">
+                                    <span class="wdjg-sjs-badge count">故事人物</span>
+                                    <button type="button" class="wdjg-sjs-btn" data-renwu="${esc(e.名称 || e.key || '')}"><i class="fa-solid fa-address-card"></i> 查看人物卡</button>
+                               </div>`
+                            : 自定 && ctx.ziDing
                             ? `<div class="wdjg-sjs-zdact">
                                     <span class="wdjg-sjs-badge count">${esc(e.类别 || '')}</span>
                                     <button type="button" class="wdjg-sjs-btn" data-zid="edit" data-entry="${esc(JSON.stringify({ id: e.id, 类别: e.类别, 名称: e.名称 }))}"><i class="fa-solid fa-pen"></i> 编辑</button>
@@ -388,13 +399,13 @@ export function mountWorldBook(container, ctx = {}) {
                                </div>`
                             : '';
                         return `
-                        <div class="wdjg-sjs-entry${自定 ? ' wdjg-sjs-entry-zd' : ''}">
+                        <div class="wdjg-sjs-entry${自定 ? ' wdjg-sjs-entry-zd' : ''}${故事人物 ? ' wdjg-sjs-entry-renwu' : ''}">
                             <div class="wdjg-sjs-entry-text">
                                 <div class="wdjg-sjs-entry-key">${esc(e?.key ?? '未命名条目')}</div>
                                 <div class="wdjg-sjs-entry-content">${esc(yiJieYu(e?.content, 自定 ? 80 : 40))}</div>
                             </div>
                             ${操作}
-                            <label class="wdjg-sjs-switch"${自定 ? ' title="自定义世界书条目常驻可读；动态注入开关在编辑面板里"' : ''}>
+                            <label class="wdjg-sjs-switch"${自定 ? ' title="自定义世界书条目常驻可读；人物开关在「提示词」签页"' : ''}>
                                 <input type="checkbox" data-toggle
                                     data-kind="${esc(kind)}" data-name="${esc(book?.name ?? '')}"
                                     data-key="${esc(e?.key ?? '')}" ${en ? 'checked' : ''} ${自定 ? 'disabled' : ''}>
@@ -408,6 +419,11 @@ export function mountWorldBook(container, ctx = {}) {
 
     render(activeTab);
 
+    function onRenWu() {
+        if (!destroyed && activeTab === 'ziDing') render(activeTab);
+    }
+    window.addEventListener('wdjg-renwu', onRenWu);
+
     return {
         reload() {
             if (destroyed) return;
@@ -417,6 +433,7 @@ export function mountWorldBook(container, ctx = {}) {
             if (destroyed) return;
             destroyed = true;
             reqSeq++;
+            window.removeEventListener('wdjg-renwu', onRenWu);
             container.removeEventListener('click', onClick);
             container.removeEventListener('change', onToggle);
             container.innerHTML = '';

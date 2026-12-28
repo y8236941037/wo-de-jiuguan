@@ -31,13 +31,15 @@
  *   ctx.quLeiBie?.(guShiMing)                  读取已保存的属性类别（可选，返回 Promise）
  *     返回: [{ 名称, 属性: [{ 名, 值 }] }]
  *   ctx.baoCunLeiBie?.(guShiMing, leiBie)     保存属性类别（可选，返回 Promise）
- *   ctx.loadCharacters?.('npc')                非玩家角色列表（可选，返回 Promise）
+ *   非玩家只取当前存档的故事人物，绝不回退到酒馆角色卡。
  *     返回: Array<{ name, desc?, avatar? }>
  *   ctx.openJiaoSeShuXing?.()                  v0.20.0：玩家页人物卡上的「角色属性」入口点下去调它
  *     （由 当前世界 → DangQianShiJie → ZhuTi.dakaiJiaoSeShuXing 注入；没注入时不显示这个入口）
  *   未提供扫描函数时，玩家页显示空状态并给出提示。
  */
 import { loadCss, xieZaiCss } from '../../../../插件本体/公共/脚本/YangShiJiaZai.js';
+import { duRenWu } from '../../../../插件本体/公共/字符串规则/脚本/RenWu.js';
+import { huoQuDangQianCunDang } from '../../../../插件本体/公共/脚本/CunDang.js';
 
 const CSS_URL = new URL('../界面的外观/角色库.css', import.meta.url).href;
 
@@ -85,7 +87,8 @@ export function mountCharacterLibrary(container, ctx = {}) {
     let curLei = 0;           // 当前选中的类别下标（紧凑属性区）
     let guanLi = false;       // 是否展开「管理」编辑态
     let jianJieKai = false;   // 人物简介是否展开
-    let npcMap = new Map();   // 最近一次渲染的非玩家列表：下标 → { name, desc, avatar, 身份 }（入口按钮 data-open-npc-jssx=下标 用）
+    let npcMap = new Map(); // 下标 → 故事人物；存档切换后旧按钮不可跨档打开
+    let npcJian = '';
 
     container.innerHTML = `
         <div class="wdjg-cl">
@@ -140,13 +143,12 @@ export function mountCharacterLibrary(container, ctx = {}) {
             }
             const npcEl = e.target.closest('[data-open-npc-jssx]');
             if (npcEl) {
-                const c = (npcMap.get(npcEl.getAttribute('data-open-npc-jssx')) || {});
+                const c = npcMap.get(npcEl.getAttribute('data-open-npc-jssx'));
+                if (!c || npcJian !== huoQuDangQianCunDang()?.jian) return renderNPC();
                 ctx.openJiaoSeShuXing({
                     类型: 'npc',
-                    名称: c.name || '未命名角色',
-                    头像: c.avatar || '',
-                    身份: c.身份 || '',
-                    简介: c.desc || '',
+                    名称: c.姓名,
+                    存档: npcJian,
                 });
                 return;
             }
@@ -588,49 +590,42 @@ export function mountCharacterLibrary(container, ctx = {}) {
 
     /* ---------------- 渲染：非玩家页 ---------------- */
 
-    async function renderNPC() {
-        const seq = ++reqSeq;
+    function renderNPC() {
+        reqSeq++;
+        npcMap.clear();
+        npcJian = huoQuDangQianCunDang()?.jian || '';
         const tab = TABS[1];
-        if (!guShiMing) {
+        if (!npcJian) {
             bodyEl.innerHTML = noSaveHtml();
             return;
         }
-        bodyEl.innerHTML = '<div class="wdjg-cl-empty">加载中…</div>';
-
-        let list = [];
-        try {
-            list = (await ctx.loadCharacters?.('npc')) || [];
-        } catch (err) {
-            if (destroyed || seq !== reqSeq) return;
-            bodyEl.innerHTML = `<div class="wdjg-cl-empty">读取失败：${esc(err?.message || err)}</div>`;
-            return;
-        }
-        if (destroyed || seq !== reqSeq) return;
+        const list = duRenWu();
 
         if (!list.length) {
             bodyEl.innerHTML = `
                 <div class="wdjg-cl-empty">
                     <i class="${tab.icon}"></i>
                     <div>${esc(tab.empty)}</div>
+                    <div>在「提示词」中启用人物卡，故事回复出现 &lt;人物&gt; 信息后将在这里收录。</div>
                 </div>`;
             return;
         }
 
         bodyEl.innerHTML = `
-            <div class="wdjg-cl-list">
+            <div class="wdjg-cl-story-count">本篇人物志 · ${list.length} 人</div>
+            <div class="wdjg-cl-list wdjg-cl-story-list">
                 ${list
                     .map(
                         (c, i) => `
                     <div class="wdjg-cl-item">
-                        <div class="wdjg-cl-avatar">
-                            ${c.avatar ? `<img src="${esc(c.avatar)}" alt="" draggable="false">` : `<i class="${tab.icon}"></i>`}
-                        </div>
+                        <div class="wdjg-cl-avatar" aria-hidden="true">${esc(Array.from(c.姓名)[0])}</div>
                         <div class="wdjg-cl-text">
-                            <div class="wdjg-cl-name">${esc(c.name)}</div>
-                            ${c.desc ? `<div class="wdjg-cl-desc">${esc(c.desc)}</div>` : ''}
+                            <div class="wdjg-cl-name" title="${esc(c.姓名)}">${esc(c.姓名)}</div>
+                            <div class="wdjg-cl-desc">${esc([c.职业, c.种族, c.性别, c.年龄].filter(Boolean).join(' · ') || c.人物介绍 || '身份未详')}</div>
+                            ${c.性格条?.length ? `<div class="wdjg-cl-story-traits">${c.性格条.slice(0, 3).map(t => `<span>${esc(t.词)} ${esc(t.比重)}%</span>`).join('')}</div>` : ''}
                         </div>
                         ${ctx.openJiaoSeShuXing
-                            ? `<button type="button" class="wdjg-cl-link wdjg-cl-link-jssx wdjg-cl-npc-jssx" data-open-jssx data-open-npc-jssx="${i}" title="打开「${esc(c.name)}」的角色属性面板"><i class="fa-solid fa-book-open"></i> 角色属性 <span class="wdjg-cl-link-gt">›</span></button>`
+                            ? `<button type="button" class="wdjg-cl-link wdjg-cl-link-jssx wdjg-cl-npc-jssx" data-open-jssx data-open-npc-jssx="${i}" title="打开「${esc(c.姓名)}」的角色属性面板"><i class="fa-solid fa-book-open"></i> 角色属性 <span class="wdjg-cl-link-gt">›</span></button>`
                             : ''}
                     </div>`
                     )
@@ -639,6 +634,10 @@ export function mountCharacterLibrary(container, ctx = {}) {
         npcMap = new Map(list.map((c, i) => [String(i), c]));
     }
 
+    function onRenWu() {
+        if (!destroyed && activeTab === 'npc') renderNPC();
+    }
+    window.addEventListener('wdjg-renwu', onRenWu);
     initPlayer();
 
     return {
@@ -664,6 +663,8 @@ export function mountCharacterLibrary(container, ctx = {}) {
             reqSeq++;
             container.removeEventListener('click', onClick);
             container.removeEventListener('change', onChange);
+            window.removeEventListener('wdjg-renwu', onRenWu);
+            npcMap.clear();
             container.innerHTML = '';
             xieZaiCss(CSS_URL);
         },

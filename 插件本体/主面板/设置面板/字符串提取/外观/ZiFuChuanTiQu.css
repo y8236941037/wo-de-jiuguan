@@ -21,6 +21,28 @@
     gap: 8px;
 }
 
+.wdjg-zf-library {
+    background: #f8efd9;
+    border: 1px solid #a08360;
+    border-radius: 5px;
+    padding: 10px 13px;
+    min-width: 0;
+}
+.wdjg-zf-library summary { font-weight: 700; color: #79331f; cursor: pointer; }
+.wdjg-zf-library input { width: 100%; box-sizing: border-box; }
+.wdjg-zf-library [data-role="lib-rows"] { max-height: min(42vh, 340px); overflow-y: auto; }
+.wdjg-zf-lib-section { margin-top: 12px; color: #713623; }
+.wdjg-zf-lib-row {
+    display: grid;
+    grid-template-columns: minmax(4em, 25%) minmax(0, 1fr);
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px dotted #95673861;
+    color: #422c19;
+    overflow-wrap: anywhere;
+}
+.wdjg-zf-lib-row code { white-space: pre-wrap; background: none; color: #69381e; user-select: text; }
+
 /* 面板标题：楷体墨色 + 墨红图标 */
 .wdjg-zf-title {
     display: inline-flex;
