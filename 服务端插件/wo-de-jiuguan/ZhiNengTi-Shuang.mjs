@@ -1268,9 +1268,18 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
         const calls = Array.isArray(r.工具调用) ? r.工具调用 : [];
         // 每条工具调用先定好 id（要写进 assistant.tool_calls，后面的 tool 消息按同一个 id 对上）
         const 调用们 = calls.map((x, i) => ({ ...x, id: x.id || `call_${步}_${i}` }));
+        // 这一轮没调工具、只在文字里报「tN 完成」：不能直接记完成（模型可能偷懒/编造），打回让它真正调工具
+        const 只报完成 = !调用们.length && /(?:^|[^a-zA-Z0-9])t\d+\s*完成\s*[：:]/.test(文字);
+        const 现待办 = 任务.任务列表.filter((x) => x.状态 === '待办' || x.状态 === '进行中');
+        const 只需记账 = 现待办.length > 0 && 现待办.every((x) => x.类型 === '说明');
         if (文字) {
             会话.消息.push({ role: 'assistant', content: 文字, ...(调用们.length ? { tool_calls: 调用们.map((x) => ({ id: x.id, type: 'function', function: { name: x.名称 || x.name || '', arguments: JSON.stringify(x.参数 || {}) } })) } : {}) });
             记(`汇报：${文字.replace(/\s+/g, ' ').slice(0, 300)}`);
+            if (只报完成 && !只需记账) {
+                记('（这一轮没有调用任何工具却报了 tN 完成：已打回，要求真正调工具）');
+                会话.消息.push({ role: 'user', content: `【系统】这一轮你没有调用任何工具，不能直接记「tN 完成」。请真正调用工具把任务做掉（可用工具只有这些，名字照抄：${[...工具名集].join('、')}）；确实做不了就调「完成」工具，并在总结里说明原因。` });
+                continue;
+            }
             按日志落状态(kuoZhan, 存档, 文字, 任务);
             if (/总结\s*[：:]/.test(文字)) 总结 = 文字.split(/总结\s*[：:]/).pop().trim();
         } else if (!调用们.length) {
@@ -1291,7 +1300,7 @@ export async function 跑总控(opts, { 存档, 存档名 = '', 最大步数 } =
             const id = x.id;
             let out;
             if (!工具名集.has(名)) {
-                out = `（没有这个工具：${名}）`;
+                out = `（没有这个工具：${名}。可用工具只有这些，名字照抄：${[...工具名集].join('、')}）`;
             } else {
                 if (opts.signal?.aborted) return 结束('已停止');
                 记(`调工具 ${名} ${JSON.stringify(参).slice(0, 200)}`);
