@@ -195,16 +195,26 @@ async function duDangQianShiJie(_a, ctx) {
     return 行.join('\n');
 }
 
-async function geiWuPin({ 目标 = '玩家', 名称 = '', 数量 = 1, 分类 = '', 简介 = '' } = {}, ctx) {
-    const ming = String(名称 || '').trim();
+async function geiWuPin(参 = {}, ctx) {
+    const a = 参 && typeof 参 === 'object' ? 参 : {};
+    // 参数名容错：模型有时会写 物品名 / 物品 / 名 / 对象，或把数量写进「值」
+    const 目标 = String(a.目标 ?? a.给谁 ?? '玩家').trim() || '玩家';
+    const ming = String(a.名称 ?? a.物品名 ?? a.物品 ?? a.名 ?? a.对象 ?? '').trim();
     if (!ming) return cuoWen('名称不能为空');
-    const 数 = Math.max(1, Math.floor(Number(数量) || 1));
+    const 数量参 = a.数量 ?? a.个数 ?? a.值;
+    const 数 = 数量参 === undefined ? 1 : typeof 数量参 === 'string' && /^\d+$/.test(数量参.trim()) ? Number(数量参) : 数量参;
+    if (!Number.isSafeInteger(数) || 数 < 1) return cuoWen('物品数量必须是正整数，请检查后重试');
+    const 分类 = String(a.分类 ?? a.类别 ?? '');
+    const 简介 = String(a.简介 ?? a.描述 ?? '');
     const { cun, 世界 } = await duShiJie(ctx);
     const 新物品 = { 名称: ming, 数量: 数, 分类: String(分类 || ''), 简介: String(简介 || '') };
     const 合入 = (列表) => {
         const hit = 列表.find((x) => x && x.名称 === ming);
         if (hit) {
-            const 旧 = Number(hit.数量) || 0;
+            const 旧 = Number(hit.数量 ?? 0);
+            if (!Number.isSafeInteger(旧) || 旧 < 0 || !Number.isSafeInteger(旧 + 数)) {
+                throw new Error('原有数量异常或合计超出安全范围，未写入背包');
+            }
             hit.数量 = 旧 + 数;
             if (新物品.分类 && !hit.分类) hit.分类 = 新物品.分类;
             if (新物品.简介 && !hit.简介) hit.简介 = 新物品.简介;
@@ -243,9 +253,12 @@ async function geiWuPin({ 目标 = '玩家', 名称 = '', 数量 = 1, 分类 = '
     return `已给 ${目标名} 物品「${ming}」×${数}（${情况}）${图鉴说明}。`;
 }
 
-async function gaiShuXing({ 目标 = '玩家', 名 = '', 值 = '' } = {}, ctx) {
-    const 键 = String(名 || '').trim();
+async function gaiShuXing(参 = {}, ctx) {
+    const a = 参 && typeof 参 === 'object' ? 参 : {};
+    const 目标 = String(a.目标 ?? a.对象 ?? a.给谁 ?? '玩家').trim() || '玩家';
+    const 键 = String(a.名 ?? a.属性名 ?? a.属性 ?? a.名称 ?? '').trim();
     if (!键) return cuoWen('属性名不能为空');
+    const 值 = a.值 ?? a.数值 ?? a.新值 ?? '';
     const 值文 = 值 === undefined || 值 === null ? '' : String(值);
     const { cun, 世界 } = await duShiJie(ctx);
     const 目标名 = String(目标 || '玩家').trim() || '玩家';
@@ -270,9 +283,11 @@ async function jieSuo({ 名称 = '', 对象 = '', 内容 = '' } = {}, ctx) {
     return `已解锁「${项}」。`;
 }
 
-async function sheBiaoJi({ 名 = '', 值 = true } = {}, ctx) {
-    const 键 = String(名 || '').trim();
+async function sheBiaoJi(参 = {}, ctx) {
+    const a = 参 && typeof 参 === 'object' ? 参 : {};
+    const 键 = String(a.名 ?? a.标记名 ?? a.标记 ?? a.名称 ?? '').trim();
     if (!键) return cuoWen('标记名不能为空');
+    let 值 = a.值 ?? a.标记值 ?? true;
     let 净值 = 值;
     if (typeof 值 === 'string') {
         const t = 值.trim();
@@ -474,8 +489,13 @@ export const GONG_JU_MIAO_SHU = [
 
 /** 执行工具；异常转文字喂回模型 */
 export async function zhiXingGongJu(名称, 参数, ctx) {
-    const fn = XING[名称];
-    if (!fn) return `（没有这个工具：${名称}）`;
+    const 原名 = String(名称 ?? '').trim();
+    // 有的模型会给工具名加前缀（如 tool:read_feedback）或乱编英文名：先去掉前缀再找，找不到就把可用工具名告诉它
+    const 净名 = 原名.replace(/^tool[:._\-]+/i, '').trim();
+    const fn = Object.hasOwn(XING, 原名) ? XING[原名] : Object.hasOwn(XING, 净名) ? XING[净名] : null;
+    if (!fn) {
+        return `（没有这个工具：${原名}。只能调用这些工具，名字必须照抄：${Object.keys(XING).join('、')}）`;
+    }
     try {
         return String(await fn(参数 || {}, ctx || {}));
     } catch (err) {
