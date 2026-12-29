@@ -67,6 +67,7 @@ import { chuLiWanJieCangKu } from './WanJieCangKu.mjs';
 import { chuLiCangKuCunDang } from './CangKuCunDang.mjs';
 import { chuLiZiDingShiJieShu } from './ZiDingShiJieShu.mjs';
 import { chuLiRenWu } from './RenWu.mjs';
+import { chuLiTiShiYuShe } from './TiShiYuShe.mjs';
 
 export { qingXiWenJianMing };
 
@@ -605,6 +606,11 @@ export function init(router) {
     // 每个故事人物有独立目录，不混入旧版全局人物条目。
     router.get('/renwu/list', jie((req) => chuLiRenWu(zhaoKuoZhanMuLu(), req.query, false)));
     router.post('/renwu/sync', jie((req) => chuLiRenWu(zhaoKuoZhanMuLu(), req.body, true)));
+
+    // 提示词预设文本：一个预设一个 Markdown 文件，文件与面板双向同步。
+    router.get('/tiShiYuShe/list', jie((req) => chuLiTiShiYuShe(zhaoKuoZhanMuLu(), req.query, 'list')));
+    router.post('/tiShiYuShe/save', jie((req) => chuLiTiShiYuShe(zhaoKuoZhanMuLu(), req.body, 'save')));
+    router.post('/tiShiYuShe/delete', jie((req) => chuLiTiShiYuShe(zhaoKuoZhanMuLu(), req.body, 'delete')));
 
     /* 自定义世界书（ZiDingShiJieShu.mjs）：插件随时可读的 NPC / 物品 / 其他资料，
      * 物品条目和「万界仓库」规则文件夹双向同步；开局状态会话（/history）与写入（/apply）也在这一组路由里 */

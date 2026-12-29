@@ -3,6 +3,7 @@ import { huoQuDangQianCunDang } from '../../脚本/CunDang.js';
 import { qingQiuChaJian } from '../../脚本/JiuGuanShuJu.js';
 import { shuaXinTiShi } from './ZiFuGuiZe.js';
 import { REN_WU_TI_SHI, REN_WU_ZI_DUAN, jieXiRenWu, suanXingGe } from './RenWuGuiZe.js';
+import { quRenWuYuSheWen } from './TiShiYuSheKu.js';
 
 const 格式键 = 'wo-de-jiuguan-renwu-format';
 const 资料键 = 'wo-de-jiuguan-renwu-data';
@@ -109,7 +110,7 @@ function 刷新(force = false) {
         ctx.setExtensionPrompt?.(资料键, '', 0, 0, false, 0);
     }
     const on = !!key && renWuKaiQi();
-    ctx.setExtensionPrompt?.(格式键, on ? REN_WU_TI_SHI : '', 0, 0, false, 0);
+    ctx.setExtensionPrompt?.(格式键, on ? (quRenWuYuSheWen() ?? '') : '', 0, 0, false, 0);
     const cards = key ? zhengLiRenWu(chat, ctx.name1) : [];
     const sig = JSON.stringify(cards);
     const changed = sig !== 签名;

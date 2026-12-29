@@ -37,6 +37,7 @@ import { createTopButton } from './按钮样式/脚本/QiDongAnNiu.js';
 import { anZhuangJianCe } from './公共/开发者监测/脚本/ChuanRuJianCe.js';
 import { anZhuangZiFuTiShi } from './公共/字符串规则/脚本/ZiFuGuiZe.js';
 import { anZhuangTiShiYuShe } from './公共/字符串规则/脚本/TiShiYuShe.js';
+import { anZhuangYuSheKu } from './公共/字符串规则/脚本/TiShiYuSheKu.js';
 import { anZhuangYuSheShiJieShu } from './公共/字符串规则/脚本/YuSheShiJieShu.js';
 import { anZhuangZiDingZhuRu } from './公共/字符串规则/脚本/ZiDingZhuRu.js';
 import { anZhuangRenWu } from './公共/字符串规则/脚本/RenWu.js';
@@ -44,7 +45,7 @@ import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚�
 import { anZhuangCangKuTongBu } from './主面板/万界背包/框架/脚本/CangKuTongBu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
@@ -131,6 +132,8 @@ jQuery(async () => {
 
     // 提示词预设「世界简介」（v0.18.0）：收到 / 编辑 / 重roll 消息后自动提取 <世界简介>…</世界简介>，每份存档只触发一次
     anZhuangTiShiYuShe(getContext, getSettings);
+    // 提示词预设文本（世界简介 / 人物卡 / 用户新增）从文件库加载，人物与图鉴共用。
+    anZhuangYuSheKu(getContext, getSettings);
 
     // 插件预设世界书（v0.19.0）：按物品规则激活条款，只把已读到物品的条款注入聊天上下文
     anZhuangYuSheShiJieShu(getContext);

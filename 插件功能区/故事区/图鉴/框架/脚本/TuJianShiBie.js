@@ -19,6 +19,7 @@
  *   chatSources / worldbookSources / presetSources
  */
 import { NEI_ZHI_GUI_ZE } from '../../../../../插件本体/公共/字符串规则/脚本/ZiFuGuiZe.js';
+import { jieXiRenWu, REN_WU_ZI_DUAN } from '../../../../../插件本体/公共/字符串规则/脚本/RenWuGuiZe.js';
 
 export const TU_JIAN_ZHONG_LEI = Object.freeze(['物品', '角色', '技能']);
 
@@ -94,6 +95,29 @@ function shiBieDuanWen(text, laiYuan, out) {
             } else {
                 if (!old.分类 && fenLei) old.分类 = fenLei;
                 if (neiRong.length > old.内容.length) old.内容 = neiRong.slice(0, NEI_RONG_ZUI_CHANG);
+                if (old.来源.length < LAI_YUAN_ZUI_DUO && !old.来源.includes(laiYuan)) old.来源.push(laiYuan);
+            }
+        }
+    }
+    // 新人物卡：按 <人物>…<人物>（或 </人物>）解析，写入图鉴的「角色」种类。
+    if (wen.includes('<人物>')) {
+        for (const 卡 of jieXiRenWu(wen)) {
+            const 名 = String(卡.姓名 || '').trim();
+            if (!名) continue;
+            const 内容 = REN_WU_ZI_DUAN
+                .filter((k) => typeof 卡[k] === 'string' && 卡[k].trim())
+                .map((k) => `${k}：${卡[k].trim()}`)
+                .join('\n')
+                .slice(0, NEI_RONG_ZUI_CHANG);
+            if (!内容) continue;
+            const 分类 = String(卡.职业 || 卡.种族 || '').trim().slice(0, 20);
+            const key = '角色\n' + 名;
+            const old = out.get(key);
+            if (!old) {
+                out.set(key, { 种类: '角色', 名称: 名, 分类, 内容, 来源: [laiYuan] });
+            } else {
+                if (!old.分类 && 分类) old.分类 = 分类;
+                if (内容.length > old.内容.length) old.内容 = 内容;
                 if (old.来源.length < LAI_YUAN_ZUI_DUO && !old.来源.includes(laiYuan)) old.来源.push(laiYuan);
             }
         }

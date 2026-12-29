@@ -18,6 +18,7 @@ import { faSong } from '../../../../../插件本体/公共/脚本/KaiFaRiZhi.js'
 import { huoQuDangQianCunDang } from '../../../../../插件本体/公共/脚本/CunDang.js';
 import { qingQiuChaJian, saoMiaoJiuGuanShiJieShu, duQuJiuGuanYuSe } from '../../../../../插件本体/公共/脚本/JiuGuanShuJu.js';
 import { huoQuGuiZe, shengChengTiShi } from '../../../../../插件本体/公共/字符串规则/脚本/ZiFuGuiZe.js';
+import { shuaXinYuSheKu, quRenWuYuSheWen } from '../../../../../插件本体/公共/字符串规则/脚本/TiShiYuSheKu.js';
 import { saoTiaoMu, KU_YU_YAN } from '../../../../../插件本体/主面板/设置面板/API设置面板/方案库/脚本/APIDangAn.js';
 import { shiBieWenBen } from './TuJianShiBie.js';
 
@@ -117,14 +118,18 @@ export async function jianLiaoWen(getContext, laiYuan) {
     return { wen, zi: wen.length, jieDuan: jieDuan || wen.length > CAI_LIAO_ZUI_DA };
 }
 
-/** 发给模型的完整内容：格式说明 + 材料 */
-export function gouJianTiShi(getSettings, caiLiaoWen) {
-    const rules = shengChengTiShi(huoQuGuiZe(getSettings), '');
+/** 发给模型的完整内容：格式说明 + 人物卡预设 + 材料 */
+export function gouJianTiShi(getSettings, caiLiaoWen, renWuWen = quRenWuYuSheWen()) {
+    // 图鉴提取只要字符串规则、附加预设和人物卡；cun=null 不把「世界简介 · 首次回复」混进整理提示。
+    const rules = shengChengTiShi(huoQuGuiZe(getSettings), '', getSettings, null, caiLiaoWen);
+    const 人物卡 = String(renWuWen ?? '').trim();
     const system =
-        '你是一个故事资料整理员。请阅读用户给出的材料，找出其中出现的物品、角色和技能，并严格按下面的格式输出。\n' +
+        '你是一个故事资料整理员。请阅读用户给出的材料，找出其中出现的物品、角色（人物）和技能，并严格按下面的格式输出。\n' +
         rules +
+        (人物卡 ? '\n【人物卡预设（世界图鉴人物提取也使用这个格式）】\n' + 人物卡 : '') +
         '\n只输出包裹好的条目，每个条目单独一段；不要输出解释、标题或其他文字；' +
-        '不要编造材料里没有的内容；同一个物品、角色或技能只写一次；拿不准的不要写。';
+        '不要编造材料里没有的内容；同一个物品、人物或技能只写一次；拿不准的不要写。' +
+        (人物卡 ? '\n人物使用 <人物>…<人物> 信息卡输出，每个字段用同名标签包裹；按人物卡预设读取字段。' : '');
     const user = caiLiaoWen ? `材料如下：\n\n${caiLiaoWen}` : '材料为空。';
     return { system, user };
 }
@@ -185,7 +190,12 @@ export async function zhiXingAITiQu({ plan, laiYuan = {}, getContext, getSetting
     const cai = await jianLiaoWen(getContext, lai);
     if (!cai.wen) throw new Error('材料是空的：这份聊天还没有内容，或选中的世界书、预设没有文字');
 
-    const { system, user } = gouJianTiShi(getSettings, cai.wen);
+    try {
+        await shuaXinYuSheKu();
+    } catch {
+        /* 预设文本读取失败时使用代码内置人物卡规范 */
+    }
+    const { system, user } = gouJianTiShi(getSettings, cai.wen, quRenWuYuSheWen());
     const neiRong = await qingQiuMoXing(plan, system, user, signal);
 
     const records = shiBieWenBen([{ 来源: `AI提取（${plan.mingCheng || '未命名方案'}）`, 文本: neiRong }]);

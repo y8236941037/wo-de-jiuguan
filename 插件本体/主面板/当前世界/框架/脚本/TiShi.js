@@ -23,6 +23,7 @@
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
 import { renWuKaiQi, sheRenWuKaiQi } from '../../../../公共/字符串规则/脚本/RenWu.js';
 import { REN_WU_TI_SHI, REN_WU_ZI_DUAN, XING_GE_KU, XIN_QING_KU } from '../../../../公共/字符串规则/脚本/RenWuGuiZe.js';
+import { quRenWuYuSheWen } from '../../../../公共/字符串规则/脚本/TiShiYuSheKu.js';
 import { huoQuDangQianCunDang } from '../../../../公共/脚本/CunDang.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
 import { saoTiaoMu, KU_YU_YAN } from '../../../../主面板/设置面板/API设置面板/方案库/脚本/APIDangAn.js';
@@ -455,7 +456,10 @@ export function mountTiShi(view, ctx = {}) {
     function renderRenWu() {
         const kai = renWuKaiQi();
         $('ren-auto').checked = kai;
-        $('ren-state').textContent = kai ? `已开启 · 规则 ${REN_WU_TI_SHI.length} 字` : '已关闭 · 不再附加人物提示词';
+        const 规范 = quRenWuYuSheWen() ?? '';
+        const specEl = $('ren-spec');
+        if (specEl) specEl.textContent = 规范 || '人物卡预设文件不存在或已停用';
+        $('ren-state').textContent = kai ? `已开启 · 规则 ${规范.length} 字` : '已关闭 · 不再附加人物提示词';
     }
 
     function renderHead() {
@@ -722,8 +726,10 @@ export function mountTiShi(view, ctx = {}) {
     }
 
     async function copyRenWu() {
+        const 规范 = quRenWuYuSheWen() ?? '';
+        if (!规范) return toast('人物卡预设未加载或已删除');
         try {
-            await navigator.clipboard.writeText(REN_WU_TI_SHI);
+            await navigator.clipboard.writeText(规范);
             if (!destroyed) toast('已复制人物提示词');
         } catch {
             if (destroyed) return;
@@ -824,6 +830,11 @@ export function mountTiShi(view, ctx = {}) {
     }
 
     manual.addEventListener('toggle', onManualToggle);
+    function onYuSheChanged() {
+        if (destroyed) return;
+        renderRenWu();
+    }
+    window.addEventListener('wdjg-yushe-changed', onYuSheChanged);
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
     root.addEventListener('change', onChange);
@@ -847,6 +858,7 @@ export function mountTiShi(view, ctx = {}) {
                 /* 忽略 */
             }
             manual.removeEventListener('toggle', onManualToggle);
+            window.removeEventListener('wdjg-yushe-changed', onYuSheChanged);
             root.removeEventListener('click', onClick);
             root.removeEventListener('input', onInput);
             root.removeEventListener('change', onChange);

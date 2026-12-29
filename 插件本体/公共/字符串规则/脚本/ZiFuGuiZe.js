@@ -23,6 +23,7 @@
  */
 import { huoQuDangQianCunDang } from '../../脚本/CunDang.js';
 import { huoQuTiShiSheZhi, yingGaiZhuRu } from './TiShiYuShe.js';
+import { quShiJieYuSheWen, quQiTaYuSheWen } from './TiShiYuSheKu.js';
 
 const TI_SHI_KEY = 'wo-de-jiuguan-zifu';
 const XIANG_SHI_MING_ZUI_CHANG = 20;
@@ -193,7 +194,7 @@ function shiJieJianJieDuan() {
  *                              · 不传（undefined）→ 不知道存档：开关开着就写「世界简介」；
  *                              · 传了（含 null）→ 只有「开关开着 + 这份存档还没拿到过简介」才写。
  */
-export function shengChengTiShi(rules, fuJia = '', getSettings = null, cun = undefined) {
+export function shengChengTiShi(rules, fuJia = '', getSettings = null, cun = undefined, 上下文文本 = undefined) {
     const guiZe = Array.isArray(rules) ? rules : [];
     const lines = [];
 
@@ -210,7 +211,10 @@ export function shengChengTiShi(rules, fuJia = '', getSettings = null, cun = und
     if (yuSheKai && cun !== undefined) {
         zhuShe = !!(cun && getSettings && yingGaiZhuRu(getSettings, cun));
     }
-    if (zhuShe) lines.push(shiJieJianJieDuan());
+    if (zhuShe) {
+        const 简介 = quShiJieYuSheWen();
+        if (简介 !== null) lines.push(简介);
+    }
 
     lines.push('【字符串规则】插件会识别下列标记，生成内容时必须严格遵守：');
 
@@ -244,6 +248,8 @@ export function shengChengTiShi(rules, fuJia = '', getSettings = null, cun = und
     lines.push('标记只用于包裹内容，不要改写标记文字，也不要在标记之外随意重复使用。');
     const fu = String(fuJia || '').trim();
     if (fu) lines.push(fu);
+    // 用户新增的提示词预设文本：一条预设可有多个条目，全部启用条目按顺序追加。
+    for (const y of quQiTaYuSheWen(上下文文本)) lines.push(`【提示词预设 · ${y.名称}】\n${y.文本}`);
     return lines.join('\n');
 }
 
@@ -265,7 +271,8 @@ export function shuaXinTiShi(getContext, getSettings) {
     } catch {
         cun = null;
     }
-    const text = shengChengTiShi(huoQuGuiZe(getSettings), zi.tiShiFuJia, getSettings, cun);
+    const 最近 = (Array.isArray(ctx.chat) ? ctx.chat.slice(-6).map((m) => String(m?.mes || '')).join('\n') : '');
+    const text = shengChengTiShi(huoQuGuiZe(getSettings), zi.tiShiFuJia, getSettings, cun, 最近);
     // position 0 = IN_PROMPT（酒馆 extension_prompt_types.IN_PROMPT），role 0 = SYSTEM
     ctx.setExtensionPrompt(TI_SHI_KEY, text, 0, 0, false, 0);
     return { ok: true, 开启: !!text };
