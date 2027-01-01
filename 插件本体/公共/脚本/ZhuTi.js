@@ -562,7 +562,7 @@ export function qiDongZhuTi(options = {}) {
 
     /* ---------------- 世界图鉴（按需加载；识别在 TuJianZiDong.js 里常驻，不依赖这里） ---------------- */
 
-    async function dakaiTuJian() {
+    async function dakaiTuJian(journal = false) {
         if (!win || destroyed || currentView === 'tujian') return;
         if (!tuJianPanel) {
             if (loadingTuJian) return;
@@ -571,6 +571,7 @@ export function qiDongZhuTi(options = {}) {
                 const m = await jiaZaiMoKuai(TU_JIAN_JS);
                 if (!win || destroyed) return;
                 tuJianPanel = m.mountTuJian(win.querySelector('#wdjg-view-tujian'), {
+                    journal,
                     getContext: () => globalThis.SillyTavern?.getContext?.() || null,
                     getSettings,
                     persist,
@@ -583,7 +584,7 @@ export function qiDongZhuTi(options = {}) {
                 loadingTuJian = false;
             }
         } else {
-            tuJianPanel.reload?.();
+            tuJianPanel.setJournal(journal);
         }
         showView('tujian');
     }

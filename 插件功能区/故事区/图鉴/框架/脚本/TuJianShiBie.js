@@ -65,6 +65,7 @@ export function qingLiMing(raw) {
 /** 把文字里识别到的所有图鉴条目取出来（同一段文字内重复的会合并） */
 function shiBieDuanWen(text, laiYuan, out) {
     const wen = String(text ?? '');
+    const 聊天 = /^(聊天 第\d+条|聊天提取（)/.test(laiYuan);
     if (!wen || wen.length > WEN_BEN_ZUI_CHANG) return;
     for (const g of NEI_ZHI_GUI_ZE) {
         const zl = ZHONG_LEI_GUI_ZE[g.id];
@@ -97,6 +98,7 @@ function shiBieDuanWen(text, laiYuan, out) {
                 if (neiRong.length > old.内容.length) old.内容 = neiRong.slice(0, NEI_RONG_ZUI_CHANG);
                 if (old.来源.length < LAI_YUAN_ZUI_DUO && !old.来源.includes(laiYuan)) old.来源.push(laiYuan);
             }
+            if (zl === '角色' && 聊天 && /(?:^|\n)已接触[：:]\s*是/.test(neiRong)) out.get(key).已接触 = true;
         }
     }
     // 新人物卡：按 <人物>…<人物>（或 </人物>）解析，写入图鉴的「角色」种类。
@@ -117,9 +119,15 @@ function shiBieDuanWen(text, laiYuan, out) {
                 out.set(key, { 种类: '角色', 名称: 名, 分类, 内容, 来源: [laiYuan] });
             } else {
                 if (!old.分类 && 分类) old.分类 = 分类;
-                if (内容.length > old.内容.length) old.内容 = 内容;
+                // 短更新也要生效，尤其是只补关系网的卡。背景设定不能覆盖聊天中已确认的资料。
+                if (聊天) {
+                    const fields = new Map(old.内容.split('\n').map(line => [line.split('：')[0], line]));
+                    for (const line of 内容.split('\n')) fields.set(line.split('：')[0], line);
+                    old.内容 = [...fields.values()].join('\n').slice(0, NEI_RONG_ZUI_CHANG);
+                } else if (!old.来源.some(x => x.startsWith('聊天')) && 内容.length > old.内容.length) old.内容 = 内容;
                 if (old.来源.length < LAI_YUAN_ZUI_DUO && !old.来源.includes(laiYuan)) old.来源.push(laiYuan);
             }
+            if (聊天 && /(?:玩家|\{\{user\}\})[：:]\s*已接触/.test(卡.关系网 || '')) out.get(key).已接触 = true;
         }
     }
 }
@@ -143,6 +151,7 @@ export function chatSources(messages) {
     const list = Array.isArray(messages) ? messages : [];
     const out = [];
     list.forEach((m, i) => {
+        if (m?.is_system) return;
         const text = m?.mes;
         if (typeof text !== 'string' || !text) return;
         out.push({ 来源: `聊天 第${i + 1}条`, 文本: text });

@@ -34,6 +34,7 @@
  *   POST /tujian/world/save { 存档, 名称?, 当前世界 } → { ok, 已存, 当前世界 }（工具写回当前世界）
  *   「物品」面板的接口在 WuPin.mjs（/items/*），同样读写这份数据。
  */
+import { cangKuDu } from './WanJieCangKu.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { qingXiWenJianMing } from './GongJu.mjs';
@@ -200,15 +201,34 @@ function saoZhongLei(dir) {
     return out;
 }
 
+// 玩家记录是本档图鉴的筛选结果。人工决定优先，重扫不会覆盖；记录不代表拥有。
+function ziDongJiLu(zl, rec, 描述) {
+    const 剧情 = (rec.来源 || []).some(x => /^(聊天 第\d+条|聊天提取（)/.test(x));
+    if (zl === '角色') {
+        if (剧情 && /(?:^|\n)(?:已接触[：:]\s*(?:是|已接触)|关系网[：:].*?(?:玩家|\{\{user\}\})[：:]\s*已接触)/.test(描述)) return '已接触';
+        return '';
+    }
+    if (zl !== '物品') return '';
+    if (/^(?:稀有|珍稀|史诗|传说|神器|神话)/.test(rec.分类) ||
+        /(?:^|\n)(?:稀有度|品质)[：:]\s*(?:稀有|珍稀|史诗|传说|神话)/.test(描述)) return '稀有物品';
+    if (剧情 || /^(?:剧情|任务|关键道具)/.test(rec.分类)) return '剧情物品';
+    return '';
+}
+
 function xiaoXi(zl, dir, rec) {
     const wj = WEN_JIAN[zl];
+    const 描述 = duWen(path.join(dir, wj.描述));
+    const 自动 = rec.自动记录 ?? ziDongJiLu(zl, rec, 描述);
     return {
+        玩家记录: rec.玩家标记 === '忽略' ? '' : rec.玩家标记 || 自动,
+        玩家标记: rec.玩家标记 || '',
+        投放编号: rec.投放编号 || '',
         id: String(rec.id || bianHaoWenZi(rec.编号 || 0)),
         种类: zl,
         编号: Number(rec.编号) || 0,
         名称: String(rec.名称 || ''),
         分类: String(rec.分类 || ''),
-        描述: duWen(path.join(dir, wj.描述)),
+        描述,
         效果: duWen(path.join(dir, wj.效果)),
         效果名: wj.效果名,
         数量: rec.数量 === undefined ? undefined : Number(rec.数量) || 0,
@@ -285,6 +305,9 @@ export function baoCunTiaoMu(lj, zl, shuJu) {
     const 分类新 = shuJu.分类 === undefined ? '' : qieZi(shuJu.分类, FEN_LEI_ZUI_CHANG);
     const 来源新 = qingLiLaiYuan(shuJu.来源);
 
+    const 自动 = zl === '角色' && typeof shuJu.已接触 === 'boolean'
+        ? (shuJu.已接触 && 来源新.some(x => x.startsWith('聊天')) ? '已接触' : '')
+        : ziDongJiLu(zl, { 分类: 分类新, 来源: 来源新 }, 描述);
     const jiu = zhaoMing(lj, zl, ming);
     if (!jiu) {
         const bh = bianHaoWenZi(xiaYiBianHao(lj, zl));
@@ -303,6 +326,8 @@ export function baoCunTiaoMu(lj, zl, shuJu) {
             rec.数量 = shuJu.数量 === undefined ? 1 : Math.max(0, Math.floor(Number(shuJu.数量) || 0));
             rec.属性 = Array.isArray(shuJu.属性) ? shuJu.属性 : [];
         }
+        rec.自动记录 = 自动;
+        if (shuJu.投放编号) rec.投放编号 = shuJu.投放编号;
         xieTiaoMu(dir, zl, rec, 描述, 效果);
         return { 结果: '新增', rec, dir };
     }
@@ -323,7 +348,10 @@ export function baoCunTiaoMu(lj, zl, shuJu) {
     }
     const newWen = 描述 || oldWen;
     const newXiao = 效果 || oldXiao;
+    const 旧自动 = jiu.rec.自动记录 ?? ziDongJiLu(zl, jiu.rec, oldWen);
+    next.自动记录 = 旧自动 === '稀有物品' ? 旧自动 : 自动 || 旧自动;
     const same =
+        next.自动记录 === (jiu.rec.自动记录 || '') &&
         next.分类 === jiu.rec.分类 &&
         JSON.stringify(next.来源) === JSON.stringify(jiu.rec.来源 || []) &&
         JSON.stringify(next.属性 ?? null) === JSON.stringify(jiu.rec.属性 ?? null) &&
@@ -405,9 +433,10 @@ export function tuJianShuLiang(lj) {
     return 数量;
 }
 
-export function tuJianLie(lj, zl) {
+export function tuJianLie(lj, zl, journal = false) {
     return saoZhongLei(lj.zhongLei(zl))
         .map(({ dir, rec }) => xiaoXi(zl, dir, rec))
+        .filter(x => !journal || x.玩家记录)
         .sort((a, b) => (b.更新 || 0) - (a.更新 || 0) || a.名称.localeCompare(b.名称, 'zh'))
         .slice(0, LIST_ZUI_DUO);
 }
@@ -426,6 +455,7 @@ export function tuJianBaoCun(lj, list) {
             描述: raw?.内容 ?? raw?.描述,
             效果: raw?.效果,
             来源: raw?.来源,
+            已接触: raw?.已接触,
             数量: raw?.数量,
             属性: raw?.属性,
         });
@@ -436,6 +466,54 @@ export function tuJianBaoCun(lj, list) {
     }
     for (const zl of touched) xieSuoYin(lj, zl);
     return { 新增: xinZeng, 更新: gengXin, 未变: weiBian };
+}
+
+function biaoJiWanJia(lj, data) {
+    const zl = jiaoYanZhongLei(data.种类);
+    const 可选 = zl === '角色' ? ['已接触'] : ['稀有物品', '剧情物品'];
+    if (zl === '技能' || ![...可选, '忽略', '自动'].includes(data.标记)) throw new TuJianCuo(400, '玩家记录类型不正确');
+    const hit = zhaoBianHao(lj, zl, jiaoYanBianHao(data.id));
+    if (!hit || hit.rec.名称 !== data.名称) throw new TuJianCuo(409, '条目已变化，请刷新图鉴');
+    if (data.标记 === '自动') delete hit.rec.玩家标记;
+    else hit.rec.玩家标记 = data.标记;
+    xieJson(path.join(hit.dir, '资料.json'), hit.rec);
+    return { 条目: xiaoXi(zl, hit.dir, hit.rec) };
+}
+
+// 只接受仓库编号，从服务端读取原件。重复投放不加数量，跨版本同名不覆盖。
+function touFang(kuoZhan, lj, data) {
+    const { 条目: x } = cangKuDu(kuoZhan, data.编号);
+    if (x.已消失 || x.唯一性 || x.可复制性 === false) throw new TuJianCuo(409, '该条目已消失或不可复制，无法跨世界投放');
+    const zl = jiaoYanZhongLei(x.种类);
+    const 名称 = qieZi(x.名称, MING_ZUI_CHANG);
+    if (名称 !== x.名称 || data.条目名 !== 名称 || data.种类 !== zl) throw new TuJianCuo(409, '请刷新背包并确认名称不超过 60 字');
+    const 旧 = zhaoMing(lj, zl, 名称);
+    const 编号 = String(x.编号);
+    if (旧 && 旧.rec.投放编号 !== 编号) throw new TuJianCuo(409, '本局图鉴已有同名条目，已保留原资料');
+    const 目标 = { 存档: lj.cunDang, 名称: data.名称 };
+    const 位置 = dingWeiDangQianShiJie(kuoZhan, 目标);
+    const 世界 = 位置.存在 ? duJson(位置.路径) : {};
+    const 字段 = zl === '角色' ? 'NPC' : zl === '物品' ? '玩家背包' : '';
+    if (!世界 || (字段 && 世界[字段] !== undefined && !Array.isArray(世界[字段]))) {
+        throw new TuJianCuo(409, '本局存档格式异常，已停止投放');
+    }
+    const 已有 = 字段 && (世界[字段] || []).find(t => (typeof t === 'string' ? t : t?.名称 || t?.名字) === 名称);
+    if (已有 && 已有.投放编号 !== 编号) throw new TuJianCuo(409, '本局已有同名人物或物品，已保留原记录');
+    if (旧 && (旧.rec.已投放 || 已有 || !字段)) return { 结果: '已投放', 种类: zl };
+    const 来源 = ['万界背包 #' + 编号 + (x.来源世界 ? ' · ' + x.来源世界 : '')];
+    const 资料 = { 名称, 分类: x.原分类 || x.分类, 描述: x.简介, 效果: x.效果, 属性: x.属性, 来源, 投放编号: 编号 };
+    const hit = 旧 || baoCunTiaoMu(lj, zl, 资料);
+    xieSuoYin(lj, zl);
+    if (字段 && !已有) {
+        const 新 = { 名称, 分类: 资料.分类, 简介: x.简介, 效果: x.效果, 投放编号: 编号, 来源世界: x.来源世界 };
+        if (zl === '角色') 新.物品 = [];
+        else Object.assign(新, { 数量: 1, 属性: x.属性 });
+        世界[字段] = [...(世界[字段] || []), 新];
+        xieCunDangQianShiJie(kuoZhan, 目标, 世界);
+    }
+    hit.rec.已投放 = true;
+    xieJson(path.join(hit.dir, '资料.json'), hit.rec);
+    return { 结果: '投放成功', 种类: zl };
 }
 
 export function tuJianShanChu(lj, zl, id) {
@@ -642,9 +720,11 @@ export function chuLiTuJian({ fangFa = 'GET', lu = '/', canShu = {}, shuJu = {},
         }
         if (luJing === '/list' && fang === 'GET') {
             const zl = jiaoYanZhongLei(canShu?.种类);
-            const 条目 = tuJianLie(lj, zl);
+            const 条目 = tuJianLie(lj, zl, canShu.journal === '1');
             return okTi({ 种类: zl, 条目, 总数: 条目.length });
         }
+        if (luJing === '/journal' && fang === 'POST') return okTi(biaoJiWanJia(lj, shuJu));
+        if (luJing === '/deploy' && fang === 'POST') return okTi(touFang(kuoZhan, lj, shuJu));
         if (luJing === '/save' && fang === 'POST') {
             return okTi(tuJianBaoCun(lj, Array.isArray(shuJu?.条目) ? shuJu.条目 : []));
         }

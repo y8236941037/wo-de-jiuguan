@@ -43,10 +43,11 @@
 .wdjg-skin-nuanse .wdjg-card[data-section="characters"] { grid-column: span 6; min-height: 176px; }
 .wdjg-skin-nuanse .wdjg-card[data-section="worldbook"]  { grid-column: span 3; }
 .wdjg-skin-nuanse .wdjg-card[data-section="items"]      { grid-column: span 3; }
-.wdjg-skin-nuanse .wdjg-card[data-section="tujian"]     { grid-column: span 4; }
+.wdjg-skin-nuanse .wdjg-card[data-section="journal"],
+.wdjg-skin-nuanse .wdjg-card[data-section="tujian"]     { grid-column: span 3; }
 .wdjg-skin-nuanse .wdjg-card[data-section="commands"]   { grid-column: span 4; }
 .wdjg-skin-nuanse .wdjg-card[data-section="theme"]      { grid-column: span 4; }
-.wdjg-skin-nuanse .wdjg-card[data-section="dev"]        { grid-column: 3 / span 8; min-height: 112px; }
+.wdjg-skin-nuanse .wdjg-card[data-section="dev"]        { grid-column: span 4; min-height: 112px; }
 
 .wdjg-skin-nuanse .wdjg-card[data-section="wanjie"] { grid-column: span 6; min-height: 176px; }
 .wdjg-skin-nuanse .wdjg-card[data-section="agent"] { grid-column: span 6; min-height: 176px; }
@@ -164,6 +165,7 @@
 
 .wdjg-skin-nuanse .wdjg-card[data-section="worldbook"] .wdjg-card-icon { background-image: url("../素材/世界书.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="items"]     .wdjg-card-icon { background-image: url("../素材/物品.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="journal"]   .wdjg-card-icon { background-image: url("../素材/角色属性.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="tujian"]    .wdjg-card-icon { background-image: url("../素材/世界图鉴.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="commands"]  .wdjg-card-icon { background-image: url("../素材/快捷指令.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="theme"]     .wdjg-card-icon { background-image: url("../素材/外观设置.png"); }
@@ -472,6 +474,7 @@
 
 .wdjg-skin-nuanse .wdjg-card[data-section="worldbook"] .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-书卷.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="items"]     .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-背包.png"); }
+.wdjg-skin-nuanse .wdjg-card[data-section="journal"]   .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-书卷.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="tujian"]    .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-图册.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="commands"]  .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-信封.png"); }
 .wdjg-skin-nuanse .wdjg-card[data-section="theme"]     .wdjg-card-arrow { background-image: url("../../../../公共/素材/图标-朱印.png"); }

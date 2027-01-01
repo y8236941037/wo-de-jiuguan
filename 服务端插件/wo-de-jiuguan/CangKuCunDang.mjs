@@ -11,11 +11,8 @@
  *     当前世界/当前世界.json  玩家背包、NPC 列表、玩家输入属性等（当前世界快照）
  *     当前世界/世界图鉴.json  世界图鉴快照（物品/角色/技能，含已消失标记）
  *     索引.md                目录清单
- * 存档文件夹名 = <聊天存档名>数据信息（服务端用 名称 推出，前端传的 文件夹 只做展示用）。
- * 其中「<聊天存档名>」取聊天文件名去掉 .json（或名称），不含 hash：同一份聊天重开/改名只换文件夹，不产生两份被认错的存档。
- * （所以 CangKuCunDang 只收 { 存档, 名称 }：存档 不参与路径，只写进 数据信息.json 做对账）
+ * 已存在的目录按数据信息.json 中的存档键匹配，同名聊天冲突时用带哈希的目录。
  *
- * 接口（挂在 /api/plugins/wo-de-jiuguan 下）：
  *   GET  /savedata/state?存档=…                  → { ok, 文件夹, 有存档, 同步时间, 数量 }
  *   GET  /savedata/list                          → { ok, 存档:[{ 文件夹, 存档, 名称, 同步时间 }] }
  *   POST /savedata/sync { 存档, 名称?, 文件夹? }  → 重新整理：有存档 → 旧存档内容写回「当前世界.json」（返回 内容 给面板用）；没有 → 建空存档
@@ -128,7 +125,21 @@ export function cunDangWenJianJia({ 文件夹, 名称, 存档 } = {}) {
 
 /** 一份聊天存档的目录：<数据信息>/<存档文件夹>/ */
 function cunDangMuLu(kuoZhan, xinXi = {}) {
-    const wen = cunDangWenJianJia(xinXi);
+    let wen = cunDangWenJianJia(xinXi);
+    // 同名聊天可能属于不同角色。优先复用匹配的旧目录，冲突时使用带身份哈希的目录。
+    const key = String(xinXi?.存档 || '').trim();
+    if (key && /-[0-9a-f]{8}$/i.test(key)) {
+        const byKey = cunDangWenJianJia({ 存档: key });
+        const owner = name => duJson(path.join(anQuanLu(kuoZhan, name), '数据信息.json'), {})?.存档;
+        const old = owner(wen);
+        const short = cunDangWenJianJia({ 名称: key.slice(0, -9) });
+        const named = xinXi.名称 ? cunDangWenJianJia({ 名称: String(xinXi.名称).replace(/\s/g, '_') }) : short;
+        const match = [...new Set([byKey, wen, named, short])].find(name => owner(name) === key);
+        if (match) wen = match;
+        else if (old && old !== key) wen = byKey;
+        else if (!old && xinXi.名称 && !owner(named)) wen = named;
+        if (owner(wen) && owner(wen) !== key) throw new CunDangCuo(409, '同名存档冲突，已停止写入');
+    }
     const mu = anQuanLu(kuoZhan, wen);
     return { 根: path.join(kuoZhan, ...CUN_DANG_LU), 文件夹: wen, 存档: String(xinXi?.存档 ?? '').trim() || wen, mu };
 }
@@ -269,7 +280,7 @@ export function dingWeiDangQianShiJie(kuoZhan, xinXi = {}) {
     if (!候选.length) return { 路径: '', 存在: false };
     let 首 = '';
     for (const x of 候选) {
-        const p = cunDangQianShiJieLu(kuoZhan, x);
+        const p = cunDangQianShiJieLu(kuoZhan, { ...x, 存档: 存 });
         if (!首) 首 = p;
         if (fs.existsSync(p)) return { 路径: p, 存在: true };
     }
@@ -369,6 +380,10 @@ export function xieCunDangQianShiJie(kuoZhan, xinXi = {}, 当前世界 = {}) {
 }
 
 export function cunDangShanChu(kuoZhan, xinXi = {}) {
+    // CHAT_DELETED 只有显示名。同名聊天无法判断删除的是哪一份，保留两份。
+    if (!xinXi.存档 && xinXi.名称 && cunDangLie(kuoZhan).filter(x => x.名称 === xinXi.名称).length > 1) {
+        throw new CunDangCuo(409, '存在同名聊天，已保留存档');
+    }
     const cunMu = cunDangMuLu(kuoZhan, xinXi);
     if (!fs.existsSync(cunMu.mu)) return { yiShan: false };
     fs.rmSync(cunMu.mu, { recursive: true, force: true });

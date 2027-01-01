@@ -24,11 +24,13 @@
  *   dangQianZhuangTai()                最近一次同步结果（给面板 / 调试看）
  */
 import { huoQuDangQianCunDang, dingYueCunDang, CUN_DANG_TISHI } from '../../../../公共/脚本/CunDang.js';
+import { tongBuTouFang } from '../../../../公共/字符串规则/脚本/RenWu.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
 
 const SHU_JU_XIN_XI = '数据信息';
 
 let getCtxFn = null;
+let 同步序号 = 0;
 let yiZhuCeDingYue = false;
 let zhuangTai = { cun: '', ming: '', xinXi: '', tongBu: false, shiJian: 0, cuo: '' };
 /** 自己最后一次「存档转移」带走（删）的聊天名，避免删聊天事件 + 切换聊天事件把新存档误删 */
@@ -50,26 +52,16 @@ export async function chongXinZhengLi(getContext) {
     const cun = huoQuDangQianCunDang(getContext || getCtxFn);
     if (!cun) return { ok: false, cuo: CUN_DANG_TISHI };
     const xinXi = shuJuXinXiMing(cun);
+    const seq = ++同步序号;
     try {
         const r = await qingQiuChaJian('/savedata/sync', { 存档: cun.jian, 名称: cun.ming, 文件夹: xinXi }, 'POST');
-        zhuangTai = { cun: cun.jian, ming: cun.ming, xinXi, tongBu: true, shiJian: Date.now(), cuo: '' };
-        // 新游戏（这份聊天先前没有存档）→ 同步回面板的「当前世界」：重建为空的当前世界快照；
-        // 万界仓库（通用存储区）不动。下次 /tujian/world 读到的就是这份新存档的空快照。
-        if (r?.新建) {
-            try {
-                await qingQiuChaJian('/savedata/save', {
-                    存档: cun.jian,
-                    名称: cun.ming,
-                    文件夹: xinXi,
-                    当前世界: r.当前世界 || { 玩家背包: [], NPC: [], 属性: {} },
-                    世界图鉴: r.世界图鉴 || { 物品: [], 角色: [], 技能: [] },
-                }, 'POST');
-            } catch {
-                /* 写空快照失败不影响 */
-            }
-        }
+        if (seq !== 同步序号 || huoQuDangQianCunDang(getContext || getCtxFn)?.jian !== cun.jian) return { ok: false, cuo: '存档已切换' };
+        tongBuTouFang(cun.jian, r.当前世界?.NPC);
+        zhuangTai = { cun: cun.jian, ming: cun.ming, xinXi: r.文件夹 || xinXi, tongBu: true, shiJian: Date.now(), cuo: '' };
+        // /sync 已创建完整快照，不再用第二次异步写入覆盖刚投放的物品。
         return { ok: true, ...r };
     } catch (err) {
+        if (seq !== 同步序号) return { ok: false, cuo: '存档已切换' };
         zhuangTai = { cun: cun.jian, ming: cun.ming, xinXi, tongBu: false, shiJian: Date.now(), cuo: String(err?.message || err) };
         return { ok: false, cuo: zhuangTai.cuo };
     }
@@ -116,6 +108,7 @@ export function anZhuangCangKuTongBu(getContext) {
     if (yiZhuCeDingYue) return;
     yiZhuCeDingYue = true;
 
+    if (huoQuDangQianCunDang(getCtxFn)) chongXinZhengLi(getCtxFn).catch(() => {});
     dingYueCunDang((id) => {
         if (!id) return;
         // 等酒馆把 chatId 换好再同步（延迟一点，避免拿到旧 chatId）

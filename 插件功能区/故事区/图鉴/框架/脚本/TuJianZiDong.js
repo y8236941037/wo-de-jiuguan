@@ -220,7 +220,7 @@ async function baoCunJiLu(jian, records) {
     const todo = [];
     for (const r of records) {
         const key = r.种类 + '\n' + r.名称;
-        const fp = r.分类 + '\u0001' + r.内容 + '\u0001' + r.来源.join('\u0002');
+        const fp = (r.已接触 ? "1" : "0") + r.分类 + '\u0001' + r.内容 + '\u0001' + r.来源.join('\u0002');
         if (map.get(key) === fp) continue;
         todo.push({ r, key, fp });
     }
@@ -238,6 +238,7 @@ async function baoCunJiLu(jian, records) {
                     名称: x.r.名称,
                     分类: x.r.分类,
                     内容: x.r.内容,
+                    已接触: !!x.r.已接触,
                     来源: x.r.来源,
                 })),
             },

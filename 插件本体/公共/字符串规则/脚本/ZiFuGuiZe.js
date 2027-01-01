@@ -233,7 +233,7 @@ export function shengChengTiShi(rules, fuJia = '', getSettings = null, cun = und
     const juese = guiZe.find((g) => g.id === 'juese');
     // 人物卡开启时不再同时要求模型生成旧式 <角色> 摘要。
     if (juese && getSettings?.()?.renWuKaiQi === false) {
-        lines.push(`- 角色：生成新登场或需要记录的角色时，整段用 ${juese.开始} 与 ${juese.结束} 包裹，第一行写名称，之后写简介。`);
+        lines.push(`- 角色：生成新登场或需要记录的角色时，整段用 ${juese.开始} 与 ${juese.结束} 包裹，第一行写名称，之后写简介。仅与玩家实际见面、对话或互动过的人物另起一行写「已接触：是」。`);
     }
     const jineng = guiZe.find((g) => g.id === 'jineng');
     if (jineng) {

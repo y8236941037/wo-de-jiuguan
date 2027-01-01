@@ -465,6 +465,8 @@ export function init(router) {
         );
     router.get('/tujian/state', tuJian('GET', '/state'));
     router.get('/tujian/list', tuJian('GET', '/list'));
+    router.post('/tujian/journal', tuJian('POST', '/journal'));
+    router.post('/tujian/deploy', tuJian('POST', '/deploy'));
     router.post('/tujian/save', tuJian('POST', '/save'));
     router.post('/tujian/delete', tuJian('POST', '/delete'));
     router.post('/tujian/vanish', tuJian('POST', '/vanish'));
