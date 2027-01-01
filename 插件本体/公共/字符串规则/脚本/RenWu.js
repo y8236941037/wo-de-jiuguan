@@ -1,4 +1,4 @@
-/** 故事人物的唯一来源是本聊天当前选中的 AI 消息。磁盘是派生档案，不把旧候选或其他存档读回本局。 */
+/** 当前聊天的 AI 人物卡与本档手动投放的 NPC 合并展示。聊天派生档案仍只存本轮选中的卡。 */
 import { huoQuDangQianCunDang } from '../../脚本/CunDang.js';
 import { qingQiuChaJian } from '../../脚本/JiuGuanShuJu.js';
 import { shuaXinTiShi } from './ZiFuGuiZe.js';
@@ -11,6 +11,22 @@ const 解析缓存 = new WeakMap();
 let 取上下文, 取设置, 保存, 已装 = false;
 let 档 = '', 人物 = [], 签名 = '', 激活 = [], 状态 = '', 计时;
 let 写入链 = Promise.resolve();
+let 投放档 = '', 投放人物 = [];
+// 仅接收该存档内明确投放的 NPC。原聊天人物卡优先，切档立即失效。
+export function tongBuTouFang(key, npc) {
+    if (!已装 || !key || huoQuDangQianCunDang(取上下文)?.jian !== key) return;
+    const old = 投放档 === key ? JSON.stringify(投放人物) : '[]';
+    投放档 = key;
+    投放人物 = (Array.isArray(npc) ? npc : []).filter(x => (x?.投放编号 || x?.来源 === '开局初始化') && x.名称).map(x => {
+        const card = { 姓名: x.名称, 人物介绍: x.简介 || x.效果 || '' };
+        for (const line of String(x.简介 || '').split('\n')) {
+            const m = line.match(/^([^：:]+)[：:]\s*(.+)$/);
+            if (m && m[1] !== '姓名' && REN_WU_ZI_DUAN.includes(m[1])) card[m[1]] = m[2];
+        }
+        return card;
+    });
+    if (old !== JSON.stringify(投放人物)) 刷新(false, true);
+}
 let 代次 = 0;
 const 通知 = () => window.dispatchEvent(new Event('wdjg-renwu'));
 export function renWuKaiQi() { return 取设置?.()?.renWuKaiQi !== false; }
@@ -19,6 +35,17 @@ export function sheRenWuKaiQi(on) {
     保存();
     shuaXinTiShi(取上下文, 取设置);
     刷新();
+}
+export function dengDaiRenWu() { return 写入链; }
+export function qingLiRenWu(key) {
+    if (投放档 === key) { 投放档 = ''; 投放人物 = []; }
+    if (档 !== key) return;
+    ++代次;
+    clearTimeout(计时);
+    档 = 签名 = 状态 = '';
+    人物 = []; 激活 = [];
+    取上下文?.()?.setExtensionPrompt?.(资料键, '', 0, 0, false, 0);
+    if (已装) 通知();
 }
 export function duRenWu() {
     return 档 && 档 === huoQuDangQianCunDang(取上下文)?.jian ? 人物 : [];
@@ -99,13 +126,14 @@ function 排队存档(key, cards) {
     });
 }
 
-function 刷新(force = false) {
+function 刷新(force = false, 投放变化 = false) {
     const ctx = 取上下文();
     const key = huoQuDangQianCunDang(ctx)?.jian || '';
     const chat = Array.isArray(ctx.chat) ? ctx.chat : [];
     const 切档 = 档 !== key;
     if (切档) {
         ++代次;
+        if (投放档 !== key) { 投放档 = ''; 投放人物 = []; }
         档 = key; 签名 = ''; 人物 = []; 状态 = ''; 激活 = [];
         ctx.setExtensionPrompt?.(资料键, '', 0, 0, false, 0);
     }
@@ -114,18 +142,20 @@ function 刷新(force = false) {
     const cards = key ? zhengLiRenWu(chat, ctx.name1) : [];
     const sig = JSON.stringify(cards);
     const changed = sig !== 签名;
-    if (changed || force) {
+    if (changed || force || 投放变化) {
         const 原有人物 = 人物.length;
         签名 = sig;
-        人物 = cards.map(c => ({ ...c, ...suanXingGe(c) }));
-        if (key && (cards.length || 原有人物 || force || (!切档 && 状态))) 排队存档(key, cards);
+        const merged = new Map((投放档 === key ? 投放人物 : []).map(c => [c.姓名, c]));
+        for (const c of cards) merged.set(c.姓名, { ...merged.get(c.姓名), ...c });
+        人物 = [...merged.values()].map(c => ({ ...c, ...suanXingGe(c) }));
+        if (key && (changed || force) && (cards.length || 原有人物 || force || (!切档 && 状态))) 排队存档(key, cards);
     }
     const settings = 取设置()?.ziDing || {};
     const { text, names } = on && settings.启用 !== false ? mingZhongRenWu(人物, chat, settings) : { text: '', names: [] };
     ctx.setExtensionPrompt?.(资料键, text, 0, 0, false, 0);
     const 更新 = JSON.stringify(names) !== JSON.stringify(激活);
     激活 = names;
-    if (更新 || changed || force || 切档) 通知();
+    if (更新 || changed || force || 切档 || 投放变化) 通知();
 }
 export function shuaXinRenWu(force = false) {
     if (已装) 刷新(force);

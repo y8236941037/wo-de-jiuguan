@@ -198,7 +198,8 @@ export async function zhiXingAITiQu({ plan, laiYuan = {}, getContext, getSetting
     const { system, user } = gouJianTiShi(getSettings, cai.wen, quRenWuYuSheWen());
     const neiRong = await qingQiuMoXing(plan, system, user, signal);
 
-    const records = shiBieWenBen([{ 来源: `AI提取（${plan.mingCheng || '未命名方案'}）`, 文本: neiRong }]);
+    const 方式 = lai.liaoTian && !lai.shiJieShu && !lai.yuSe ? '聊天提取' : 'AI提取';
+    const records = shiBieWenBen([{ 来源: `${方式}（${plan.mingCheng || '未命名方案'}）`, 文本: neiRong }]);
     let xinZeng = 0;
     let gengXin = 0;
     let weiBian = 0;
@@ -213,6 +214,7 @@ export async function zhiXingAITiQu({ plan, laiYuan = {}, getContext, getSetting
                     名称: r.名称,
                     分类: r.分类,
                     内容: r.内容,
+                    已接触: !!r.已接触,
                     来源: r.来源,
                 })),
             },

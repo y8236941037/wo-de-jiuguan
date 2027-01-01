@@ -569,14 +569,21 @@ function 列提示词(kuoZhan, ...zi) {
 
 /* ---- 运行时注入资料缓存：浏览器端扫描酒馆预设 / 当前世界书后随请求上传（请求体 注入资料 或 /agent2/inject） ---- */
 
-function 注入缓存() {
-    if (!globalThis.__wdjgZhiNengTiZhuRu) globalThis.__wdjgZhiNengTiZhuRu = { 酒馆预设: [], 世界书: [], 时间: 0 };
-    return globalThis.__wdjgZhiNengTiZhuRu;
+// 运行时注入也要按聊天隔离。只保留最近使用的少量缓存。
+const 分档注入 = new Map();
+function 注入缓存(存档) {
+    const key = 存档键(存档);
+    if (!分档注入.has(key)) {
+        if (分档注入.size >= 8) 分档注入.delete(分档注入.keys().next().value);
+        分档注入.set(key, { 酒馆预设: [], 世界书: [], 时间: 0 });
+    }
+    return 分档注入.get(key);
 }
+export function 清除注入资料(存档) { 分档注入.delete(存档键(存档)); }
 
 /** 存浏览器扫描上来的酒馆预设 / 当前在用世界书 */
-export function 存注入资料(资料) {
-    const c = 注入缓存();
+export function 存注入资料(资料, 存档) {
+    const c = 注入缓存(存档);
     const 预设 = Array.isArray(资料?.酒馆预设) ? 资料.酒馆预设 : [];
     const 书 = Array.isArray(资料?.世界书) ? 资料.世界书 : [];
     c.酒馆预设 = 预设
@@ -599,8 +606,8 @@ export function 存注入资料(资料) {
     return { 酒馆预设: c.酒馆预设.length, 世界书: c.世界书.length, 时间: c.时间 };
 }
 
-export function 读注入资料() {
-    const c = 注入缓存();
+export function 读注入资料(存档) {
+    const c = 注入缓存(存档);
     return { 酒馆预设: c.酒馆预设 || [], 世界书: c.世界书 || [], 时间: c.时间 || 0 };
 }
 
@@ -711,7 +718,7 @@ export function 拼系统提示(kuoZhan, 角色, 存档名 = '', 选项 = {}) {
     const 核心 = 读提示词(kuoZhan, 角色表[角色], '核心.md') || 读提示词(kuoZhan, '核心.md');
     段.push(核心 || 默认人设[角色]);
     if (c.人设 && c.人设.trim() && c.人设.trim() !== (核心 || 默认人设[角色])) 段.push('【补充人设】\n' + c.人设.trim());
-    const 缓存 = 读注入资料();
+    const 缓存 = 读注入资料(选项.存档);
     const 实 = {
         酒馆预设: Array.isArray(选项.注入?.酒馆预设) && 选项.注入.酒馆预设.length ? 选项.注入.酒馆预设 : 缓存.酒馆预设,
         世界书: Array.isArray(选项.注入?.世界书) && 选项.注入.世界书.length ? 选项.注入.世界书 : 缓存.世界书,
@@ -756,7 +763,7 @@ export function 拼系统提示(kuoZhan, 角色, 存档名 = '', 选项 = {}) {
 
 /** 给前端的提示词状态（核心是否存在、可选 NPC / 酒馆预设 / 世界书名单） */
 export function 提示词状态(kuoZhan, 存档 = '') {
-    const 注入 = 注入缓存();
+    const 注入 = 注入缓存(存档);
     return {
         故事核心: !!读提示词(kuoZhan, '故事智能体', '核心.md'),
         总控核心: !!读提示词(kuoZhan, '总控智能体', '核心.md'),
@@ -1447,7 +1454,7 @@ export async function chuLiShuangZhiNengTi(opts = {}) {
         }
         // 浏览器扫描的酒馆预设 / 当前在用世界书 → 存服务端缓存（也可随请求体 注入资料 带上来）
         if (luJing === '/inject' && fang === 'POST') {
-            return okTi({ 已存: 存注入资料(shuJu?.注入资料 || shuJu || {}) });
+            return okTi({ 已存: 存注入资料(shuJu?.注入资料 || shuJu || {}, 存档) });
         }
         // 插件预设世界书（世界书面板「自定义世界书」签页 & 聊天上下文注入用）
         if (luJing === '/preset-books' && fang === 'GET') {
@@ -1486,11 +1493,11 @@ export async function chuLiShuangZhiNengTi(opts = {}) {
         if (是运行路由) {
             if (opts.signal?.aborted) return cuoTi(400, '已取消');
             if (正在运行(存档)) return cuoTi(409, '智能体正在运行中，请先点「停止」或等它结束');
-            if (shuJu?.注入资料) 存注入资料(shuJu.注入资料);
+            if (shuJu?.注入资料) 存注入资料(shuJu.注入资料, 存档);
             控 = new AbortController();
             if (opts.signal) opts.signal.addEventListener('abort', () => 控.abort(), { once: true });
             运行表().set(存档键(存档), { 控, 开始: 现在(), 路由: luJing });
-            子opts = { ...opts, signal: 控.signal, 注入: 读注入资料() };
+            子opts = { ...opts, signal: 控.signal, 注入: 读注入资料(存档) };
         }
 
         try {

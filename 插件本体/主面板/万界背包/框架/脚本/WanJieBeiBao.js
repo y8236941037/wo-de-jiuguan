@@ -23,9 +23,9 @@
  *   ctx.openedWith?                    'opinion' 时一打开就切到意见本（智能体面板跳转用）
  */
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
-import { huoQuDangQianCunDang, CUN_DANG_TISHI } from '../../../../公共/脚本/CunDang.js';
+import { dingYueCunDang, huoQuDangQianCunDang, CUN_DANG_TISHI } from '../../../../公共/脚本/CunDang.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
-import { tiQuTuJian, tuJianToCangKu } from './CangKuJieXian.js';
+import { tiQuTuJian } from './CangKuJieXian.js';
 import { chongXinZhengLi, shuJuXinXiMing } from './CangKuTongBu.js';
 
 const CSS_URL = new URL('../外观/WanJieBeiBao.css', import.meta.url).href;
@@ -187,6 +187,8 @@ export function mountWanJieBeiBao(container, ctx = {}) {
     /* ---------------- 渲染：列表 ---------------- */
 
     function renderList() {
+        if (destroyed) return;
+        if (tujian) return renderTuJian();
         if (active === '意见本') return renderOpinion();
         if (error && !list.length) {
             listEl.innerHTML = `<div class="wdjg-wjbb-empty"><i class="fa-solid fa-triangle-exclamation"></i><p>加载失败：${esc(error)}</p></div>`;
@@ -223,7 +225,7 @@ export function mountWanJieBeiBao(container, ctx = {}) {
                             <div class="wdjg-wjbb-src">来源世界：${x.来源世界 ? esc(x.来源世界) : '—'}　·　来源：${(x.来源 || []).length ? (x.来源 || []).map(esc).join('；') : '—'}</div>
                             ${x.合并自 && x.合并自.length > 1 ? `<div class="wdjg-wjbb-src">合并自：${x.合并自.map((m) => `${esc(m.编号)}${m.来源世界 ? '（' + esc(m.来源世界) + '）' : ''}`).join('；')}</div>` : ''}
                             <div class="wdjg-wjbb-actions">
-                                ${x.已消失 ? '' : `<button type="button" class="wdjg-btn" data-act="to-tujian" data-id="${esc(x.编号)}"><i class="fa-solid fa-cloud-arrow-up"></i> 复制到世界图鉴</button>`}
+                                ${x.已消失 ? '' : `<button type="button" class="wdjg-btn" data-act="to-tujian" data-id="${esc(x.编号)}"><i class="fa-solid fa-cloud-arrow-up"></i> ${x.种类 === '物品' ? '投放到玩家背包' : x.种类 === '角色' ? '投放到本局 NPC' : '投放到本局图鉴'}</button>`}
                                 ${x.已消失 ? '' : `<button type="button" class="wdjg-btn danger" data-act="discard" data-id="${esc(x.编号)}"><i class="fa-solid fa-trash-can"></i> 丢弃</button>`}
                             </div>
                         </div>`
@@ -257,10 +259,11 @@ export function mountWanJieBeiBao(container, ctx = {}) {
                 <button type="button" class="wdjg-btn" data-act="tujian-back">返回列表</button></div>`;
             return;
         }
-        const 列表 = tujian.条目 || [];
+        const q = keyword.trim().toLowerCase();
+        const 列表 = (tujian.条目 || []).filter(x => !q || (x.名称 + ' ' + x.分类).toLowerCase().includes(q)).slice(0, ZUI_DUO);
         if (!列表.length) {
-            listEl.innerHTML = `<div class="wdjg-wjbb-empty"><img src="${z ? z.图标 : ''}" alt=""><p>世界图鉴里还没有「${esc(active)}」。</p>
-                <p class="wdjg-wjbb-hint">先在「当前世界 → 世界图鉴」扫描当前聊天（聊天 / 世界书 / 预设），再来这里提取。</p>
+            listEl.innerHTML = `<div class="wdjg-wjbb-empty"><img src="${z ? z.图标 : ''}" alt=""><p>${q ? '没有匹配的条目，请更换搜索词。' : '世界图鉴里还没有「' + esc(active) + '」。'}</p>
+                <p class="wdjg-wjbb-hint">先在「主面板 → 世界图鉴」扫描当前聊天（聊天 / 世界书 / 预设），再来这里提取。</p>
                 <button type="button" class="wdjg-btn" data-act="tujian-back">返回列表</button></div>`;
             return;
         }
@@ -461,6 +464,7 @@ export function mountWanJieBeiBao(container, ctx = {}) {
             toast(err?.message || String(err));
         } finally {
             busy = false;
+            if (!destroyed && tujian) renderTuJian();
         }
     }
 
@@ -505,12 +509,16 @@ export function mountWanJieBeiBao(container, ctx = {}) {
     async function openTuJian() {
         const cun = curCun();
         if (!cun) return toast(CUN_DANG_TISHI);
-        tujian = { 载入中: true, 条目: [], cuo: '' };
+        const pending = { 载入中: true, 条目: [], cuo: '', 存档: cun.jian };
+        tujian = pending;
+        keyword = kwEl.value = '';
         renderList();
         try {
             const r = await qingQiuChaJian(`/tujian/list?存档=${encodeURIComponent(cun.jian)}&种类=${encodeURIComponent(active)}`, undefined, 'GET');
-            tujian = { 载入中: false, 条目: Array.isArray(r.条目) ? r.条目 : [], cuo: '' };
+            if (destroyed || tujian !== pending || curCun()?.jian !== cun.jian) return;
+            tujian = { 载入中: false, 存档: cun.jian, 条目: Array.isArray(r.条目) ? r.条目 : [], cuo: '' };
         } catch (err) {
+            if (destroyed || tujian !== pending) return;
             tujian = { 载入中: false, 条目: [], cuo: String(err?.message || err) };
         }
         renderList();
@@ -519,16 +527,17 @@ export function mountWanJieBeiBao(container, ctx = {}) {
     async function takeFromTuJian(name) {
         const cun = curCun();
         if (!cun) return toast(CUN_DANG_TISHI);
+        if (cun.jian !== tujian?.存档) return toast('存档已切换，请重新打开图鉴');
         const hit = (tujian?.条目 || []).find((x) => x.名称 === name);
         if (!hit) return;
         // 唯一物品：给用户一个明确的心理预期（提取后会从图鉴「已消失」）
         if (hit.唯一性 && typeof globalThis.confirm === 'function' && !globalThis.confirm(`「${name}」是唯一物品，提取后原图鉴资料会标记「已消失」（挪进 已消失/，保留索引），确定提取？`)) return;
-        const r = await tiQuTuJian(hit, { 存档: cun.jian });
+        const r = await tiQuTuJian(hit, { 存档: cun.jian, 来源世界: cun.ming });
+        if (destroyed || curCun()?.jian !== cun.jian) return;
         toast(r.唯一 ? `「${name}」是唯一的，已标记「已消失」` : `「${name}」${r.结果}`);
-        await reloadAll();
-        // 提取完回到列表（清掉子视图），让玩家看到进到万界背包里的结果
         tujian = null;
-        renderList();
+        keyword = kwEl.value = '';
+        await reloadAll();
     }
 
     async function submitOpinion() {
@@ -574,7 +583,7 @@ export function mountWanJieBeiBao(container, ctx = {}) {
                 return run(openTuJian);
             case 'tujian-back':
                 tujian = null;
-                return renderList();
+                return reloadAll();
             case 'tujian-take':
                 return run(() => takeFromTuJian(el.dataset.name));
             case 'toggle': {
@@ -593,11 +602,15 @@ export function mountWanJieBeiBao(container, ctx = {}) {
                 return run(async () => {
                     const cun = curCun();
                     if (!cun) throw new Error(CUN_DANG_TISHI);
-                    await qingQiuChaJian('/tujian/save', {
-                        存档: cun.jian,
-                        条目: [{ 种类: it.种类 || active, 名称: it.名称, 分类: it.分类, 内容: it.简介, 效果: it.效果, 属性: it.属性, 来源: it.来源 }],
+                    const target = it.种类 === '角色' ? '本局 NPC' : it.种类 === '物品' ? '玩家背包（1 件）' : '世界图鉴';
+                    if (!globalThis.confirm(`将「${it.名称}」投放到「${cun.ming}」的${target}？\n万界背包保留原件，本局图鉴同步收录。`)) return;
+                    if (curCun()?.jian !== cun.jian) throw new Error('存档已切换，请重新确认');
+                    const r = await qingQiuChaJian('/tujian/deploy', {
+                        存档: cun.jian, 名称: cun.ming, 编号: it.编号, 条目名: it.名称, 种类: it.种类,
                     }, 'POST');
-                    toast(`已复制到世界图鉴：${it.名称}`);
+                    if (destroyed || curCun()?.jian !== cun.jian) return;
+                    toast(r.结果 === '已投放' ? '本局已经投放过，未重复添加' : `「${it.名称}」已加入${target}`);
+                    if (it.种类 === '角色') await chongXinZhengLi(ctx.getContext);
                     await reloadAll();
                 });
             }
@@ -652,6 +665,15 @@ export function mountWanJieBeiBao(container, ctx = {}) {
     root.addEventListener('keydown', onKey);
 
     listEl.innerHTML = '<div class="wdjg-wjbb-empty"><i class="fa-solid fa-spinner fa-spin"></i></div>';
+    const offSave = dingYueCunDang(() => {
+        if (destroyed) return;
+        tujian = detail = form = null;
+        opinionList = [];
+        opinionText = keyword = kwEl.value = '';
+        renderForm();
+        renderList();
+        reloadAll();
+    });
     // 打开面板：把这份聊天的存档同步回当前世界（重新整理），再拉列表
     chongXinZhengLi(ctx.getContext).catch(() => {}).finally(() => reloadAll().catch(() => {}));
 
@@ -667,7 +689,7 @@ export function mountWanJieBeiBao(container, ctx = {}) {
         renderForm();
         renderTabs();
         renderBar();
-        renderList();
+        reloadAll();
     }
 
     return {
@@ -678,6 +700,7 @@ export function mountWanJieBeiBao(container, ctx = {}) {
         destroy() {
             if (destroyed) return;
             destroyed = true;
+            offSave();
             root.removeEventListener('click', onClick);
             root.removeEventListener('input', onInput);
             root.removeEventListener('keydown', onKey);

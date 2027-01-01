@@ -14,6 +14,7 @@
  *   shuaXinZiDingZhuRu(getContext, getSettings)   重新算命中并注入 → { ok, 命中, 数量, 字数 }
  *   anZhuangZiDingZhuRu(getContext, getSettings)  启动时调用一次：挂事件 + 首次注入
  */
+import { huoQuDangQianCunDang } from '../../脚本/CunDang.js';
 import { qingQiuChaJian } from '../../脚本/JiuGuanShuJu.js';
 import { duRenWu, renWuKaiQi, renWuZhuangTai } from './RenWu.js';
 
@@ -35,6 +36,7 @@ let getSetFn = null;
 let anZhuangLe = false;
 let anZhuangZhongShi = 0;
 let 刷新计时 = null;
+let 请求代次 = 0;
 let 上次注入 = ''; // 上一次成功注入的文字（同一份不重复打服务端）
 let 上次请求 = 0;
 
@@ -96,7 +98,9 @@ export async function shuaXinZiDingZhuRu(getContext, getSettings) {
     if (typeof ctx.setExtensionPrompt !== 'function') {
         return { ok: false, cuo: '酒馆没提供 setExtensionPrompt，无法注入自定义世界书', 命中: [], 数量: 0, 字数: 0 };
     }
-    if (!she.启用) {
+    const 存档 = huoQuDangQianCunDang(ctx)?.jian;
+    const seq = ++请求代次;
+    if (!存档 || !she.启用) {
         注入(ctx, '');
         上次注入 = '';
         she.上次命中 = [];
@@ -109,17 +113,18 @@ export async function shuaXinZiDingZhuRu(getContext, getSettings) {
         she.上次命中 = [];
         return { ok: true, 命中: [], 数量: 0, 字数: 0 };
     }
-    const 签 = 文本 + '|' + she.上限;
+    const 签 = 存档 + '|' + 文本 + '|' + she.上限;
     if (签 === 上次注入) {
         return { ok: true, 命中: she.上次命中 || [], 数量: (she.上次命中 || []).length, 字数: 0, 未变: true };
     }
     let r;
     try {
         // 聊天文本可能很长（含换行 / 标点），放 URL 会撞到「请求头过大 431」，改走 POST JSON
-        r = await qingQiuChaJian('/ziDing/hits', { 文本, 上限: she.上限 }, 'POST');
+        r = await qingQiuChaJian('/ziDing/hits', { 存档, 文本, 上限: she.上限 }, 'POST');
     } catch (err) {
         return { ok: false, cuo: String(err?.message || err), 命中: [], 数量: 0, 字数: 0 };
     }
+    if (seq !== 请求代次 || huoQuDangQianCunDang(getContext)?.jian !== 存档) return { ok: false, cuo: '聊天已切换' };
     const 文字 = String(r.文字 || '');
     const 命中 = Array.isArray(r.命中) ? r.命中 : [];
     if (!注入(ctx, 文字)) return { ok: false, cuo: '注入聊天上下文失败', 命中: 命中.map((x) => x.名称), 数量: 命中.length, 字数: 文字.length };
@@ -158,11 +163,17 @@ export function anZhuangZiDingZhuRu(getContext, getSettings) {
         return false;
     }
     anZhuangLe = true;
-    const et = c.eventTypes || {};
+    const et = c.event_types || c.eventTypes || {};
     const 名 = (k) => et[k] || SHI_JIAN_ZI[k];
     for (const k of CHU_LI_SHI_JIAN) {
         es.on(名(k), () => {
             try {
+                if (k === 'CHAT_CHANGED') {
+                    ++请求代次;
+                    注入(ctxOf(getCtxFn), '');
+                    上次注入 = '';
+                    huoQuZiDingZhuRuSheZhi(getSetFn).上次命中 = [];
+                }
                 稍后刷新(120);
             } catch {
                 /* 刷新失败不影响酒馆 */
@@ -236,9 +247,9 @@ export async function ziDingLieBiao(种类 = '') {
     return { 条目: Array.isArray(r.条目) ? r.条目 : [], 目录: r.目录 || '' };
 }
 
-/** 保存一条（物品 → 同时写万界仓库规则文件夹） */
+/** 保存一条（仅写本局目录） */
 export async function ziDingBaoCun(条目) {
-    return qingQiuChaJian('/ziDing/save', { 条目, 同步仓库: true }, 'POST');
+    return qingQiuChaJian('/ziDing/save', { 条目, 同步仓库: false }, 'POST');
 }
 
 /** 删除一条（不删规则文件夹） */
@@ -248,7 +259,7 @@ export async function ziDingShanChu(id, { 同步仓库 } = {}) {
     return qingQiuChaJian('/ziDing/delete', ti, 'POST');
 }
 
-/** 双向同步：外部改了规则文件夹 → 写回条目（返回 更新 / 冲突 / 新建） */
+/** 重新读取本局目录并重建索引 */
 export async function ziDingTongBu() {
     return qingQiuChaJian('/ziDing/sync', {}, 'POST');
 }

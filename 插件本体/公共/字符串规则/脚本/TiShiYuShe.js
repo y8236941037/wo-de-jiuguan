@@ -248,13 +248,16 @@ export function anZhuangTiShiYuShe(getContext, getSettings) {
         return false;
     }
     anZhuang = true;
-    const et = c.eventTypes || {};
+    const et = c.event_types || c.eventTypes || {};
     const ming = (k) => et[k] || SHI_JIAN_ZI[k];
 
     for (const k of CHU_LI_SHI_JIAN) {
         es.on(ming(k), () => {
             try {
-                setTimeout(shouDaoXiaoXi, 120);
+                const key = huoQuDangQianCunDang(ctxSafe())?.jian;
+                setTimeout(() => {
+                    if (key && huoQuDangQianCunDang(ctxSafe())?.jian === key) shouDaoXiaoXi();
+                }, 120);
             } catch {
                 /* 提取不能影响酒馆 */
             }

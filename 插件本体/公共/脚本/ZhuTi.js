@@ -562,7 +562,7 @@ export function qiDongZhuTi(options = {}) {
 
     /* ---------------- 世界图鉴（按需加载；识别在 TuJianZiDong.js 里常驻，不依赖这里） ---------------- */
 
-    async function dakaiTuJian() {
+    async function dakaiTuJian(journal = false) {
         if (!win || destroyed || currentView === 'tujian') return;
         if (!tuJianPanel) {
             if (loadingTuJian) return;
@@ -571,6 +571,7 @@ export function qiDongZhuTi(options = {}) {
                 const m = await jiaZaiMoKuai(TU_JIAN_JS);
                 if (!win || destroyed) return;
                 tuJianPanel = m.mountTuJian(win.querySelector('#wdjg-view-tujian'), {
+                    journal,
                     getContext: () => globalThis.SillyTavern?.getContext?.() || null,
                     getSettings,
                     persist,
@@ -583,7 +584,7 @@ export function qiDongZhuTi(options = {}) {
                 loadingTuJian = false;
             }
         } else {
-            tuJianPanel.reload?.();
+            tuJianPanel.setJournal(journal);
         }
         showView('tujian');
     }
@@ -913,6 +914,7 @@ export function qiDongZhuTi(options = {}) {
 
         document.removeEventListener('keydown', onKeydown);
         quXiaoCunDang();
+        window.removeEventListener('wdjg-save-restored', shuaXinCunDang);
 
         // 先销毁登记过的子面板（方案库 / 语言API设置 / 它们自己的监听和样式）
         zhiXingQingLi();
@@ -971,7 +973,7 @@ export function qiDongZhuTi(options = {}) {
     }
 
     // 切换聊天（存档）时，已经打开的子面板跟着换成这份存档的数据
-    const quXiaoCunDang = dingYueCunDang(() => {
+    function shuaXinCunDang() {
         if (destroyed) return;
         dangQianShiJie?.reload?.();
         wanJiePanel?.reload?.();
@@ -979,7 +981,9 @@ export function qiDongZhuTi(options = {}) {
         itemPanel?.reload?.();
         zhiNengTiPanel?.reload?.();
         jiaoSeShuXingPanel?.reload?.();
-    });
+    }
+    const quXiaoCunDang = dingYueCunDang(shuaXinCunDang);
+    window.addEventListener('wdjg-save-restored', shuaXinCunDang);
 
     build();
     kaiQi();

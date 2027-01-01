@@ -465,6 +465,7 @@ function zhengLiTiaoMu(raw) {
         ...moRenBiao(),
         种类: zl,
         名称: ming,
+        原分类: qieZi(raw?.原分类, 20),
         分类: 分类路径.split('/').pop() || '',
         分类路径,
         属性,

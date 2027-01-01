@@ -7,7 +7,7 @@ import { ZI_DING_LU } from './ZiDingShiJieShu.mjs';
 const 字段 = '性别 年龄 身高 体重 胸围 腰围 臀围 性格 心情 经历 人物介绍 职业 收入 物品 关系网 种族 别名'.split(' ');
 const 失败 = (zhuangTai, cuo) => ({ zhuangTai, ti: { ok: false, cuo } });
 
-function 安全键(s) {
+export function 安全键(s) {
     // 前缀规避 Windows 设备名；摘要避免清洗、截断或大小写折叠后的碰撞。
     const 名 = s.replace(/[\\/:*?"<>|\x00-\x1f.]/g, '_').slice(0, 28).replace(/[\uD800-\uDBFF]$/, '_');
     return `_${名}-${createHash('sha256').update(s, 'utf16le').digest('hex').slice(0, 20)}`;

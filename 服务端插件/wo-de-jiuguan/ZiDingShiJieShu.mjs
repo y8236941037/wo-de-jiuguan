@@ -2,31 +2,29 @@
  * ZiDingShiJieShu.mjs — 自定义世界书 + 开局状态（位置：服务端插件/wo-de-jiuguan/，由 index.mjs 注册路由）
  *
  * 「自定义世界书」= 插件随时读取的内容，按种类分开，每条目一个 JSON（一个 .md 文本）：
- *   插件本体/主面板/当前世界/自定义世界书/<种类>/<编号>_<名称>.json
+ *   插件本体/主面板/当前世界/自定义世界书/<种类>/存档/<存档键>/<条目编号>.json
  *     物品/  每个物品详细介绍（简介 / 描述 / 效果 / 属性 / 标签 / 专属字符串 / 规则文件夹地址）
  *     人物/  每个 NPC（或玩家）资料（名称 / 身份 / 简介 / 标签 / 出处）
  *     其他/  其余自定义条目
- *   插件本体/主面板/当前世界/自定义世界书/索引.md
+ *   插件本体/主面板/当前世界/自定义世界书/索引/<存档键>/索引.md
  *
  * 开局状态（提示词页签 → 开局初始化）：
  *   <扩展>/插件本体/主面板/万界背包/数据信息/<存档名>数据信息/
  *     开局状态/玩家.json（worldbook 条目里 类别='玩家' 的那条）+ 开局状态/会话.json（提示词对话记录）
  *   AI 返回的 <开局状态>…</开局状态> 三块：<玩家> / <物品> / <人物>，「谁：玩家 / 给：XXX」决定归属。
  *
- * 双向同步（物品条目 ⇄ 万界仓库规则文件夹）：
- *   · 界面改条目（/ziDing/save 带 同步仓库:true）→ 写条目 同 时 调 WanJieCangKu.cangKuXieRu 把字段写进「物品档案.md / 元数据.json」；
- *   · 外部改文件夹（物品档案.md 或 元数据.json 的指纹变化）→ /ziDing/sync 比对指纹把文件夹内容写回条目，幂等；
- *   · 冲突：两边都改了 → 以文件夹为准，条目旧内容存进 .冲突备份/ 并返回冲突列表（界面提示）。
+ * v0.25.0 每个聊天只读写自己的目录。旧版通用目录和仓库同步函数仅保留作旧数据兼容。
+ * /ziDing/sync 只刷新本局索引；本局的增删操作不能修改万界仓库。
  *
  * 动态提示词（聊天提到才注入）：
  *   /ziDing/hits { 文本, 存档? } → 按名称 / 别名 / 专属字符串 匹配条目，返回命中条目的注入文字（已合并玩家 + 人物 + 物品，去重）。
  *
- * 接口（挂在 /api/plugins/wo-de-jiuguan 下）：
+ * 接口（挂在 /api/plugins/wo-de-jiuguan 下，全部由请求体或查询参数传入存档键）：
  *   GET  /ziDing/list?种类=            → { ok, 条目:[…], 总数, 目录 }
  *   GET  /ziDing/get?id=               → { ok, 条目 }
- *   POST /ziDing/save  { 条目, 同步仓库? } → { ok, 条目, 新建, 仓库? }
- *   POST /ziDing/delete { id, 同步仓库? } → { ok, yiShan, 删仓库? }（物品条目默认连规则文件夹一起删，先备份到 .冲突备份/；同步仓库:false 只解除关联）
- *   POST /ziDing/sync                  → { ok, 更新:[…], 冲突:[…], 新建:[…], 检查 }
+ *   POST /ziDing/save { 存档, 条目 } → { ok, 条目, 新建 }
+ *   POST /ziDing/delete { 存档, id } → { ok, yiShan }
+ *   POST /ziDing/sync { 存档 } → { ok, 检查 }
  *   GET  /ziDing/hits?文本=…            → { ok, 命中:[…], 文字 }
  *   POST /ziDing/hits { 文本, 上限 }   → 同上（聊天文本长，前端走 POST）
  *   GET  /ziDing/history?存档=…         → { ok, 消息:[…] }
@@ -44,7 +42,8 @@ import {
     cangKuShanChu,
     jieXiWenBen,
 } from './WanJieCangKu.mjs';
-import { CUN_DANG_LU, cunDangWenJianJia, dingWeiDangQianShiJie } from './CangKuCunDang.mjs';
+import { jiaoYanCunDang, tuJianLuJing, queBaoCunDang, tuJianBaoCun } from './TuJian.mjs';
+import { cunDangMuLu as 存档目录, cunDangZhengLi, dingWeiDangQianShiJie } from './CangKuCunDang.mjs';
 
 /* ---------------- 常量 ---------------- */
 
@@ -144,12 +143,13 @@ function anQuanMing(ming, n = 30) {
 
 function ziDingGen(kuoZhan) {
     if (!kuoZhan) throw new ZiDingCuo(500, '找不到插件目录，请确认「我的酒馆」扩展已装在酒馆的 third-party 目录下');
-    return path.join(kuoZhan, ...ZI_DING_LU);
+    return path.join(kuoZhan.根 || kuoZhan, ...ZI_DING_LU);
 }
 
 function leiBieMuLu(kuoZhan, leiBie) {
     const mu = ZI_DING_LEI_BIE[leiBie] || ZI_DING_LEI_BIE.其他;
-    return path.join(ziDingGen(kuoZhan), mu);
+    const base = path.join(ziDingGen(kuoZhan), mu);
+    return kuoZhan.存档 ? path.join(base, '存档', jiaoYanCunDang(kuoZhan.存档)) : base;
 }
 
 function anQuanLu(gen, xiangDui) {
@@ -299,7 +299,8 @@ function xieSuoYin(kuoZhan) {
         for (const x of zu) lines.push(`- ${x.名称}「${x.类别}」${x.简介 ? '　' + x.简介.slice(0, 40).replace(/\s+/g, ' ') : ''}`);
         lines.push('');
     }
-    xieFile(path.join(ziDingGen(kuoZhan), '索引.md'), lines.join('\n'));
+    const dir = kuoZhan.存档 ? path.join(ziDingGen(kuoZhan), '索引', jiaoYanCunDang(kuoZhan.存档)) : ziDingGen(kuoZhan);
+    xieFile(path.join(dir, '索引.md'), lines.join('\n'));
 }
 
 /* ---------------- 物品档案.md 解析（与 WanJieCangKu.shengChengDangAn 的版式对应） ---------------- */
@@ -554,7 +555,8 @@ export function baoCunZiDing(kuoZhan, raw, { 同步仓库 = true } = {}) {
         if (jiuFile) jiu = duJson(jiuFile, null);
     }
     const tiao = zhengLiZiDing(raw, jiu);
-    const 新文件 = path.resolve(gen, ...wenJianMing(tiao.类别, tiao.id).split('/'));
+    const 新文件 = path.join(leiBieMuLu(kuoZhan, tiao.类别), path.basename(wenJianMing(tiao.类别, tiao.id)));
+    if (kuoZhan.存档) 同步仓库 = false;
     if (!新文件.startsWith(gen + path.sep)) throw new ZiDingCuo(400, '条目路径不合法');
     const 仓库前 = tiao.仓库编号 || '';
     let 仓库 = null;
@@ -818,14 +820,8 @@ export function zuZhuRuWenZi(hits, { 上限 = 6000, 标题 = '【自定义世界
 
 /* ---------------- 开局状态：存档文件夹 + 会话 ---------------- */
 
-function cunDangMuLu(kuoZhan, { 存档 = '', 名称 = '', 文件夹 = '' } = {}) {
-    const 文 = cunDangWenJianJia({ 存档, 名称, 文件夹 });
-    const 根 = path.join(kuoZhan, ...CUN_DANG_LU);
-    // 优先用已存在的 当前世界.json 所在目录；没有就用新建的目录名
-    const 定位 = dingWeiDangQianShiJie(kuoZhan, { 存档, 名称, 文件夹 });
-    let mu = path.join(根, 文);
-    if (定位?.路径 && 定位.存在) mu = path.dirname(定位.路径);
-    return { 根, 文件夹: path.basename(mu), mu };
+function cunDangMuLu(kuoZhan, xinXi) {
+    return 存档目录(kuoZhan, xinXi);
 }
 
 function qiDongLuJing(kuoZhan, xinXi) {
@@ -835,6 +831,7 @@ function qiDongLuJing(kuoZhan, xinXi) {
 }
 
 function queBaoCunDangMuLu(kuoZhan, xinXi) {
+    cunDangZhengLi(kuoZhan, xinXi);
     const p = qiDongLuJing(kuoZhan, xinXi);
     fs.mkdirSync(p.夹, { recursive: true });
     return p;
@@ -1104,7 +1101,7 @@ function wuPinZhengLi(x) {
 }
 
 /**
- * 把解析好的开局状态写进：① 自定义世界书（玩家 / 人物 / 物品）② 万界仓库（物品规则文件夹）③ 存档 当前世界.json（玩家背包 / NPC）
+ * 把解析好的开局状态写进：① 自定义世界书（玩家 / 人物 / 物品）② 本局图鉴 ③ 存档 当前世界.json（玩家背包 / NPC）
  * @param {object} opts { 存档, 名称, 文件夹, 解析, 来源世界?, 写当前世界? }
  */
 export function yingYongKaiJu(kuoZhan, opts = {}) {
@@ -1118,13 +1115,14 @@ export function yingYongKaiJu(kuoZhan, opts = {}) {
     const 来源世界 = String(opts.来源世界 || xinXi.名称 || '').trim();
 
     // ① 已存在的条目：按 类别 + 名称 找（同名更新，不重复建）
-    const 现有 = saoZiDing(kuoZhan);
+    const 本局 = { 根: kuoZhan, 存档: jiaoYanCunDang(xinXi.存档) };
+    const 现有 = saoZiDing(本局);
     const 找同名 = (lb, ming) => 现有.find((x) => x.类别 === lb && x.名称 === ming);
 
     // 玩家 → 自定义世界书「人物」里 身份='玩家' 的特例条目（用 名称 找）
     if (玩家 && 玩家.名称) {
         const jiu = 现有.find((x) => x.类别 === '人物' && x.名称 === 玩家.名称);
-        const r = baoCunZiDing(kuoZhan, {
+        const r = baoCunZiDing(本局, {
             ...(jiu || {}),
             类别: '人物',
             名称: 玩家.名称,
@@ -1143,7 +1141,7 @@ export function yingYongKaiJu(kuoZhan, opts = {}) {
     for (const ren of 人物们) {
         if (!ren?.名称) continue;
         const jiu = 找同名('人物', ren.名称);
-        const r = baoCunZiDing(kuoZhan, {
+        const r = baoCunZiDing(本局, {
             ...(jiu || {}),
             类别: '人物',
             名称: ren.名称,
@@ -1166,7 +1164,7 @@ export function yingYongKaiJu(kuoZhan, opts = {}) {
         const zlPath = w.分类 || '其他';
         const 数 = Math.max(1, Math.floor(Number(w.数量) || 0));
         if (w.数量) 数量们.set(w.名称, 数);
-        const r = baoCunZiDing(kuoZhan, {
+        const r = baoCunZiDing(本局, {
             ...(jiu || {}),
             类别: '物品',
             名称: w.名称,
@@ -1181,7 +1179,7 @@ export function yingYongKaiJu(kuoZhan, opts = {}) {
             来源: '开局初始化',
             来源世界,
             谁: w.谁 || '玩家',
-        }, { 同步仓库: true });
+        }, { 同步仓库: false });
         if (r.条目?.id) 已写.push({ 类别: '物品', 名称: r.条目.名称, id: r.条目.id, 动作: r.新建 ? '新建' : '更新', 仓库地址: r.条目?.地址 || '' });
         if (r.仓库 && !r.仓库.错误) 仓库.push(r.仓库);
         else if (r.仓库?.错误) 仓库.push({ 名称: w.名称, 错误: r.仓库.错误 });
@@ -1265,6 +1263,12 @@ export function yingYongKaiJu(kuoZhan, opts = {}) {
         const meta = duJson(metaFile, {}) || {};
         xieJson(metaFile, { ...meta, 存档: meta.存档 || xinXi.存档, 文件夹: meta.文件夹 || q.文件夹, 名称: meta.名称 || xinXi.名称, 同步时间: Date.now() });
     }
+    // 本局人物与物品同时归档图鉴，不经由跨本仓库中转。
+    const lj = tuJianLuJing(kuoZhan, 本局.存档);
+    queBaoCunDang(lj, kuoZhan);
+    const 资料 = [...人物们.map(x => ({ ...x, 种类: '角色' })), ...物品们.map(x => ({ ...x, 种类: '物品' }))]
+        .filter(x => x.名称).map(x => ({ ...x, 描述: x.简介, 来源: ['开局初始化'] }));
+    for (let i = 0; i < 资料.length; i += 100) tuJianBaoCun(lj, 资料.slice(i, i + 100));
     return { 已写, 仓库, 玩家, 物品数: 物品们.length, 人物数: 人物们.length, 当前世界 };
 }
 
@@ -1279,50 +1283,40 @@ export function chuLiZiDingShiJieShu({ fangFa = 'GET', lu = '/', canShu = {}, sh
     const luJing = String(lu || '/');
     if (!kuoZhan) return cuoTi(500, '找不到插件目录，请确认「我的酒馆」扩展已装在酒馆的 third-party 目录下');
     try {
+        const 参数 = fang === 'GET' ? canShu : shuJu;
+        const 本局 = { 根: kuoZhan, 存档: jiaoYanCunDang(参数?.存档) };
         if (luJing === '/list' && fang === 'GET') {
             const 种类 = String(canShu?.种类 || '').trim();
-            const 全部 = saoZiDing(kuoZhan).map(({ _wenJian, ...x }) => x);
+            const 全部 = saoZiDing(本局).map(({ _wenJian, ...x }) => x);
             const 条目 = 种类 ? 全部.filter((x) => x.类别 === 种类) : 全部;
             return okTi({ 条目, 总数: 条目.length, 目录: zheZhaoLuJing(kuoZhan) });
         }
         if (luJing === '/get' && fang === 'GET') {
-            const f = zhaoWenJian(kuoZhan, canShu?.id);
+            const f = zhaoWenJian(本局, canShu?.id);
             if (!f) return cuoTi(404, '找不到这条自定义世界书条目');
             const j = duJson(f, null);
             return okTi({ 条目: j });
         }
         if (luJing === '/save' && fang === 'POST') {
-            const r = baoCunZiDing(kuoZhan, shuJu?.条目 || shuJu || {}, { 同步仓库: shuJu?.同步仓库 !== false });
+            const r = baoCunZiDing(本局, shuJu?.条目 || shuJu || {}, { 同步仓库: false });
             return okTi(r);
         }
         if (luJing === '/delete' && fang === 'POST') {
-            const f = zhaoWenJian(kuoZhan, shuJu?.id);
+            const f = zhaoWenJian(本局, shuJu?.id);
             if (!f) return okTi({ yiShan: false });
-            const j = duJson(f, null) || {};
             fs.unlinkSync(f);
-            // unlink 被系统拦掉时是静默失败（文件还在）→ 改名成 .已删 后缀，保证列表里真的读不到它
-            if (fs.existsSync(f)) {
-                try {
-                    fs.renameSync(f, f + '.已删');
-                } catch { /* 真的删不掉也不影响下面的文件夹处理 */ }
-            }
-            // 删条目：物品且关联了规则文件夹 → 默认连文件夹一起删（先整份拷进 .冲突备份/ 可找回）。
-            // 想保留文件夹只解除关联：传 同步仓库:false
-            let 仓库 = null;
-            if (j.类别 === '物品' && (j.仓库编号 || j.编号) && shuJu?.同步仓库 !== false) {
-                try { 仓库 = shanGuiZeWenJianJia(kuoZhan, j); } catch (e) { 仓库 = { ok: false, cuo: String(e?.message || e) }; }
-            } else if (shuJu?.同步仓库 && j.仓库编号) {
-                shanCangKuTiaoMu(kuoZhan, j.仓库编号);
-            }
-            xieSuoYin(kuoZhan);
-            return okTi({ yiShan: true, 删仓库: 仓库 });
+            xieSuoYin(本局);
+            return okTi({ yiShan: true });
         }
-        if (luJing === '/sync' && fang === 'POST') return okTi(tongBuZiDing(kuoZhan));
+        if (luJing === '/sync' && fang === 'POST') {
+            xieSuoYin(本局);
+            return okTi({ 更新: [], 冲突: [], 新建: [], 检查: saoZiDing(本局).length });
+        }
         if (luJing === '/hits' && (fang === 'GET' || fang === 'POST')) {
             // GET：查询串（短文本调试用）；POST：JSON 请求体（聊天文本很长，走 URL 会 431）
             const 文本 = String((fang === 'POST' ? shuJu?.文本 : canShu?.文本) || '');
             const 上限 = Math.max(500, Math.min(20000, Number((fang === 'POST' ? shuJu?.上限 : canShu?.上限)) || 6000));
-            const hits = zhaoMingZhong(kuoZhan, 文本);
+            const hits = zhaoMingZhong(本局, 文本);
             const r = zuZhuRuWenZi(hits, { 上限 });
             return okTi({
                 命中: hits.map((h) => ({ id: h.条目.id, 类别: h.条目.类别, 名称: h.条目.名称, 命中词: h.命中词 })),

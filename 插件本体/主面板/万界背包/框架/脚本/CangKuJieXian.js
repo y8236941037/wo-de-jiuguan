@@ -19,11 +19,15 @@ import { baoCunDangQian as baoCunCunDang } from './CangKuTongBu.js';
 /** 图鉴条目（/tujian/list 的 xiaoXi）→ 万界仓库的条目形状 */
 export function tuJianDaoCangKu(条目, { 来源世界 = '' } = {}) {
     const t = 条目 || {};
+    // 接触状态属于原存档，不能通过人物简介转移到另一局。
+    const 原文 = t.描述 || t.内容 || '';
+    const 简介 = t.种类 === '角色' ? 原文.replace(/(?:玩家|\{\{user\}\})[：:]\s*已接触/g, '').replace(/^已接触[：:]\s*是\s*$/gm, '').trim() : 原文;
     return {
         种类: t.种类 || '物品',
         名称: t.名称 || '',
         分类: t.分类 || '',
-        简介: t.描述 || t.内容 || '',
+        原分类: t.分类 || '',
+        简介,
         效果: t.效果 || '',
         属性: Array.isArray(t.属性) ? t.属性 : [],
         来源世界: 来源世界 || t.来源世界 || '',
@@ -59,34 +63,22 @@ export async function tiQuTuJian(条目, { 存档, 来源世界 = '' } = {}) {
         return { 唯一: true, 结果: r2?.唯一 ? '已消失' : '已消失（仓库未找到同名条目）', 图鉴: r1 };
     }
     const r = await tuJianToCangKu(t, { 来源世界 });
-    return { 唯一: false, 结果: r?.结果 === '新增' ? '已复制进万界背包' : '已更新万界背包里的这一份', 仓库: r };
+    return { 唯一: false, 结果: r?.结果 === '新增' ? '已复制进万界背包' : r?.结果 === '未变' ? '已在万界背包中' : '已更新万界背包里的这一份', 仓库: r };
 }
 
 /** 存档转移：当前世界 + 世界图鉴 → 存档文件夹（<聊天存档名>数据信息/） */
 export async function baoCunDangQian(getContext) {
     const cun = huoQuDangQianCunDang(getContext);
     if (!cun) throw new Error('请先打开一个聊天存档');
-    const 世界图鉴 = { 物品: [], 角色: [], 技能: [] };
-    let 当前世界 = { 玩家背包: [], NPC: [], 属性: {} };
-    // 图鉴快照：图鉴每种一份 /tujian/list（/tujian/state 只给数量，不给条目）
-    try {
-        const ge = await Promise.all(
-            ['物品', '角色', '技能'].map((zl) =>
-                qingQiuChaJian(`/tujian/list?存档=${encodeURIComponent(cun.jian)}&种类=${encodeURIComponent(zl)}`, undefined, 'GET')
-                    .then((r) => [zl, Array.isArray(r?.条目) ? r.条目 : []])
-                    .catch(() => [zl, []])
-            )
-        );
-        for (const [zl, tiao] of ge) 世界图鉴[zl] = tiao;
-    } catch {
-        /* 图鉴没数据时按空存档写 */
-    }
-    // 当前世界快照：/tujian/world 读的就是 当前世界.json（/savedata/sync 写进来的那份）
-    try {
-        const w = await qingQiuChaJian(`/tujian/world?存档=${encodeURIComponent(cun.jian)}&名称=${encodeURIComponent(cun.ming)}`, undefined, 'GET');
-        if (w?.当前世界) 当前世界 = w.当前世界;
-    } catch {
-        /* 没有就按空 */
-    }
-    return baoCunCunDang(getContext, { 当前世界, 世界图鉴 });
+    // 任一读取失败或中途切换聊天就放弃快照，不能用空数据覆写另一份存档。
+    const cq = encodeURIComponent(cun.jian);
+    const kinds = ['物品', '角色', '技能'];
+    const lists = await Promise.all(kinds.map(zl =>
+        qingQiuChaJian(`/tujian/list?存档=${cq}&种类=${encodeURIComponent(zl)}`, undefined, 'GET')
+    ));
+    const w = await qingQiuChaJian(`/tujian/world?存档=${cq}&名称=${encodeURIComponent(cun.ming)}`, undefined, 'GET');
+    if (!w?.当前世界 || lists.some(r => !Array.isArray(r?.条目))) throw new Error('本局资料读取不完整，已取消存档');
+    if (huoQuDangQianCunDang(getContext)?.jian !== cun.jian) throw new Error('聊天已切换，已取消存档');
+    const 世界图鉴 = Object.fromEntries(kinds.map((z, i) => [z, lists[i].条目]));
+    return baoCunCunDang(getContext, { 当前世界: w.当前世界, 世界图鉴 });
 }

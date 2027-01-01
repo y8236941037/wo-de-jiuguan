@@ -12,9 +12,10 @@ import { loadCss } from '../../公共/脚本/YangShiJiaZai.js';
 
 const SECTIONS = [
     { id: 'characters', icon: 'fa-solid fa-user-group', title: '当前世界', desc: '角色库 · 世界书 · 物品 · 提示词' },
-    { id: 'wanjie', icon: 'fa-solid fa-suitcase-rolling', title: '万界背包', desc: '通用存储区：从游戏里提取的物品、人物与技能' },
+    { id: 'journal', icon: 'fa-solid fa-address-book', title: '玩家记录', desc: '本局已接触的 NPC · 稀有与剧情物品' },
+    { id: 'tujian', icon: 'fa-solid fa-book-atlas', title: '世界图鉴', desc: '本局全部已收录的人物、物品与技能' },
+    { id: 'wanjie', icon: 'fa-solid fa-suitcase-rolling', title: '万界背包', desc: '手动提取收藏，切换本子后投放' },
     { id: 'agent', icon: 'fa-solid fa-robot', title: '智能体', desc: '给任务，自己调工具：读图鉴、生图、写意见' },
-    { id: 'tujian', icon: 'fa-solid fa-book-atlas', title: '世界图鉴', desc: '自动归档物品、角色、技能' },
     { id: 'commands', icon: 'fa-solid fa-bolt', title: '快捷指令', desc: '常用提示词一键发送' },
     { id: 'theme', icon: 'fa-solid fa-palette', title: '外观设置', desc: '面板主题与显示选项' },
     { id: 'dev', icon: 'fa-solid fa-code', title: '开发者', desc: '查看发给 API 的内容与错误日志' },
@@ -61,8 +62,8 @@ export function mountMainView(container, ctx = {}) {
                 return;
             }
             // 世界图鉴已接入：交给窗口运行时打开图鉴视图
-            if (card.dataset.section === 'tujian' && ctx.openTuJian) {
-                ctx.openTuJian();
+            if (['journal', 'tujian'].includes(card.dataset.section) && ctx.openTuJian) {
+                ctx.openTuJian(card.dataset.section === 'journal');
                 return;
             }
             // 开发者已接入：交给窗口运行时打开开发者面板

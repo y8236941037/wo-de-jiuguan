@@ -1,38 +1,96 @@
-/**
- * CangKuTongBu.js — 万界仓库：当前世界存档同步（位置：插件本体/主面板/万界背包/框架/脚本/）
- *
- * 数据边界（用户定的三条线）：
- *   ① 世界图鉴 = 扫描当前聊天世界里已经存在的东西（聊天里确定存在 + 世界书明确记录 + 预设），最先建立资料；
- *   ② 万界背包 = 通用存储区，不主动扫描，只在玩家「提取」时把图鉴里某一份复制进去；只有玩家丢弃才销毁；
- *      新游戏时「当前世界」革新，万界背包不革新；
- *   ③ 当前世界 = 玩家 / NPC 的个人背包（只展示背包里拥有的），NPC 独立文件夹（头像、数据、脚本、技能、物品、经历）；
- *      是临时存盘，存档文件夹按酒馆聊天存档同名加「数据信息」标识：
- *        插件本体/主面板/万界背包/数据信息/<聊天存档名>数据信息/
- *          数据信息.md / 当前世界.json / 世界图鉴.json / 数据信息.json / 索引.md
- *     重新加载该聊天时同步回当前世界；删除聊天时同时删除存档；新游戏（新聊天）当前世界革新。
- *
- * 命名方案（已实现）：<聊天存档名>数据信息/<聊天存档名>-<hash8>/ ，例如
- *   海雾镇之夜数据信息/海雾镇之夜-1a2b3c4d/当前世界.json
- * 目录里同时放一个 数据信息.md 写清：这是哪份聊天、什么时候同步的、从哪来的。
- *
- * 导出：
- *   shuJuXinXiMing(cun)                聊天存档 → 存档文件夹名（<聊天存档名>数据信息）
- *   anZhuangCangKuTongBu(getContext)   挂「切换聊天 / 删除聊天」事件（只挂一次，启动时调用；不在这里发请求）
- *   chongXinZhengLi(getContext)        重新整理：把这份聊天的存档「同步回当前世界」（服务端 /savedata/sync）
- *   baoCunDangQian(getContext, payload) 存档转移：把当前世界 / 世界图鉴写进存档文件夹
- *   shanChuCunDang(ming)               删除聊天 → 同时删除这份存档文件夹（/savedata/remove）
- *   dangQianZhuangTai()                最近一次同步结果（给面板 / 调试看）
- */
-import { huoQuDangQianCunDang, dingYueCunDang, CUN_DANG_TISHI } from '../../../../公共/脚本/CunDang.js';
+/** 万界背包/框架/脚本。聊天切换只读取当前档，保存与删除都绑定触发时的聊天。
+ * 插件资料各自落盘，万界仓库不参加存档读写和删除。 */
+import { shanChuBiaoShi, huoQuDangQianCunDang, dingYueCunDang, CUN_DANG_TISHI } from '../../../../公共/脚本/CunDang.js';
+import { qingLiTuJianHuanCun, buCunTuJian } from '../../../../../插件功能区/故事区/图鉴/框架/脚本/TuJianZiDong.js';
+import { tongBuTouFang, qingLiRenWu, dengDaiRenWu } from '../../../../公共/字符串规则/脚本/RenWu.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
 
 const SHU_JU_XIN_XI = '数据信息';
 
 let getCtxFn = null;
+let 同步序号 = 0;
 let yiZhuCeDingYue = false;
 let zhuangTai = { cun: '', ming: '', xinXi: '', tongBu: false, shiJian: 0, cuo: '' };
-/** 自己最后一次「存档转移」带走（删）的聊天名，避免删聊天事件 + 切换聊天事件把新存档误删 */
-let ziJiShanDe = new Set();
+let 取设置, 持久化, 活动档;
+const 已删 = new Set(), 就绪 = new Set(), 定时 = new Map(), 队列 = new Map();
+const 表名 = ['jiaoSeShuXing', 'youXiaLeiBie', 'shiJieJianJie', 'yuShe'];
+function 表(s, k, 创建 = false) {
+    if (!s) return;
+    if (k === 'yuShe') {
+        if (创建) s.ziDing ??= {};
+        s = s.ziDing;
+    }
+    if (!s) return;
+    if (创建) s[k] ??= {};
+    return s[k];
+}
+
+function 清空缓存(key) {
+    clearTimeout(定时.get(key));
+    定时.delete(key);
+    就绪.delete(key);
+    qingLiTuJianHuanCun(key);
+    qingLiRenWu(key);
+    const s = 取设置?.();
+    for (const k of 表名) {
+        const map = 表(s, k);
+        if (map) delete map[key];
+    }
+}
+
+function 清理本机(key) {
+    已删.add(key);
+    清空缓存(key);
+    if (活动档?.jian === key) 活动档 = null;
+    if (zhuangTai.cun === key) zhuangTai = { cun: '', ming: '', xinXi: '', tongBu: false, shiJian: 0, cuo: '' };
+    持久化?.();
+}
+
+function 失败(err) {
+    const cuo = String(err?.message || err);
+    if (zhuangTai.cuo !== cuo) globalThis.toastr?.warning?.('我的酒馆：' + cuo);
+    zhuangTai.cuo = cuo;
+    return { ok: false, cuo };
+}
+
+function 串行(key, run) {
+    const task = (队列.get(key) || Promise.resolve()).then(run).catch(失败);
+    队列.set(key, task);
+    task.then(() => { if (队列.get(key) === task) 队列.delete(key); });
+    return task;
+}
+
+/** 调用时固定存档键。切换聊天也不从新档取旧档的数据。 */
+export function tongBuBaoCun(cun = huoQuDangQianCunDang(getCtxFn), 补存 = true) {
+    if (!cun || 已删.has(cun.jian)) return Promise.resolve({ ok: false, cuo: '没有活动存档' });
+    const key = cun.jian;
+    clearTimeout(定时.get(key));
+    定时.delete(key);
+    return 串行(key, async () => {
+        if (已删.has(key)) return;
+        const s = 取设置?.();
+        const 设置 = {};
+        if (s) for (const k of 表名) {
+            const v = 表(s, k)?.[key];
+            if (v !== undefined || 就绪.has(key)) 设置[k] = v ?? null;
+        }
+        // 图鉴失败也要保住角色属性等其它分区。
+        const 归档 = 补存 ? Promise.allSettled([buCunTuJian(key), dengDaiRenWu()]) : null;
+        if (已删.has(key)) return;
+        const r = await qingQiuChaJian('/savedata/checkpoint', { 存档: key, 名称: cun.ming, 设置 });
+        if (归档 && (await 归档).some(x => x.status === 'rejected')) return 失败('部分资料未能归档，请检查服务端并重试');
+        if (活动档?.jian === key) zhuangTai = { ...zhuangTai, cun: key, ming: cun.ming, xinXi: r.文件夹, shiJian: r.同步时间, cuo: '' };
+        return r;
+    });
+}
+
+export function anPaiBaoCun() {
+    if (!yiZhuCeDingYue) return;
+    const cun = huoQuDangQianCunDang(getCtxFn);
+    if (!cun || 已删.has(cun.jian)) return;
+    clearTimeout(定时.get(cun.jian));
+    定时.set(cun.jian, setTimeout(() => tongBuBaoCun(cun, false), 400));
+}
 
 /** 聊天存档 → 存档文件夹名：<聊天存档名>数据信息（特殊字符换成下划线；服务端还会再校验一次） */
 export function shuJuXinXiMing(cun) {
@@ -46,30 +104,39 @@ export function dangQianZhuangTai() {
 }
 
 /** 重新整理：读这份聊天的存档文件夹 → 同步回「当前世界」；没有存档文件夹就建一个空的（= 新游戏，当前世界革新） */
-export async function chongXinZhengLi(getContext) {
+export async function chongXinZhengLi(getContext, 新建 = false) {
     const cun = huoQuDangQianCunDang(getContext || getCtxFn);
     if (!cun) return { ok: false, cuo: CUN_DANG_TISHI };
+    if (!新建 && 已删.has(cun.jian)) return { ok: false, cuo: '聊天已删除' };
     const xinXi = shuJuXinXiMing(cun);
+    const seq = ++同步序号;
     try {
-        const r = await qingQiuChaJian('/savedata/sync', { 存档: cun.jian, 名称: cun.ming, 文件夹: xinXi }, 'POST');
-        zhuangTai = { cun: cun.jian, ming: cun.ming, xinXi, tongBu: true, shiJian: Date.now(), cuo: '' };
-        // 新游戏（这份聊天先前没有存档）→ 同步回面板的「当前世界」：重建为空的当前世界快照；
-        // 万界仓库（通用存储区）不动。下次 /tujian/world 读到的就是这份新存档的空快照。
-        if (r?.新建) {
-            try {
-                await qingQiuChaJian('/savedata/save', {
-                    存档: cun.jian,
-                    名称: cun.ming,
-                    文件夹: xinXi,
-                    当前世界: r.当前世界 || { 玩家背包: [], NPC: [], 属性: {} },
-                    世界图鉴: r.世界图鉴 || { 物品: [], 角色: [], 技能: [] },
-                }, 'POST');
-            } catch {
-                /* 写空快照失败不影响 */
-            }
+        const r = await qingQiuChaJian('/savedata/sync', { 存档: cun.jian, 名称: cun.ming, 新建 }, 'POST');
+        if (新建 && r.ok) 已删.delete(cun.jian);
+        // 即使已切档，也不能把同名旧局缓存写回刚重建的存档。
+        if (r.重新开局) {
+            清空缓存(cun.jian);
+            持久化?.();
         }
+        if (已删.has(cun.jian) || seq !== 同步序号 || huoQuDangQianCunDang(getContext || getCtxFn)?.jian !== cun.jian) return { ok: false, cuo: '存档已切换' };
+        const s = 取设置?.();
+        let restored = false;
+        if (s) for (const k of 表名) {
+            if (!Object.hasOwn(r.设置 || {}, k) || 表(s, k)?.[cun.jian] !== undefined) continue;
+            表(s, k, true)[cun.jian] = r.设置[k];
+            restored = true;
+        }
+        就绪.add(cun.jian);
+        if (restored) 持久化?.();
+        if (restored || r.重新开局) {
+            globalThis.window?.dispatchEvent?.(new Event('wdjg-save-restored'));
+        }
+        tongBuTouFang(cun.jian, r.当前世界?.NPC);
+        zhuangTai = { cun: cun.jian, ming: cun.ming, xinXi: r.文件夹 || xinXi, tongBu: true, shiJian: Date.now(), cuo: '' };
+        // /sync 已创建完整快照，不再用第二次异步写入覆盖刚投放的物品。
         return { ok: true, ...r };
     } catch (err) {
+        if (seq !== 同步序号) return { ok: false, cuo: '存档已切换' };
         zhuangTai = { cun: cun.jian, ming: cun.ming, xinXi, tongBu: false, shiJian: Date.now(), cuo: String(err?.message || err) };
         return { ok: false, cuo: zhuangTai.cuo };
     }
@@ -87,66 +154,60 @@ export async function baoCunDangQian(getContext, payload = {}) {
     );
 }
 
-/**
- * 删除聊天时同时删除这份存档。
- * 酒馆事件 CHAT_DELETED 只给聊天文件名（不含 .jsonl），没有角色信息 → 用 文件夹名 定位（<聊天名>数据信息）。
- * @param {string} ming 聊天名（不含 .jsonl）
- */
-export async function shanChuCunDang(ming) {
-    const m = String(ming || '').trim();
-    if (!m) return { ok: false, cuo: '没有聊天名' };
-    const xinXi = `${m.replace(/[\\/:*?"<>|\x00-\x1f\s]/g, '_').slice(0, 60) || '存档'}${SHU_JU_XIN_XI}`;
-    try {
-        const r = await qingQiuChaJian('/savedata/remove', { 名称: m, 文件夹: xinXi }, 'POST');
-        if (zhuangTai.xinXi === xinXi) zhuangTai = { cun: '', ming: '', xinXi: '', tongBu: false, shiJian: Date.now(), cuo: '' };
-        return { ok: true, ...r };
-    } catch (err) {
-        return { ok: false, cuo: String(err?.message || err) };
+/** 只响应整份聊天删除。携带身份时按键删除，只有名称时由服务端核对唯一归属。 */
+export async function shanChuCunDang(data) {
+    const { ming, jian, beiXuan } = shanChuBiaoShi(data);
+    if (!ming && !jian) return { ok: false, cuo: '没有聊天标识' };
+    // 仅有文件名时也要等同名存档登记完成，不能在切档过程中把已有的一份当成唯一匹配。
+    const 等待 = jian ? [jian, beiXuan].filter(Boolean) : [...队列.keys()];
+    await Promise.all(等待.map(key => 队列.get(key)));
+    for (let i = 0; i < 4; i++) {
+        try {
+            const r = await qingQiuChaJian('/savedata/remove', { 名称: ming, 存档: jian, 备选存档: beiXuan });
+            if (r.存档) 清理本机(r.存档);
+            return r;
+        } catch (e) {
+            if (i === 3 || !String(e.message).includes('智能体正在停止')) return 失败(e);
+            await new Promise(resolve => setTimeout(resolve, 350 * (i + 1)));
+        }
     }
 }
 
-/**
- * 挂事件：
- *   · 切换聊天 → 重新整理（把该聊天的存档同步回当前世界）
- *   · 删除聊天（CHAT_DELETED）→ 同时删除存档文件夹
- * 只挂一次；不在这里发任何请求（真正同步在 chongXinZhengLi / shanChuCunDang 里，由面板打开 / 切档触发）。
- */
-export function anZhuangCangKuTongBu(getContext) {
-    if (typeof getContext === 'function') getCtxFn = getContext;
+export function anZhuangCangKuTongBu(getContext, getSettings, persist) {
     if (yiZhuCeDingYue) return;
+    getCtxFn = getContext;
+    取设置 = getSettings;
+    持久化 = persist;
     yiZhuCeDingYue = true;
-
-    dingYueCunDang((id) => {
-        if (!id) return;
-        // 等酒馆把 chatId 换好再同步（延迟一点，避免拿到旧 chatId）
-        setTimeout(() => {
-            chongXinZhengLi(getCtxFn).catch(() => {});
-        }, 800);
-    });
-
-    // CHAT_DELETED 要等酒馆事件源就绪（启动时可能还没好）：有限次重试
-    let chongShi = 0;
-    const guaShanChu = () => {
-        let ctx = null;
-        try {
-            ctx = typeof getCtxFn === 'function' ? getCtxFn() : getCtxFn;
-        } catch {
-            ctx = null;
-        }
-        const es = ctx?.eventSource;
-        const et = ctx?.eventTypes;
-        if (es && typeof es.on === 'function') {
-            es.on(et?.CHAT_DELETED || 'chat_deleted', (ming) => {
-                const name = String(ming || '').trim();
-                if (!name) return;
-                shanChuCunDang(name).catch(() => {});
-            });
+    const 当前 = () => huoQuDangQianCunDang(getContext);
+    function 切换(新建 = false) {
+        const 旧 = 活动档;
+        活动档 = 当前();
+        if (旧 && 旧.jian !== 活动档?.jian) tongBuBaoCun(旧);
+        if (!活动档) return;
+        const cun = 活动档;
+        return 串行(cun.jian, async () => {
+            if (当前()?.jian !== cun.jian) return;
+            const r = await chongXinZhengLi(getContext, 新建);
+            if (!r.ok && 当前()?.jian === cun.jian && !已删.has(cun.jian)) 失败(r.cuo);
+        });
+    }
+    dingYueCunDang(() => 切换());
+    function 监听(n = 0) {
+        const c = getContext?.();
+        const es = c?.eventSource;
+        if (!es?.on) {
+            if (n < 20) setTimeout(() => 监听(n + 1), 500);
             return;
         }
-        if (chongShi < 20) {
-            chongShi++;
-            setTimeout(guaShanChu, 500);
-        }
-    };
-    guaShanChu();
+        const et = c.event_types || c.eventTypes || {};
+        const on = (k, fn) => es.on(et[k] || k.toLowerCase(), fn);
+        for (const k of ['CHAT_DELETED', 'GROUP_CHAT_DELETED']) on(k, shanChuCunDang);
+        for (const k of ['CHAT_CREATED', 'GROUP_CHAT_CREATED']) on(k, () => 切换(true));
+        for (const k of ['CHAT_SAVED', 'GROUP_CHAT_SAVED']) on(k, () => tongBuBaoCun());
+        for (const k of ['MESSAGE_SENT', 'MESSAGE_RECEIVED', 'MESSAGE_EDITED', 'MESSAGE_DELETED',
+            'MESSAGE_SWIPED', 'CHARACTER_MESSAGE_RENDERED', 'GENERATION_ENDED']) on(k, anPaiBaoCun);
+        切换();
+    }
+    监听();
 }

@@ -153,14 +153,11 @@ export function mountDangQianShiJie(container, ctx = {}) {
                     编辑: (条目) => kaiZiDingBianJi(子面板Ctx(), 条目, { onSaved: 刷新世界书, onDeleted: 刷新世界书, onSynced: 刷新世界书 }),
                     新建: () => kaiZiDingBianJi(子面板Ctx(), null, { onSaved: 刷新世界书, onDeleted: 刷新世界书, onSynced: 刷新世界书 }),
                     删除: async (id) => {
-                        const 是物品条目 = /^物品_/.test(String(id || ''));
-                        const 问 = 是物品条目
-                            ? '删除这张自定义世界书物品条目？\n（会连万界仓库里的规则文件夹一起删掉；删除前旧文件夹会备份到「自定义世界书/.冲突备份/」，误删可从那里找回）'
-                            : '删除这张自定义世界书条目？';
+                        const 问 = '删除本局自定义世界书条目？万界背包不受影响。';
                         if (!globalThis.confirm?.(问)) return;
                         try {
-                            const r = await ziDingShanChu(id);
-                            toast(r?.删仓库?.删除了 ? '已删除条目（连规则文件夹，已备份）' : '已删除条目');
+                            await ziDingShanChu(id);
+                            toast('已删除本局条目');
                             刷新世界书();
                         } catch (err) {
                             toast('删除失败：' + (err?.message || err));
@@ -169,9 +166,7 @@ export function mountDangQianShiJie(container, ctx = {}) {
                     同步: async () => {
                         try {
                             const r = await ziDingTongBu();
-                            const 更 = r.更新 || [];
-                            const 冲 = r.冲突 || [];
-                            toast(`同步完成：更新 ${更.length} 条${冲.length ? `，冲突 ${冲.length} 条（以文件夹为准，旧条目已备份）` : ''}`);
+                            toast(`已刷新本局索引，共 ${r.检查 || 0} 条`);
                             刷新世界书();
                         } catch (err) {
                             toast('同步失败：' + (err?.message || err));

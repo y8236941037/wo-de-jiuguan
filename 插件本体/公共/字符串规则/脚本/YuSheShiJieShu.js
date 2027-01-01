@@ -83,12 +83,14 @@ export async function shuaXinYuSheZhuRu(getContext) {
     if (typeof ctx.setExtensionPrompt !== 'function') {
         return { ok: false, cuo: '酒馆没提供 setExtensionPrompt，无法注入插件预设世界书' };
     }
+    const key = huoQuDangQianCunDang(ctx)?.jian;
     let 条目 = [];
     try {
         条目 = await saoMiaoYuSheShiJieShu(getContext);
     } catch (err) {
         return { ok: false, cuo: String(err?.message || err) };
     }
+    if (key !== huoQuDangQianCunDang(getContext)?.jian) return { ok: false, cuo: '聊天已切换' };
     const 激活 = 条目.filter((x) => x && x.已激活 && String(x.内容 || '').trim());
     const text = 激活.length
         ? [
@@ -131,11 +133,12 @@ export function anZhuangYuSheShiJieShu(getContext) {
         return false;
     }
     anZhuang = true;
-    const et = c.eventTypes || {};
+    const et = c.event_types || c.eventTypes || {};
     const 名 = (k) => et[k] || SHI_JIAN_ZI[k];
     for (const k of CHU_LI_SHI_JIAN) {
         es.on(名(k), () => {
             try {
+                if (k === 'CHAT_CHANGED') ctxOf(getCtxFn).setExtensionPrompt?.(YU_SHE_ZHU_RU_KEY, '', 0, 0, false, 0);
                 稍后刷新();
             } catch {
                 /* 刷新失败不影响酒馆 */

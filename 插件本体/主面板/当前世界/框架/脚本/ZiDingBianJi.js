@@ -5,9 +5,9 @@
  * 点「查看条目」展开后每条右侧有「编辑 / 删除 / 新建」按钮 —— 由世界书.js 的 ctx.ziDing 回调打开本面板（浮层）。
  *
  * 功能：
- *   · 新建 / 编辑 / 删除条目（物品 → 保存时同步写万界仓库规则文件夹；人物 / 其他只存条目）
+ *   · 新建 / 编辑 / 删除条目（按当前聊天存储）
  *   · 物品条目显示分类 / 属性 / 材料构成 / 重量 / 评价 / 效果 / 来源世界 / 专属字符串
- *   · 「与规则文件夹同步」按钮：POST /ziDing/sync → 外部改过文件夹的条目回写，显示 更新 / 冲突
+ *   · 「刷新本局索引」按钮：POST /ziDing/sync → 外部改过文件夹的条目回写，显示 更新 / 冲突
  *   · 「动态提示词」开关 + 最近条数 / 上限（settings.ziDing）：聊天里提到条目时是否注入
  *   · 最近命中列表（settings.ziDing.上次命中）
  *
@@ -25,6 +25,7 @@ function esc(text) {
         .replace(/'/g, '&#39;');
 }
 
+import { dingYueCunDang } from '../../../../公共/脚本/CunDang.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
 import { ziDingBaoCun, ziDingShanChu, ziDingTongBu, huoQuZiDingZhuRuSheZhi } from '../../../../公共/字符串规则/脚本/ZiDingZhuRu.js';
 
@@ -103,14 +104,14 @@ export function kaiZiDingBianJi(ctx = {}, 条目 = null, 回调 = {}) {
                     <label>最长<input data-role="zd-cap" type="number" min="500" max="20000" step="500" class="wdjg-input" value="${huoQuZiDingZhuRuSheZhi(ctx.getSettings).上限}"> 字</label>
                     <div class="wdjg-zd-bj-side-h">最近命中</div>
                     <div class="wdjg-zd-bj-hits" data-role="hits"></div>
-                    <button type="button" class="wdjg-btn" data-act="sync" title="外部改了万界仓库规则文件夹 → 写回这里"><i class="fa-solid fa-arrows-rotate"></i> 与规则文件夹同步</button>
+                    <button type="button" class="wdjg-btn" data-act="sync" title="重新加载本局的自定义世界书"><i class="fa-solid fa-arrows-rotate"></i> 刷新本局索引</button>
                 </div>
             </div>
             <div class="wdjg-zd-bj-f" data-role="foot">
                 <button type="button" class="wdjg-btn danger" data-act="delete" ${新建 ? 'disabled' : ''}>删除</button>
                 <span class="wdjg-zd-bj-spacer"></span>
                 <button type="button" class="wdjg-btn" data-act="close">取消</button>
-                <button type="button" class="wdjg-btn primary" data-act="save"><i class="fa-solid fa-floppy-disk"></i> 保存${tiao.类别 === '物品' ? '（同步规则文件夹）' : ''}</button>
+                <button type="button" class="wdjg-btn primary" data-act="save"><i class="fa-solid fa-floppy-disk"></i> 保存到本局</button>
             </div>
         </div>`;
     document.body.appendChild(层);
@@ -135,7 +136,7 @@ export function kaiZiDingBianJi(ctx = {}, 条目 = null, 回调 = {}) {
         const 删除 = root.querySelector('[data-act="delete"]');
         if (删除 && !新建) 删除.style.display = '';
         const 存 = root.querySelector('[data-act="save"]');
-        if (存) 存.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> 保存${字段('类别').value === '物品' ? '（同步规则文件夹）' : ''}`;
+        if (存) 存.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> 保存到本局`;
     }
 
     function 渲染命中() {
@@ -223,15 +224,11 @@ export function kaiZiDingBianJi(ctx = {}, 条目 = null, 回调 = {}) {
 
     async function 删除() {
         if (!tiao.id) return;
-        const 是物品 = tiao.类别 === '物品' && (tiao.仓库编号 || tiao.编号 || tiao.地址);
-        const 问 = 是物品
-            ? `删除自定义世界书条目「${tiao.名称}」？\n（物品：会连万界仓库里的规则文件夹一起删掉；删除前旧文件夹会备份到「自定义世界书/.冲突备份/」，误删可从那里找回）`
-            : `删除自定义世界书条目「${tiao.名称}」？`;
+        const 问 = `删除本局自定义世界书条目「${tiao.名称}」？万界背包不受影响。`;
         if (!globalThis.confirm?.(问)) return;
         try {
-            const r = await ziDingShanChu(tiao.id);
-            const 仓 = r?.删仓库;
-            提示(仓?.删除了 ? '已删除条目（连规则文件夹，已备份）' : '已删除条目');
+            await ziDingShanChu(tiao.id);
+            提示('已删除本局条目');
             回调.onDeleted?.(tiao);
             关闭();
         } catch (err) {
@@ -242,10 +239,8 @@ export function kaiZiDingBianJi(ctx = {}, 条目 = null, 回调 = {}) {
     async function 同步() {
         try {
             const r = await ziDingTongBu();
-            const 更 = r.更新 || [];
-            const 冲 = r.冲突 || [];
-            提示(`同步完成：更新 ${更.length} 条${冲.length ? `，冲突 ${冲.length} 条（文件夹为准，旧条目已备份）` : ''}`);
-            刷新提示(更.length ? '同步：' + 更.map((x) => x.名称 + '（' + x.动作 + '）').join('、') : '');
+            提示(`已刷新本局索引，共 ${r.检查 || 0} 条`);
+            刷新提示('');
             if (tiao.id) {
                 const 新 = await duTiaoMu(tiao.id);
                 if (新) {
@@ -322,7 +317,9 @@ export function kaiZiDingBianJi(ctx = {}, 条目 = null, 回调 = {}) {
     root.addEventListener('keydown', onKey);
     层.addEventListener('mousedown', onMask);
 
+    const off = dingYueCunDang(() => 关闭());
     function 关闭() {
+        off();
         root.removeEventListener('click', onClick);
         root.removeEventListener('change', onChange);
         root.removeEventListener('keydown', onKey);

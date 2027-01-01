@@ -452,3 +452,18 @@
     filter: brightness(0) invert(1);
     opacity: 0.95;
 }
+
+.wdjg-tj .wdjg-tj-bar[hidden], .wdjg-tj .wdjg-tj-list[hidden] { display: none; }
+.wdjg-tj-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    line-height: 1.6;
+    padding: 9px 12px;
+    border-left: 3px solid #9a3b26;
+    background: rgba(173, 116, 48, .08);
+}
+.wdjg-tj-nav span { flex: 1 1 200px; }
+.wdjg-tj .wdjg-tj-actions, .wdjg-tj .wdjg-tj-tabs { flex-wrap: wrap; }
+.wdjg-tj .wdjg-tj-card-name .wdjg-tj-tag { font-size: 12px; font-weight: normal; }

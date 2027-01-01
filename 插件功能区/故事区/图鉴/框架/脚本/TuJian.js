@@ -15,7 +15,7 @@
  *   ctx.toast(text)    小提示
  */
 import { loadCss, xieZaiCss } from '../../../../../插件本体/公共/脚本/YangShiJiaZai.js';
-import { huoQuDangQianCunDang, CUN_DANG_TISHI } from '../../../../../插件本体/公共/脚本/CunDang.js';
+import { dingYueCunDang, huoQuDangQianCunDang, CUN_DANG_TISHI } from '../../../../../插件本体/公共/脚本/CunDang.js';
 import { qingQiuChaJian } from '../../../../../插件本体/公共/脚本/JiuGuanShuJu.js';
 import { TU_JIAN_ZHONG_LEI } from './TuJianShiBie.js';
 import {
@@ -51,7 +51,10 @@ export function mountTuJian(container, ctx = {}) {
     loadCss(CSS_URL);
 
     let destroyed = false;
-    let zhongLei = '物品';
+    let journal = !!ctx.journal;
+    let zhongLei = journal ? '角色' : '物品';
+    let loadedKey = '';
+    let saving = false;
     let keyWord = '';
     let shuJu = []; // 当前页签的条目
     let counts = { 物品: 0, 角色: 0, 技能: 0 };
@@ -65,6 +68,10 @@ export function mountTuJian(container, ctx = {}) {
             <div class="wdjg-tj-head">
                 <div class="wdjg-tj-title"><i class="fa-solid fa-book-atlas"></i> 世界图鉴</div>
                 <div class="wdjg-tj-cun" data-role="cun"></div>
+            </div>
+            <div class="wdjg-tj-nav">
+                <span data-role="purpose"></span>
+                <button type="button" class="wdjg-btn" data-act="switch"></button>
             </div>
             <div class="wdjg-tj-bar">
                 <label class="wdjg-tj-switch" title="打开后，聊天消息会自动识别归档">
@@ -107,6 +114,13 @@ export function mountTuJian(container, ctx = {}) {
     function renderHead() {
         const cun = curCun();
         cunEl.textContent = cun ? `当前存档：${cun.ming}` : '还没有打开聊天存档';
+        container.querySelector('.wdjg-tj-title').innerHTML = journal
+            ? '<i class="fa-solid fa-address-book"></i> 玩家记录' : '<i class="fa-solid fa-book-atlas"></i> 世界图鉴';
+        container.querySelector('[data-role="purpose"]').textContent = journal
+            ? '记录本局已接触的 NPC、稀有和剧情物品。实际持有量请看角色属性里的背包。'
+            : '收录本局已识别的资料。打开条目可标记玩家关系，或提取到万界背包。';
+        container.querySelector('[data-act="switch"]').textContent = journal ? '查看世界图鉴' : '查看玩家记录';
+        container.querySelector('.wdjg-tj-bar').hidden = journal;
         const sz = huoQuTuJianSheZhi(ctx.getSettings);
         autoEl.checked = sz.ziDongShiBie !== false;
         kaiJuEl.checked = sz.kaiJuSaoMiao !== false;
@@ -119,15 +133,19 @@ export function mountTuJian(container, ctx = {}) {
         else if (z.zuiHou) parts.push(`上次识别 ${shiJianWenZi(z.zuiHou)}：新增 ${z.xinZeng} 条，更新 ${z.gengXin} 条`);
         else parts.push('还没有识别过。打开聊天或发一条消息后会自动识别，也可以点「扫描本局」。');
         if (cuo) parts.push('⚠ ' + cuo);
+        if (journal) {
+            statusEl.textContent = cuo || '未自动识别的关系，可在世界图鉴中手动标记。';
+            return;
+        }
         statusEl.textContent = parts.join('　');
         scanBtn.disabled = !!z.zhengZai;
     }
 
     function renderTabs() {
-        tabsEl.innerHTML = TU_JIAN_ZHONG_LEI.map(
+        tabsEl.innerHTML = (journal ? ['角色', '物品'] : TU_JIAN_ZHONG_LEI).map(
             (zl) => `
             <button type="button" class="wdjg-tj-tab${zl === zhongLei ? ' active' : ''}" data-zl="${zl}">
-                <i class="${ZHONG_LEI_TU_BIAO[zl]}"></i> ${zl} <span>${counts[zl] ?? 0}</span>
+                <i class="${ZHONG_LEI_TU_BIAO[zl]}"></i> ${journal ? (zl === '角色' ? '已接触 NPC' : '稀有与剧情物品') : zl} <span>${counts[zl] ?? 0}</span>
             </button>`
         ).join('');
     }
@@ -146,7 +164,7 @@ export function mountTuJian(container, ctx = {}) {
             return;
         }
         if (!list.length) {
-            listEl.innerHTML = `<div class="wdjg-tj-empty">${q ? '没有符合搜索的条目' : `还没有识别到${zhongLei}。`}</div>`;
+            listEl.innerHTML = `<div class="wdjg-tj-empty">${q ? '没有符合搜索的条目' : journal ? (zhongLei === '角色' ? '暂无接触记录。在世界图鉴里选中人物，点击「标记已接触」。' : '暂无相关物品。可在世界图鉴中标记稀有或剧情物品。') : `还没有识别到${zhongLei}。`}</div>`;
             return;
         }
         const show = list.slice(0, LIE_BIAO_ZUI_DUO);
@@ -155,9 +173,9 @@ export function mountTuJian(container, ctx = {}) {
                 .map(
                     (x) => `
                 <button type="button" class="wdjg-tj-card" data-id="${esc(x.id)}">
-                    <div class="wdjg-tj-card-name">${esc(x.名称)}</div>
+                    <div class="wdjg-tj-card-name">${esc(x.名称)} ${x.玩家记录 ? `<span class="wdjg-tj-tag">${esc(x.玩家记录)}</span>` : ''}</div>
                     <div class="wdjg-tj-card-meta">${x.分类 ? `<span class="wdjg-tj-tag">${esc(x.分类)}</span>` : ''}<span>${esc(x.来源?.[0] || '')}</span></div>
-                    <div class="wdjg-tj-card-desc">${esc((x.内容 || '').replace(/\s+/g, ' ').slice(0, 80))}</div>
+                    <div class="wdjg-tj-card-desc">${esc((x.描述 || x.内容 || '').replace(/\s+/g, ' ').slice(0, 80))}</div>
                 </button>`
                 )
                 .join('') +
@@ -181,12 +199,21 @@ export function mountTuJian(container, ctx = {}) {
                 <span class="wdjg-tj-tag">${esc(x.种类)}</span>
                 ${x.分类 ? `<span class="wdjg-tj-tag">分类：${esc(x.分类)}</span>` : ''}
             </div>
-            <div class="wdjg-tj-dt-text">${esc(x.内容 || '（没有内容）')}</div>
+            <div class="wdjg-tj-dt-text">${esc(x.描述 || x.内容 || '（没有内容）')}</div>
+            ${x.效果 ? `<div class="wdjg-tj-dt-sub">${esc(x.效果名 || '效果')}</div><div class="wdjg-tj-dt-text">${esc(x.效果)}</div>` : ''}
+            ${x.种类 === '技能' ? '' : `<div class="wdjg-tj-dt-sub">玩家记录 · ${esc(x.玩家记录 || '未收录')}${x.玩家标记 ? '（手动）' : ''}</div>
+            <div class="wdjg-tj-actions">
+                ${(x.种类 === '角色' ? ['已接触'] : ['稀有物品', '剧情物品']).filter(t => x.玩家记录 !== t).map(t =>
+                    `<button type="button" class="wdjg-btn" data-act="mark" data-mark="${t}">标记${t}</button>`).join('')}
+                ${x.玩家记录 ? '<button type="button" class="wdjg-btn" data-act="mark" data-mark="忽略">从玩家记录移除</button>' : ''}
+                ${x.玩家标记 ? '<button type="button" class="wdjg-btn" data-act="mark" data-mark="自动">恢复自动判断</button>' : ''}
+            </div>`}
             <div class="wdjg-tj-dt-sub">来源</div>
             <ul class="wdjg-tj-src">${(x.来源 || []).map((s) => `<li>${esc(s)}</li>`).join('') || '<li>—</li>'}</ul>
             <div class="wdjg-tj-dt-time">首次出现：${shiJianWenZi(x.首次)}　最近更新：${shiJianWenZi(x.更新)}</div>
             <div class="wdjg-tj-actions">
-                <button type="button" class="wdjg-btn" data-act="del"><i class="fa-solid fa-trash-can"></i> 从图鉴删除</button>
+                ${x.已消失 || x.唯一性 ? '' : '<button type="button" class="wdjg-btn primary" data-act="extract">提取到万界背包</button>'}
+                ${journal ? '' : '<button type="button" class="wdjg-btn" data-act="del"><i class="fa-solid fa-trash-can"></i> 从图鉴删除</button>'}
             </div>`;
     }
 
@@ -198,6 +225,13 @@ export function mountTuJian(container, ctx = {}) {
         renderStatus();
         cuo = '';
         const cun = curCun();
+        if (!cun || loadedKey !== cun.jian) {
+            loadedKey = '';
+            xiangQing = null;
+            shuJu = [];
+            renderDetail();
+            renderList();
+        }
         if (!cun) {
             shuJu = [];
             counts = { 物品: 0, 角色: 0, 技能: 0 };
@@ -207,17 +241,22 @@ export function mountTuJian(container, ctx = {}) {
         }
         const cq = encodeURIComponent(cun.jian);
         try {
-            const [st, li] = await Promise.all([
-                qingQiuChaJian(`/tujian/state?存档=${cq}`, undefined, 'GET'),
-                qingQiuChaJian(`/tujian/list?存档=${cq}&种类=${encodeURIComponent(zhongLei)}`, undefined, 'GET'),
+            const kinds = journal ? ['角色', '物品'] : [zhongLei];
+            const [st, ...lists] = await Promise.all([
+                journal ? null : qingQiuChaJian(`/tujian/state?存档=${cq}`, undefined, 'GET'),
+                ...kinds.map(z => qingQiuChaJian(`/tujian/list?存档=${cq}&种类=${encodeURIComponent(z)}${journal ? '&journal=1' : ''}`, undefined, 'GET')),
             ]);
-            if (destroyed || seq !== reloadSeq) return;
-            counts = { ...counts, ...(st.数量 || {}) };
-            shuJu = Array.isArray(li.条目) ? li.条目 : [];
+            if (destroyed || seq !== reloadSeq || cun.jian !== curCun()?.jian) return;
+            loadedKey = cun.jian;
+            counts = { ...counts, ...st?.数量 };
+            if (journal) kinds.forEach((z, i) => { counts[z] = lists[i].总数 ?? 0; });
+            shuJu = lists[kinds.indexOf(zhongLei)].条目 || [];
+            if (journal) shuJu = shuJu.filter(x => x.玩家记录);
             if (xiangQing) xiangQing = shuJu.find((x) => x.id === xiangQing.id) || null;
         } catch (err) {
             if (destroyed || seq !== reloadSeq) return;
             shuJu = [];
+            xiangQing = null;
             cuo = String(err?.message || err);
         }
         renderTabs();
@@ -236,9 +275,43 @@ export function mountTuJian(container, ctx = {}) {
 
     /* ---------------- 事件 ---------------- */
 
+    function setJournal(next) {
+        if (destroyed) return;
+        if (dlgOpen) closeScanDialog();
+        journal = !!next;
+        zhongLei = journal ? '角色' : '物品';
+        loadedKey = keyWord = kwEl.value = '';
+        counts = {};
+        renderTabs();
+        reload();
+    }
+
+    async function recordAction(b) {
+        const x = xiangQing;
+        const cun = curCun();
+        if (!x || saving || !cun || cun.jian !== loadedKey) return;
+        saving = true;
+        try {
+            if (b.dataset.act === 'mark') {
+                await qingQiuChaJian('/tujian/journal', { 存档: cun.jian, 种类: x.种类, id: x.id, 名称: x.名称, 标记: b.dataset.mark });
+                if (destroyed || curCun()?.jian !== cun.jian) return;
+                toast(b.dataset.mark === '忽略' ? '已移出玩家记录，世界图鉴仍保留资料' : '玩家记录已更新');
+                await reload();
+            } else {
+                const { tiQuTuJian } = await import('../../../../../插件本体/主面板/万界背包/框架/脚本/CangKuJieXian.js');
+                if (destroyed || curCun()?.jian !== cun.jian) return;
+                const r = await tiQuTuJian(x, { 存档: cun.jian, 来源世界: cun.ming });
+                if (!destroyed) toast(`「${x.名称}」${r.结果}`);
+            }
+        } catch (err) {
+            if (!destroyed) toast(err.message || '操作失败，请刷新后重试');
+        } finally { saving = false; }
+    }
+
     function onClick(e) {
         const tab = e.target.closest('[data-zl]');
         if (tab && container.contains(tab)) {
+            loadedKey = '';
             zhongLei = tab.dataset.zl;
             xiangQing = null;
             reload();
@@ -253,6 +326,8 @@ export function mountTuJian(container, ctx = {}) {
         }
         const b = e.target.closest('[data-act]');
         if (!b) return;
+        if (b.dataset.act === 'switch') return setJournal(!journal);
+        if (['extract', 'mark'].includes(b.dataset.act)) return recordAction(b);
         if (b.dataset.act === 'back') {
             xiangQing = null;
             renderDetail();
@@ -393,7 +468,7 @@ export function mountTuJian(container, ctx = {}) {
 
     async function deleteCurrent() {
         const cun = curCun();
-        if (!cun || !xiangQing) return;
+        if (journal || !cun || !xiangQing || cun.jian !== loadedKey) return;
         if (!window.confirm(`从图鉴删除「${xiangQing.名称}」？下次识别到同样内容时会重新出现。`)) return;
         try {
             await qingQiuChaJian(
@@ -450,9 +525,11 @@ export function mountTuJian(container, ctx = {}) {
         if (!destroyed) scheduleReload();
     });
 
+    const offSave = dingYueCunDang(() => setJournal(journal));
     reload();
 
     return {
+        setJournal,
         reload() {
             if (!destroyed) reload();
         },
@@ -461,6 +538,7 @@ export function mountTuJian(container, ctx = {}) {
             destroyed = true;
             if (dlgAbort) dlgAbort.abort();
             unsub();
+            offSave();
             if (reloadTimer) clearTimeout(reloadTimer);
             container.removeEventListener('click', onClick);
             container.removeEventListener('change', onChange);
