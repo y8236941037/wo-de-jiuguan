@@ -21,7 +21,7 @@
  *   属性数值由玩家在「编辑」里自己填（不臆造数值）。
  *
  * v0.20.0：支持「非玩家」——open({ ren })，ren 是 NPC 时（{ 类型:'npc', 名称, 头像?, 简介?, 身份?, 所属? }）：
- *   数据存 jiaoSeShuXing[存档 jian].NPC[名称]（同一份结构）；左页人名 / 身份 / 头像缺省从 NPC 信息（角色卡）取，
+ *   自填属性存 jiaoSeShuXing[存档 jian].NPC[名称]；故事资料实时读当前存档的人物档案，不读酒馆角色卡，
  *   不会拿玩家 persona 兜底；右页标题旁多一枚「非玩家」小签（标题仍是「角色属性」）。
  *   再点玩家的入口 → open() / open({ ren: 玩家 }) 切回玩家那份。
  *
@@ -34,6 +34,7 @@
  */
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
 import { huoQuDangQianCunDang } from '../../../../公共/脚本/CunDang.js';
+import { duRenWu } from '../../../../公共/字符串规则/脚本/RenWu.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
 import { shuJuXinXiMing, chongXinZhengLi, baoCunDangQian } from '../../../万界背包/框架/脚本/CangKuTongBu.js';
 
@@ -94,8 +95,8 @@ function ciDian(getSettings) {
 /** 当前存档的数据（没有就建一份空的；返回引用）。根对象除玩家那份外，v0.20.0 起还挂 NPC: { [名]: 同一份结构 } */
 function duShuJu(getSettings, jian) {
     const ci = ciDian(getSettings);
-    if (!ci[jian] || typeof ci[jian] !== 'object') {
-        ci[jian] = { 姓名: '', 身份: '', 所属: '', 编号: '', 头像: '', 页: moRenYe() };
+    if (!Object.hasOwn(ci, jian) || !ci[jian] || typeof ci[jian] !== 'object') {
+        Object.defineProperty(ci, jian, { value: { 姓名: '', 身份: '', 所属: '', 编号: '', 头像: '', 页: moRenYe() }, writable: true, configurable: true, enumerable: true });
     }
     const d = ci[jian];
     if (!Array.isArray(d.页) || !d.页.length) d.页 = moRenYe();
@@ -116,8 +117,8 @@ function duShuJu(getSettings, jian) {
 function duNpcShuJu(getSettings, jian, npcMing) {
     const d = duShuJu(getSettings, jian);
     const ming = String(npcMing || '未命名').trim() || '未命名';
-    if (!d.NPC[ming] || typeof d.NPC[ming] !== 'object') {
-        d.NPC[ming] = { 姓名: '', 身份: '', 所属: '', 编号: '', 头像: '', 页: moRenYe() };
+    if (!Object.hasOwn(d.NPC, ming) || !d.NPC[ming] || typeof d.NPC[ming] !== 'object') {
+        Object.defineProperty(d.NPC, ming, { value: { 姓名: '', 身份: '', 所属: '', 编号: '', 头像: '', 页: moRenYe() }, writable: true, configurable: true, enumerable: true });
     }
     const n = d.NPC[ming];
     if (!Array.isArray(n.页) || !n.页.length) n.页 = moRenYe();
@@ -132,14 +133,39 @@ function duNpcShuJu(getSettings, jian, npcMing) {
     return n;
 }
 
-/** 非玩家 NPC 的兜底信息（人名 / 身份 / 头像来自角色卡，不拿玩家 persona 兜底） */
+/** 非玩家只取当前故事。属性册的手填部分与故事原文分离，编辑不会改写 AI 档案。 */
 function moRenNpc(ren) {
     return {
-        name: String(ren?.名称 || ren?.name || '').trim() || '未命名',
-        身份: String(ren?.身份 || '').trim(),
-        所属: String(ren?.所属 || '').trim(),
-        头像: String(ren?.头像 || ren?.avatar || '').trim(),
+        name: ren.姓名,
+        身份: ren.职业 || '',
+        所属: ren.种族 || '',
+        头像: '',
     };
+}
+
+const GU_SHI_YE = ['档案', '性格', '生平'];
+
+function guShiYe(ka, i) {
+    const hang = (k, v = ka[k]) => `<div class="wdjg-jssx-info-row"><b>${esc(k)}</b><span>${esc(v || '—')}</span></div>`;
+    const grid = (keys) => `<div class="wdjg-jssx-profile-grid">${keys.map(k => hang(k)).join('')}</div>`;
+    const duan = (k) => `<div class="wdjg-jssx-section"><b>${esc(k)}</b><div>${esc(ka[k] || '暂无记载')}</div></div>`;
+    const tiao = (items) => (items || []).map(t => {
+        const zhi = Math.max(0, Math.min(100, Number(t.比重) || 0));
+        return `<div class="wdjg-jssx-trait"><div><b>${esc(t.词)}</b><span>${zhi}%</span></div>
+            <div class="wdjg-jssx-meter" aria-hidden="true"><i style="width:${zhi}%"></i></div>
+            ${t.说明 ? `<small>${esc(t.说明)}</small>` : ''}</div>`;
+    }).join('');
+    let text = '';
+    if (i === 0) {
+        text = hang('姓名') + (ka.别名 ? hang('别名') : '') + grid(['性别', '年龄', '种族', '职业', '身高', '体重', '胸围', '腰围', '臀围', '收入']) + duan('人物介绍');
+    } else if (i === 1) {
+        text = hang('心情') + `<div class="wdjg-jssx-effect">心情影响 <b>${esc(ka.临时影响 ?? 0)}%</b> · 上限 30%</div>`
+            + (tiao(ka.性格条) || hang('性格'))
+            + (ka.基础条?.length ? `<details><summary>基础性格 · 不受心情影响</summary>${tiao(ka.基础条)}</details>` : '');
+    } else {
+        text = duan('经历') + duan('关系网') + duan('物品');
+    }
+    return `<div class="wdjg-jssx-profile">${text}</div>`;
 }
 
 /** 从酒馆取默认的人名 / 身份 / 头像（只在没保存过时用作兜底，不写回） */
@@ -198,6 +224,9 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
     let moRen = moRenRenWu(ctx);
     // v0.20.0：当前看的是谁的数据。ren 为空 = 玩家（jiaoSeShuXing[存档]），ren 为 NPC = 非玩家（jiaoSeShuXing[存档].NPC[名称]）
     let ren = null;
+    let ka = null;
+    // 负下标是故事卡的只读签页；非负下标沿用原有手填页，避免将自动档案写回设置。
+    const shouYe = () => ka ? -GU_SHI_YE.length : 0;
     let qianYe = 0; // 当前册页下标
     let sheet = ''; // '' | 'edit' | 'reset'（编辑 / 重置 浮层）| 'bag'（背包册，占满右页）
     let bagState = null; // { 载入中, 玩家背包:[], NPC:[], 属性:{}, cuo }
@@ -241,15 +270,17 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
     /** 按当前 存档 + ren（玩家 / 某个 NPC）取数据引用 */
     function quShuJu() {
         jian = cunJian(ctx);
+        ka = shiNpc() && jian && (!ren.存档 || ren.存档 === jian) ? duRenWu().find(c => c.姓名 === ren.名称) : null;
+        if (!ka) ren = null;
         if (shiNpc()) {
-            shuJu = duNpcShuJu(ctx.getSettings, jian || '__none__', ren.名称 || ren.name);
-            moRen = moRenNpc(ren);
+            shuJu = duNpcShuJu(ctx.getSettings, jian, ka.姓名);
+            moRen = moRenNpc(ka);
         } else {
             shuJu = duShuJu(ctx.getSettings, jian || '__none__');
             moRen = moRenRenWu(ctx);
         }
         if (qianYe >= shuJu.页.length) qianYe = Math.max(0, shuJu.页.length - 1);
-        if (qianYe < 0) qianYe = 0;
+        if (qianYe < shouYe()) qianYe = shouYe();
         render();
     }
 
@@ -311,9 +342,9 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
     }
 
     function renderRight() {
-        const 页 = shuJu.页;
+        const 页 = ka ? [...GU_SHI_YE.map(标题 => ({ 标题 })), ...shuJu.页] : shuJu.页;
         const n = 页.length;
-        const i = Math.min(Math.max(0, qianYe), n - 1);
+        const i = qianYe - shouYe();
         const ye = 页[i];
 
         if (sheet === 'bag') {
@@ -332,7 +363,7 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
             <div class="wdjg-jssx-orn" aria-hidden="true"></div>
             <div class="wdjg-jssx-ce">
                 <div class="wdjg-jssx-tabs" role="tablist">
-                    ${页.map((y, k) => `<button type="button" class="wdjg-jssx-tab${k === i ? ' active' : ''}" data-act="go" data-i="${k}" role="tab" aria-selected="${k === i}">${esc(y.标题)}<span class="wdjg-jssx-tab-n">${k + 1}</span></button>`).join('')}
+                    ${页.map((y, k) => `<button type="button" class="wdjg-jssx-tab${k === i ? ' active' : ''}" data-act="go" data-i="${k + shouYe()}" role="tab" aria-selected="${k === i}">${esc(y.标题)}<span class="wdjg-jssx-tab-n">${k + 1}</span></button>`).join('')}
                 </div>
                 <div class="wdjg-jssx-leaf" data-role="leaf"></div>
                 <div class="wdjg-jssx-pager">
@@ -343,14 +374,14 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
             </div>
             <div class="wdjg-jssx-foot">
                 <button type="button" class="wdjg-jssx-btn wdjg-jssx-btn-bag" data-act="bag" title="玩家 / NPC 的个人背包"><i class="wdjg-jssx-foot-ico" aria-hidden="true"></i>背包</button>
-                <button type="button" class="wdjg-jssx-btn" data-act="edit">编辑</button>
-                <button type="button" class="wdjg-jssx-btn" data-act="reset">重置</button>
+                ${qianYe < 0 ? '<span class="wdjg-jssx-auto">随故事更新</span>' : `<button type="button" class="wdjg-jssx-btn" data-act="edit">编辑</button>
+                <button type="button" class="wdjg-jssx-btn" data-act="reset">重置</button>`}
             </div>`;
 
         const leaf = rightEl.querySelector('[data-role="leaf"]');
-        leaf.innerHTML = renderLeaf(ye, i);
+        leaf.innerHTML = qianYe < 0 ? guShiYe(ka, i) : renderLeaf(ye, qianYe);
 
-        if (sheet) rightEl.insertAdjacentHTML('beforeend', sheet === 'reset' ? renderResetSheet() : renderEditSheet(i));
+        if (qianYe >= 0 && sheet) rightEl.insertAdjacentHTML('beforeend', sheet === 'reset' ? renderResetSheet() : renderEditSheet(qianYe));
     }
 
     /* ---------------- 背包册（右页整页；入口 = 页脚「背包」） ---------------- */
@@ -559,6 +590,7 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
     }
 
     function render() {
+        root.classList.toggle('wdjg-jssx-story', !!ka);
         renderLeft();
         renderRight();
     }
@@ -605,9 +637,10 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
             return;
         }
 
-        if (act === 'prev') { if (qianYe > 0) { qianYe--; sheet = ''; renderRight(); } return; }
+        if (act === 'prev') { if (qianYe > shouYe()) { qianYe--; sheet = ''; renderRight(); } return; }
         if (act === 'next') { if (qianYe < shuJu.页.length - 1) { qianYe++; sheet = ''; renderRight(); } return; }
-        if (act === 'go') { const k = Number(el.dataset.i); if (Number.isInteger(k) && k >= 0 && k < shuJu.页.length) { qianYe = k; sheet = ''; renderRight(); } return; }
+        if (act === 'go') { const k = Number(el.dataset.i); if (Number.isInteger(k) && k >= shouYe() && k < shuJu.页.length) { qianYe = k; sheet = ''; renderRight(); } return; }
+        if (qianYe < 0) return;
         if (act === 'edit') { sheet = sheet === 'edit' ? '' : 'edit'; renderRight(); return; }
         if (act === 'reset') { sheet = sheet === 'reset' ? '' : 'reset'; renderRight(); return; }
         if (act === 'edit-cancel' || act === 'reset-cancel') { sheet = ''; renderRight(); return; }
@@ -655,14 +688,25 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         const tag = String(e.target?.tagName || '').toUpperCase();
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         // 面板没打开（视图切走了）/ 背包册打开时不抢方向键
-        if (!container.querySelector('.wdjg-jssx') || container.offsetParent === null || sheet === 'bag') return;
+        if (!container.querySelector('.wdjg-jssx') || container.offsetParent === null || sheet) return;
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         // 焦点在按钮上时：阻止浏览器把方向键当「移动焦点」再触发 click，统一由这里翻页
         e.preventDefault();
-        if (e.key === 'ArrowLeft') { if (qianYe > 0) { qianYe--; sheet = ''; renderRight(); } }
+        if (e.key === 'ArrowLeft') { if (qianYe > shouYe()) { qianYe--; sheet = ''; renderRight(); } }
         else if (qianYe < shuJu.页.length - 1) { qianYe++; sheet = ''; renderRight(); }
     }
 
+    function onRenWu() {
+        if (destroyed || !shiNpc()) return;
+        if (jian !== cunJian(ctx) || !duRenWu().some(c => c.姓名 === ren.名称)) {
+            ren = null;
+            bagSeq++;
+            sheet = '';
+            qianYe = 0;
+        } else if (sheet) return; // 同档编辑时不要重绘导致输入丢失
+        quShuJu();
+    }
+    window.addEventListener('wdjg-renwu', onRenWu);
     root.addEventListener('click', onRootClick);
     document.addEventListener('keydown', onKey);
 
@@ -673,6 +717,9 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
     return {
         reload() {
             if (destroyed) return;
+            ren = null;
+            bagSeq++;
+            bagWho = '玩家';
             sheet = '';
             qianYe = 0; // 换存档 / 重新打开：回到第一页
             shuaXin();
@@ -686,13 +733,17 @@ export function mountJiaoSeShuXing(container, ctx = {}) {
         open(x = null) {
             if (destroyed) return;
             ren = x && x.ren && x.ren.类型 === 'npc' ? { ...x.ren } : null;
+            bagSeq++;
+            bagWho = ren?.名称 || '玩家';
             sheet = '';
-            qianYe = 0;
+            qianYe = ren ? -GU_SHI_YE.length : 0;
             quShuJu();
         },
         destroy() {
             if (destroyed) return;
             destroyed = true;
+            bagSeq++;
+            window.removeEventListener('wdjg-renwu', onRenWu);
             root.removeEventListener('click', onRootClick);
             document.removeEventListener('keydown', onKey);
             container.innerHTML = '';

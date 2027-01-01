@@ -13,6 +13,49 @@
     font-size: 13px;
 }
 
+.wdjg-dqsj-ts-ren, .wdjg-dqsj-ts-fold { min-width: 0; overflow-wrap: anywhere; }
+.wdjg-dqsj-ts-auto {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    letter-spacing: 0;
+    color: #843422;
+    cursor: pointer;
+}
+.wdjg-dqsj-ts-auto input { accent-color: #943824; margin: 0; }
+.wdjg-dqsj-ts-fold > summary {
+    border-top: 1px solid #95673847;
+    color: #713623;
+    cursor: pointer;
+    padding: 9px 0 3px;
+    font-weight: 700;
+}
+.wdjg-dqsj-ts-fold > dl {
+    display: grid;
+    grid-template-columns: minmax(3em, max-content) minmax(0, 1fr);
+    gap: 6px 14px;
+    margin: 8px 0;
+    line-height: 1.6;
+}
+.wdjg-dqsj-ts-fold dt { color: #843422; font-weight: bold; }
+.wdjg-dqsj-ts-fold dd { margin: 0; }
+.wdjg-dqsj-ts .wdjg-dqsj-ts-spec {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: min(32vh, 260px);
+    overflow: auto;
+    margin: 7px 0 0;
+    padding: 10px;
+    background: #fffaf0;
+    border: 1px solid #95673847;
+    border-radius: 4px;
+    font: 13px/1.7 inherit;
+    color: #432d1a;
+    user-select: text;
+}
+.wdjg-dqsj-ts-manual > * + * { margin-top: 10px; }
+
 .wdjg-dqsj-ts-card {
     display: flex;
     flex-direction: column;

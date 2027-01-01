@@ -29,6 +29,7 @@
  */
 import { huoQuDangQianCunDang } from '../../脚本/CunDang.js';
 import { shuaXinTiShi } from './ZiFuGuiZe.js';
+import { yuSheKuYiJiaZai, quShiJieYuSheWen } from './TiShiYuSheKu.js';
 
 /** 面向玩家的预设说明（面板列表用） */
 export const YU_SHE_SHEN_MING = Object.freeze([
@@ -169,6 +170,7 @@ export function chouQuShiJieJianJie(messages, kai = SHI_JIE_JIAN_JIE_KAI, jie = 
 export function yingGaiZhuRu(getSettings, cun) {
     if (!cun) return false;
     if (huoQuTiShiSheZhi(getSettings).shiJieJianJie.启用 === false) return false;
+    if (yuSheKuYiJiaZai() && quShiJieYuSheWen() === null) return false;
     return !huoQuShiJieJianJie(getSettings, cun.jian);
 }
 

@@ -221,6 +221,69 @@
     color: #3b2a1a;
 }
 
+/* v0.23.0：预设文本库（多文本 · 每条可编辑） */
+.wdjg-ts-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px;
+    margin: 4px 0;
+}
+.wdjg-ts-meta label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    color: #6f5638;
+}
+.wdjg-ts-meta label.wdjg-ts-switch {
+    flex-direction: row;
+    align-items: center;
+    white-space: nowrap;
+}
+.wdjg-ts-meta .wdjg-input {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+.wdjg-ts-entries {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+}
+.wdjg-ts-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px;
+    border-radius: 3px;
+    border: 1px dashed rgba(91, 61, 34, 0.28);
+    background: rgba(253, 248, 236, 0.55);
+}
+.wdjg-ts-entry .wdjg-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    font: inherit;
+    line-height: 1.55;
+}
+.wdjg-ts-entry .wdjg-ts-actions {
+    justify-content: flex-start;
+}
+.wdjg-ts-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.wdjg-ts-actions .wdjg-note {
+    margin-left: auto;
+}
+@media (max-width: 560px) {
+    .wdjg-ts-meta { grid-template-columns: 1fr; }
+}
+
 .wdjg-ts-actions {
     display: flex;
     justify-content: flex-end;

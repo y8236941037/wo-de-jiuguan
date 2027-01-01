@@ -193,6 +193,22 @@
     align-self: flex-start;
 }
 
+.wdjg-cl-story-count {
+    margin: 0 0 9px;
+    font: 600 13px var(--wdjg-serif, serif);
+    color: #785538;
+    letter-spacing: .12em;
+}
+.wdjg-cl-story-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr)); }
+.wdjg-cl-story-list .wdjg-cl-avatar { font: bold 22px var(--wdjg-serif, serif); }
+.wdjg-cl-story-traits { display: flex; flex-wrap: wrap; gap: 3px 6px; margin-top: 5px; }
+.wdjg-cl-story-traits span { color: #416257; font-size: 11px; overflow-wrap: anywhere; }
+@container wdjgcl (max-width: 300px) {
+    .wdjg-cl-story-list .wdjg-cl-item { flex-wrap: wrap; gap: 6px; }
+    .wdjg-cl-story-list .wdjg-cl-text { flex-basis: calc(100% - 55px); }
+    .wdjg-cl-story-list .wdjg-cl-npc-jssx { margin-left: auto; }
+}
+
 /* ---------- 玩家页（v0.16.0：线装书对页同风格人物卡 + 紧凑属性区） ---------- */
 
 .wdjg-cl-player {

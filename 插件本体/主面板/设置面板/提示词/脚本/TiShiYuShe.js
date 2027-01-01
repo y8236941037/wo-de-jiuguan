@@ -25,13 +25,14 @@ import {
     shuaXinTiShi,
 } from '../../../../公共/字符串规则/脚本/ZiFuGuiZe.js';
 import {
-    YU_SHE_SHEN_MING,
     huoQuTiShiSheZhi,
     huoQuShiJieJianJie,
     qingChuShiJieJianJie,
     dingYueShiJieJianJie,
     tiQuShiJieJianJie,
 } from '../../../../公共/字符串规则/脚本/TiShiYuShe.js';
+import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
+import { shuaXinYuSheKu, quYuSheKu, yuSheKuYiJiaZai, tongBuYuSheBianHua } from '../../../../公共/字符串规则/脚本/TiShiYuSheKu.js';
 
 const CSS_URL = new URL('../外观/TiShiYuShe.css', import.meta.url).href;
 
@@ -57,6 +58,8 @@ export function mountTiShiYuShe(container, ctx = {}) {
 
     let destroyed = false;
     let lastExtract = ''; // 最近一次手动提取的结果提示
+    let yuSheKu = quYuSheKu();
+    let kuError = '';
 
     container.innerHTML = `
         <div class="wdjg-ts">
@@ -69,9 +72,9 @@ export function mountTiShiYuShe(container, ctx = {}) {
 
             <section class="wdjg-ts-sec">
                 <div class="wdjg-ts-sec-head">
-                    <span>1 · 预设（插件自带）</span>
+                    <span>1 · 预设文本库（一个预设一个文本 · 每条可编辑）</span>
                 </div>
-                <div class="wdjg-ts-note">我们自己的预设，按先后顺序注入；标着「只第一次」的只在第一份聊天里生效一次。</div>
+                <div class="wdjg-ts-note">每个预设对应「预设文本」文件夹里的同名 Markdown；文内每个 <code>## 条目标题</code> 是一条。面板保存或删除会同步改文件，文件改动后重新打开面板也会同步显示。</div>
                 <div class="wdjg-ts-list" data-role="yuShe"></div>
             </section>
 
@@ -131,29 +134,55 @@ export function mountTiShiYuShe(container, ctx = {}) {
 
     function renderYuShe() {
         const y = huoQuTiShiSheZhi(settings);
-        const kai = y.shiJieJianJie.启用 !== false;
         const cun = cunNow();
         const jie = cun ? huoQuShiJieJianJie(settings, cun.jian) : null;
-        const zhuangTai = !kai ? '已关闭' : jie ? '本存档已生成 · 不再注入' : '等待第一次回复';
-        yuSheEl.innerHTML = YU_SHE_SHEN_MING.map(
-            (p) => `
+        const 世界状态 = (p) => {
+            const kai = y.shiJieJianJie.启用 !== false && p.元数据?.启用 !== false;
+            return !kai ? '已关闭' : jie ? '本存档已生成 · 不再注入' : '等待第一次回复';
+        };
+        yuSheEl.innerHTML = yuSheKu.map((p) => {
+            const m = p.元数据 || {};
+            const 是世界 = m.id === 'shiJieJianJie' || p.名称 === '世界简介';
+            const 是人 = m.id === 'renWu' || p.名称 === '人物卡';
+            const kai = m.启用 !== false;
+            const 条目 = Array.isArray(p.条目) ? p.条目 : [];
+            const 状态 = 是世界 ? 世界状态(p) : 是人 ? (kai ? '故事与图鉴共用' : '已关闭') : (kai ? '启用 · 追加注入' : '已关闭');
+            return `
                 <div class="wdjg-ts-yu">
                     <div class="wdjg-ts-yu-head">
                         <span class="wdjg-ts-yu-name">${esc(p.名称)}</span>
-                        <span class="wdjg-ts-tag">优先级：${esc(p.优先级)}</span>
-                        <span class="wdjg-ts-tag">只第一次</span>
-                        <span class="wdjg-ts-tag ${kai && !jie ? 'ok' : ''}">${esc(zhuangTai)}</span>
+                        ${m.优先级 ? `<span class="wdjg-ts-tag">优先级：${esc(m.优先级)}</span>` : ''}
+                        ${m.只第一次 ? '<span class="wdjg-ts-tag">只第一次</span>' : ''}
+                        <span class="wdjg-ts-tag ${kai ? 'ok' : ''}">${esc(状态)}</span>
                         <label class="wdjg-ts-switch">
-                            <input type="checkbox" data-role="yuShe-kai" ${kai ? 'checked' : ''} /> 启用
+                            <input type="checkbox" data-role="yuShe-kai" data-name="${esc(p.名称)}" ${kai ? 'checked' : ''} /> 启用
                         </label>
                     </div>
-                    <div class="wdjg-ts-yu-desc">${esc(p.说明)}</div>
-                    <div class="wdjg-ts-yu-fmt">
-                        格式：<code>${esc(p.开始)} … ${esc(p.结束)}</code>
+                    <div class="wdjg-ts-meta">
+                        <label>说明<input class="wdjg-input" data-meta="说明" value="${esc(m.说明 || '')}" placeholder="这个预设何时生效"></label>
+                        <label>触发词<input class="wdjg-input" data-meta="触发词" value="${esc(m.触发词 || '')}" placeholder="留空常驻；多个用顿号/逗号分隔，可相互触发"></label>
+                        <label class="wdjg-ts-switch"><input type="checkbox" data-meta="只第一次" ${m.只第一次 ? 'checked' : ''} /> 只第一次</label>
                     </div>
-                    <div class="wdjg-ts-yu-ex">示例：${esc(p.示例)}</div>
+                    ${m.开始 || m.结束 ? `<div class="wdjg-ts-yu-fmt">格式：<code>${esc(m.开始 || '')} … ${esc(m.结束 || '')}</code></div>` : ''}
+                    <div class="wdjg-ts-entries">
+                        ${条目.length ? 条目.map((e, i) => `
+                            <div class="wdjg-ts-entry" data-entry="${i}">
+                                <input class="wdjg-input" data-entry-title value="${esc(e.名称 || '')}" placeholder="条目标题" />
+                                <textarea class="wdjg-input" data-entry-content rows="3" placeholder="条目正文">${esc(e.内容 || '')}</textarea>
+                                <div class="wdjg-ts-actions">
+                                    <button type="button" class="wdjg-btn" data-act="entry-save" data-name="${esc(p.名称)}" data-i="${i}">保存这条</button>
+                                    <button type="button" class="wdjg-btn" data-act="entry-delete" data-name="${esc(p.名称)}" data-i="${i}">删除这条</button>
+                                </div>
+                            </div>`).join('') : '<div class="wdjg-ts-empty">还没有条目，点下面「添加条目」。</div>'}
+                    </div>
+                    <div class="wdjg-ts-actions">
+                        <button type="button" class="wdjg-btn" data-act="entry-add" data-name="${esc(p.名称)}">＋ 添加条目</button>
+                        <button type="button" class="wdjg-btn primary" data-act="preset-save" data-name="${esc(p.名称)}">保存预设</button>
+                        <button type="button" class="wdjg-btn danger" data-act="preset-delete" data-name="${esc(p.名称)}">删除预设</button>
+                    </div>
+                    ${m.示例 ? `<div class="wdjg-ts-yu-ex">示例：${esc(m.示例)}</div>` : ''}
                 </div>`
-        ).join('');
+        }).join('') + `<div class="wdjg-ts-actions"><button type="button" class="wdjg-btn primary" data-act="preset-add">＋ 新增预设文本</button>${kuError ? `<span class="wdjg-ts-note">文件库读取失败：${esc(kuError)}</span>` : ''}</div>`;
     }
 
     function renderCun() {
@@ -209,12 +238,117 @@ export function mountTiShiYuShe(container, ctx = {}) {
         return r;
     }
 
+    async function reloadKu() {
+        try {
+            await shuaXinYuSheKu();
+            yuSheKu = quYuSheKu();
+            kuError = '';
+        } catch (err) {
+            yuSheKu = quYuSheKu();
+            kuError = String(err?.message || err);
+        }
+        if (!destroyed) renderAll();
+    }
+
+    function cardOf(name) {
+        return [...yuSheEl.querySelectorAll('.wdjg-ts-yu')].find((el) => el.querySelector('.wdjg-ts-yu-name')?.textContent === name);
+    }
+
+    function collectRecord(name, 从卡片 = true) {
+        const 旧 = yuSheKu.find((x) => x.名称 === name) || { 名称: name, 元数据: {}, 条目: [] };
+        const 新 = JSON.parse(JSON.stringify(旧));
+        const card = 从卡片 ? cardOf(name) : null;
+        if (card) {
+            for (const el of card.querySelectorAll('[data-meta]')) {
+                const key = el.dataset.meta;
+                if (el.type === 'checkbox') 新.元数据[key] = !!el.checked;
+                else 新.元数据[key] = el.value;
+            }
+            新.条目 = [...card.querySelectorAll('.wdjg-ts-entry')].map((row) => ({
+                名称: row.querySelector('[data-entry-title]')?.value || '',
+                内容: row.querySelector('[data-entry-content]')?.value || '',
+            })).filter((e) => e.名称.trim() || e.内容.trim());
+        }
+        return 新;
+    }
+
+    async function saveRecord(record) {
+        try {
+            await qingQiuChaJian('/tiShiYuShe/save', { 名称: record.名称, 元数据: record.元数据, 条目: record.条目 }, 'POST');
+            await tongBuYuSheBianHua(ctx.getContext, settings);
+            applyAndSave();
+            await reloadKu();
+        } catch (err) {
+            toast('保存预设失败：' + String(err?.message || err));
+        }
+    }
+
+    async function deletePreset(name) {
+        if (!globalThis.confirm?.(`删除预设文本「${name}」？\n会同时删除「预设文本」文件夹里的同名文件。`)) return;
+        try {
+            await qingQiuChaJian('/tiShiYuShe/delete', { 名称: name }, 'POST');
+            const 记录 = yuSheKu.find((x) => x.名称 === name);
+            if (记录?.元数据?.id === 'shiJieJianJie' || name === '世界简介') {
+                huoQuTiShiSheZhi(settings).shiJieJianJie.启用 = false;
+                ctx.persist?.();
+            }
+            await tongBuYuSheBianHua(ctx.getContext, settings);
+            applyAndSave();
+            await reloadKu();
+            toast('已删除预设文本并同步文件');
+        } catch (err) {
+            toast('删除预设失败：' + String(err?.message || err));
+        }
+    }
+
     /* ---------------- 事件 ---------------- */
 
     function onClick(e) {
         const b = e.target.closest('[data-act]');
         if (!b) return;
         const act = b.dataset.act;
+        if (act === 'preset-add') {
+            const name = String(globalThis.prompt?.('新预设文本名称（同时是文件名）：') || '').trim();
+            if (!name) return;
+            if (/[\\/:*?"<>|]/.test(name)) return toast('名称不能包含路径字符');
+            if (yuSheKu.some((x) => x.名称 === name)) return toast('同名预设已经存在');
+            void saveRecord({ 名称: name, 元数据: { id: '', 启用: true, 只第一次: false, 优先级: '普通', 顺序: 100, 说明: '', 触发词: '', 开始: '', 结束: '', 示例: '' }, 条目: [{ 名称: '正文', 内容: '' }] });
+            return;
+        }
+        if (act === 'preset-save') {
+            const name = b.dataset.name;
+            const rec = collectRecord(name);
+            rec.元数据.启用 = !!cardOf(name)?.querySelector('[data-role="yuShe-kai"]')?.checked;
+            if (rec.元数据.id === 'shiJieJianJie' || name === '世界简介') {
+                huoQuTiShiSheZhi(settings).shiJieJianJie.启用 = rec.元数据.启用;
+                ctx.persist?.();
+            }
+            void saveRecord(rec);
+            return;
+        }
+        if (act === 'preset-delete') { void deletePreset(b.dataset.name); return; }
+        if (act === 'entry-save') {
+            const name = b.dataset.name;
+            const rec = collectRecord(name);
+            void saveRecord(rec);
+            return;
+        }
+        if (act === 'entry-delete') {
+            const name = b.dataset.name;
+            const i = Number(b.dataset.i);
+            const rec = collectRecord(name);
+            if (Number.isInteger(i) && i >= 0 && i < rec.条目.length) rec.条目.splice(i, 1);
+            else rec.条目 = [];
+            void saveRecord(rec);
+            return;
+        }
+        if (act === 'entry-add') {
+            const name = b.dataset.name;
+            const rec = collectRecord(name);
+            rec.条目.push({ 名称: `条目${rec.条目.length + 1}`, 内容: '' });
+            void saveRecord(rec);
+            return;
+        }
         if (act === 'extract') {
             const cun = cunNow();
             if (!cun) {
@@ -265,10 +399,17 @@ export function mountTiShiYuShe(container, ctx = {}) {
             return;
         }
         if (e.target?.dataset?.role === 'yuShe-kai') {
-            huoQuTiShiSheZhi(settings).shiJieJianJie.启用 = !!e.target.checked;
-            applyAndSave();
-            renderAll();
-            toast(e.target.checked ? '已启用「世界简介」预设' : '已关闭「世界简介」预设');
+            const name = e.target.dataset.name;
+            const rec = yuSheKu.find((x) => x.名称 === name);
+            if (rec) {
+                rec.元数据 = { ...(rec.元数据 || {}), 启用: !!e.target.checked };
+                if (rec.元数据.id === 'shiJieJianJie' || name === '世界简介') {
+                    huoQuTiShiSheZhi(settings).shiJieJianJie.启用 = !!e.target.checked;
+                    ctx.persist?.();
+                }
+                void saveRecord(rec);
+            }
+            return;
         }
     }
 
@@ -280,13 +421,20 @@ export function mountTiShiYuShe(container, ctx = {}) {
         if (destroyed) return;
         renderAll();
     });
+    function onYuSheChanged() {
+        if (destroyed) return;
+        yuSheKu = quYuSheKu();
+        renderAll();
+    }
+    window.addEventListener('wdjg-yushe-changed', onYuSheChanged);
 
     renderAll();
+    void reloadKu();
 
     return {
         reload() {
             if (destroyed) return;
-            renderAll();
+            void reloadKu();
         },
         destroy() {
             if (destroyed) return;
@@ -294,6 +442,7 @@ export function mountTiShiYuShe(container, ctx = {}) {
             container.removeEventListener('click', onClick);
             container.removeEventListener('change', onChange);
             quXiaoDingYue?.();
+            window.removeEventListener('wdjg-yushe-changed', onYuSheChanged);
             container.innerHTML = '';
             xieZaiCss(CSS_URL);
         },

@@ -770,6 +770,8 @@ export function zhaoMingZhong(kuoZhan, 文本) {
     const out = [];
     if (!wen.trim()) return out;
     for (const tiao of list) {
+        // 故事人物由当前聊天的 <人物> 卡派生并按出场命中，不让旧版世界树人物重复注入。
+        if (tiao.类别 === '人物') continue;
         const 词们 = tiaoMuCheng呼(tiao);
         let 命中 = '';
         let 最前 = Infinity;

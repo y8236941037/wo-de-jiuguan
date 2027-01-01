@@ -1,7 +1,7 @@
 /**
  * TiShi.js — 「当前世界 · 提示词」签页（位置：插件本体/主面板/当前世界/框架/脚本/）
  *
- * 用途：给这一局一个「开局状态」。
+ * 用途：配置故事人物提示词；下方独立的手动助手给这一局一个「开局状态」。
  *   1. 写当前世界的预设指令（按存档保存）
  *   2. 选语言 API：沿用酒馆预设接口（getContext().generateRaw，走酒馆当前选的模型/预设）
  *      或独立方案（API 方案库「语言API设置」里的方案，走服务端 /agent/chat，密钥不出服务端）
@@ -21,6 +21,9 @@
  *   ctx.onSynced?.(结果)                     写入成功后的回调（当前世界面板用来刷新世界书等子面板）
  */
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
+import { renWuKaiQi, sheRenWuKaiQi } from '../../../../公共/字符串规则/脚本/RenWu.js';
+import { REN_WU_TI_SHI, REN_WU_ZI_DUAN, XING_GE_KU, XIN_QING_KU } from '../../../../公共/字符串规则/脚本/RenWuGuiZe.js';
+import { quRenWuYuSheWen } from '../../../../公共/字符串规则/脚本/TiShiYuSheKu.js';
 import { huoQuDangQianCunDang } from '../../../../公共/脚本/CunDang.js';
 import { qingQiuChaJian } from '../../../../公共/脚本/JiuGuanShuJu.js';
 import { saoTiaoMu, KU_YU_YAN } from '../../../../主面板/设置面板/API设置面板/方案库/脚本/APIDangAn.js';
@@ -112,7 +115,7 @@ async function huoQuShiJieXinXi(ctx) {
         块.push(`【世界设定】${String(角色卡.world || '').slice(0, 500)}`);
     }
     // 最近几条聊天
-    const 最近 = (Array.isArray(c.chat) ? c.chat : []).slice(-6).map((m) => `${m?.name || m?.is_user ? '玩家' : 'AI'}：${String(m?.mes || '').slice(0, 300)}`);
+    const 最近 = (Array.isArray(c.chat) ? c.chat : []).slice(-6).map((m) => `${m?.name || (m?.is_user ? '玩家' : 'AI')}：${String(m?.mes || '').slice(0, 300)}`);
     if (最近.length) 块.push('【最近的聊天】\n' + 最近.join('\n'));
     // 当前存档的 当前世界.json（玩家背包 / NPC）
     if (cun) {
@@ -334,6 +337,8 @@ export function mountTiShi(view, ctx = {}) {
     let 上次玩家 = null;
     let api方案 = [];
     let 加载中 = false;
+    let 加载序号 = 0;
+    let 开局已加载 = false;
     let 发送中 = false;
     let 控制器 = null;
     let 忙碌 = false;
@@ -344,6 +349,34 @@ export function mountTiShi(view, ctx = {}) {
 
     view.innerHTML = `
         <div class="wdjg-dqsj-ts">
+            <section class="wdjg-dqsj-ts-card wdjg-dqsj-ts-ren">
+                <div class="wdjg-dqsj-ts-h">
+                    <b><i class="fa-solid fa-address-card"></i> 故事人物 · 自动建档</b>
+                    <label class="wdjg-dqsj-ts-auto"><input type="checkbox" data-role="ren-auto"> 发送前加入提示词</label>
+                </div>
+                <div class="wdjg-dqsj-ts-note">在酒馆正常聊天即可，不必另发请求。AI 按下方格式返回人物信息卡后，可在「角色库 → 非玩家」查看。再次提到人物时，对应档案与性格说明会随剧情提供给 AI。</div>
+                <div class="wdjg-dqsj-ts-row">
+                    <span class="wdjg-dqsj-ts-hint" data-role="ren-state" aria-live="polite"></span>
+                    <button type="button" class="wdjg-btn" data-act="ren-copy"><i class="fa-regular fa-copy"></i> 复制人物提示词</button>
+                </div>
+                <details class="wdjg-dqsj-ts-fold" open>
+                    <summary>提示词原文与示例 · ${REN_WU_ZI_DUAN.length} 个字段</summary>
+                    <pre class="wdjg-dqsj-ts-spec" data-role="ren-spec">${esc(REN_WU_TI_SHI)}</pre>
+                </details>
+                <details class="wdjg-dqsj-ts-fold">
+                    <summary>性格库 · ${Object.keys(XING_GE_KU).length} 种性格</summary>
+                    <p class="wdjg-dqsj-ts-note">多种性格按权重组合，总和不超过 100%。</p>
+                    <dl>${Object.entries(XING_GE_KU).map(([名, 文]) => `<dt>${esc(名)}</dt><dd>${esc(文)}</dd>`).join('')}</dl>
+                </details>
+                <details class="wdjg-dqsj-ts-fold">
+                    <summary>心情库 · ${Object.keys(XIN_QING_KU).length} 种心情</summary>
+                    <p class="wdjg-dqsj-ts-note">心情最多影响 30% 的性格。以下比例只分配临时影响，不会改写人物的基础性格。</p>
+                    <dl>${Object.entries(XIN_QING_KU).map(([名, 权重]) => `<dt>${esc(名)}</dt><dd>${Object.entries(权重).map(([词, 值]) => `${esc(词)} ${esc(值)}%`).join(' · ')}</dd>`).join('')}</dl>
+                </details>
+            </section>
+            <details class="wdjg-dqsj-ts-fold wdjg-dqsj-ts-manual" data-role="manual">
+                <summary>开局状态助手 · 手动整理玩家、人物和物品</summary>
+                <div class="wdjg-dqsj-ts-note">以下指令只在点击「发送」时使用，不会自动加入日常聊天。开局助手单独调用语言 API。</div>
             <div class="wdjg-dqsj-ts-card">
                 <div class="wdjg-dqsj-ts-h"><b><i class="fa-solid fa-scroll"></i> 当前世界 · 预设指令</b><span data-role="cun"></span></div>
                 <textarea class="wdjg-input wdjg-dqsj-ts-textarea" data-role="yushe" rows="3"
@@ -388,6 +421,7 @@ export function mountTiShi(view, ctx = {}) {
                 </div>
                 <div class="wdjg-dqsj-ts-err" data-role="err" style="display:none"></div>
             </div>
+            </details>
         </div>`;
 
     const root = view.querySelector('.wdjg-dqsj-ts');
@@ -403,6 +437,7 @@ export function mountTiShi(view, ctx = {}) {
     const sendBtn = root.querySelector('[data-act="send"]');
     const stopBtn = root.querySelector('[data-act="stop"]');
     const kaiJuHint = $('kai-ju-hint');
+    const manual = $('manual');
 
     const toast = (t) => ctx.toast?.(t);
 
@@ -417,6 +452,15 @@ export function mountTiShi(view, ctx = {}) {
     }
 
     /* ---------------- 渲染 ---------------- */
+
+    function renderRenWu() {
+        const kai = renWuKaiQi();
+        $('ren-auto').checked = kai;
+        const 规范 = quRenWuYuSheWen() ?? '';
+        const specEl = $('ren-spec');
+        if (specEl) specEl.textContent = 规范 || '人物卡预设文件不存在或已停用';
+        $('ren-state').textContent = kai ? `已开启 · 规则 ${规范.length} 字` : '已关闭 · 不再附加人物提示词';
+    }
 
     function renderHead() {
         cunEl.textContent = cun ? `存档：${cun.ming}` : '还没有打开聊天存档';
@@ -510,9 +554,17 @@ export function mountTiShi(view, ctx = {}) {
     /* ---------------- 数据 ---------------- */
 
     async function reload() {
-        加载中 = true;
+        const 本次 = ++加载序号;
+        renderRenWu();
         cun = huoQuDangQianCunDang(ctx.getContext);
         提示词文本 = String(ziDingSheZhi(ctx).yuShe?.[cun?.jian || ''] || '');
+        开局已加载 = false;
+        加载中 = false;
+        if (!manual.open) return;
+        加载中 = true;
+        sendBtn.disabled = true;
+        renderHead();
+        chatEl.textContent = '正在读取开局记录…';
         const [会, 案] = await Promise.all([
             duHuiHua(ctx, cun),
             (async () => {
@@ -523,8 +575,10 @@ export function mountTiShi(view, ctx = {}) {
                 }
             })(),
         ]);
-        if (destroyed) return;
+        if (destroyed || 本次 !== 加载序号) return;
         加载中 = false;
+        开局已加载 = true;
+        sendBtn.disabled = 发送中;
         消息们 = 会.消息;
         上次玩家 = 会.玩家;
         已初始化 = !!会.已初始化;
@@ -544,7 +598,7 @@ export function mountTiShi(view, ctx = {}) {
     }
 
     async function 发送() {
-        if (发送中) return;
+        if (发送中 || 加载中) return;
         if (!cun) return toast?.('先打开一个聊天存档');
         const 预设指令 = String(yuSheEl.value || '').trim();
         提示词文本 = 预设指令;
@@ -664,10 +718,31 @@ export function mountTiShi(view, ctx = {}) {
 
     /* ---------------- 事件 ---------------- */
 
+    function onManualToggle() {
+        if (manual.open && !开局已加载 && !加载中) reload().catch((err) => {
+            加载中 = false;
+            if (!destroyed) xianShiCuo('开局助手加载失败：' + String(err?.message || err));
+        });
+    }
+
+    async function copyRenWu() {
+        const 规范 = quRenWuYuSheWen() ?? '';
+        if (!规范) return toast('人物卡预设未加载或已删除');
+        try {
+            await navigator.clipboard.writeText(规范);
+            if (!destroyed) toast('已复制人物提示词');
+        } catch {
+            if (destroyed) return;
+            $('ren-spec').parentElement.open = true;
+            toast('无法访问剪贴板，请选中提示词原文复制');
+        }
+    }
+
     function onClick(e) {
         const btn = e.target.closest('[data-act]');
         if (!btn) return;
         const act = btn.dataset.act;
+        if (act === 'ren-copy') return void copyRenWu();
         if (act === 'yushe-save') return void 保存指令();
         if (act === 'api-refresh') return void reloadApi();
         if (act === 'api-lib') {
@@ -719,6 +794,15 @@ export function mountTiShi(view, ctx = {}) {
 
     function onChange(e) {
         const t = e.target;
+        if (t === $('ren-auto')) {
+            try {
+                sheRenWuKaiQi(t.checked);
+            } catch (err) {
+                toast('切换人物提示词失败：' + String(err?.message || err));
+            }
+            renderRenWu();
+            return;
+        }
         if (t?.dataset?.role === 'api-mode') {
             const z = ziDingSheZhi(ctx);
             z.apiMoShi = t.value === 'duLi' ? 'duLi' : 'jiuGuan';
@@ -742,9 +826,15 @@ export function mountTiShi(view, ctx = {}) {
     }
 
     function onApiChanged() {
-        reloadApi();
+        if (manual.open || 开局已加载) reloadApi();
     }
 
+    manual.addEventListener('toggle', onManualToggle);
+    function onYuSheChanged() {
+        if (destroyed) return;
+        renderRenWu();
+    }
+    window.addEventListener('wdjg-yushe-changed', onYuSheChanged);
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
     root.addEventListener('change', onChange);
@@ -767,6 +857,8 @@ export function mountTiShi(view, ctx = {}) {
             } catch {
                 /* 忽略 */
             }
+            manual.removeEventListener('toggle', onManualToggle);
+            window.removeEventListener('wdjg-yushe-changed', onYuSheChanged);
             root.removeEventListener('click', onClick);
             root.removeEventListener('input', onInput);
             root.removeEventListener('change', onChange);

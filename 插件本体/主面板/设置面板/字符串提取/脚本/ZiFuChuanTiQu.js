@@ -3,7 +3,7 @@
  * 样式：../外观/ZiFuChuanTiQu.css
  *
  * 由 设置面板 里的「字符串提取 · 打开」按钮进入（ZhuTi.js 动态加载，关闭即销毁）。
- * 三块：
+ * 字符串展示库，以及原有三块：
  *   1) 搜索当前聊天：找出聊天里所有被字符串规则包起来的内容（点按钮才搜，不常驻）
  *   2) 自定义字符串：增加 / 删除自己的开始、结束标记（内置的物品、物品种类不能删）
  *   3) 提示词：告诉 API 按这些规则生成内容，可以开关，也可以补充说明
@@ -17,6 +17,7 @@
  *   ctx.toast?.(text)       小提示
  */
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
+import { ziFuZongBiao } from './ZiFuZongBiao.js';
 import { huoQuDangQianCunDang } from '../../../../公共/脚本/CunDang.js';
 import {
     huoQuGuiZe,
@@ -50,9 +51,16 @@ export function mountZiFuChuanTiQu(container, ctx = {}) {
             <div class="wdjg-zf-head">
                 <div class="wdjg-zf-title"><i class="fa-solid fa-tags"></i> 字符串提取</div>
                 <label class="wdjg-zf-switch" title="打开后，插件会把下面的字符串规则告诉 API">
-                    <input type="checkbox" data-role="kai" /> 把规则告诉 API（提示词）
+                    <input type="checkbox" data-role="kai" /> 向 API 发送通用规则
                 </label>
             </div>
+
+            <details class="wdjg-zf-library">
+                <summary><i class="fa-solid fa-book-open"></i> 字符串展示库 <span data-role="lib-total"></span></summary>
+                <p class="wdjg-zf-note">此处只展示标记。故事人物用相同标签包住内容，自动建档请在「当前世界 → 提示词」开关。下面的搜索与通用提示词仅使用内置和自定义规则。</p>
+                <input class="wdjg-input" type="search" data-role="lib-filter" placeholder="查找名称、标签或分类" aria-label="筛选字符串" />
+                <div data-role="lib-rows"></div>
+            </details>
 
             <section class="wdjg-zf-sec">
                 <div class="wdjg-zf-sec-head">
@@ -96,6 +104,22 @@ export function mountZiFuChuanTiQu(container, ctx = {}) {
     const formEl = container.querySelector('[data-role="form"]');
     const yulanEl = container.querySelector('[data-role="yulan"]');
     const fuEl = container.querySelector('[data-role="fu"]');
+    const filterEl = container.querySelector('[data-role="lib-filter"]');
+    const rowsEl = container.querySelector('[data-role="lib-rows"]');
+
+    function renderLibrary() {
+        const filter = filterEl.value.trim().toLowerCase();
+        let total = 0;
+        rowsEl.innerHTML = ziFuZongBiao(settings).map(({ 分类, 条目 }) => {
+            const rows = 条目.filter((g) => `${分类} ${g.名称} ${g.开始} ${g.结束}`.toLowerCase().includes(filter));
+            total += rows.length;
+            if (!rows.length) return '';
+            return `<div class="wdjg-zf-lib-section"><b>${esc(分类)} · ${rows.length}</b>${rows.map((g) =>
+                `<div class="wdjg-zf-lib-row"><span>${esc(g.名称)}</span><code>${esc(g.开始)}…${esc(g.结束)}</code></div>`
+            ).join('')}</div>`;
+        }).join('') || '<p class="wdjg-zf-note">没有匹配的标记，请换一个关键词。</p>';
+        container.querySelector('[data-role="lib-total"]').textContent = `· ${total} 条`;
+    }
 
     function toast(t) {
         ctx.toast?.(t);
@@ -182,6 +206,7 @@ export function mountZiFuChuanTiQu(container, ctx = {}) {
     function renderAll() {
         if (destroyed) return;
         renderTop();
+        renderLibrary();
         renderRules();
         renderYulan();
         renderResult();
@@ -238,7 +263,7 @@ export function mountZiFuChuanTiQu(container, ctx = {}) {
             huoQuZiFuSheZhi(settings).tiShiKaiGuan = !!kaiEl.checked;
             applyAndSave();
             renderYulan();
-            toast(kaiEl.checked ? '已开启：规则会告诉 API' : '已关闭：不再告诉 API');
+            toast(kaiEl.checked ? '已开启通用规则提示词' : '已关闭通用规则提示词');
         }
     }
 
@@ -258,6 +283,7 @@ export function mountZiFuChuanTiQu(container, ctx = {}) {
     }
 
     container.addEventListener('click', onClick);
+    filterEl.addEventListener('input', renderLibrary);
     container.addEventListener('change', onChange);
     formEl.addEventListener('submit', onSubmit);
 
@@ -272,6 +298,7 @@ export function mountZiFuChuanTiQu(container, ctx = {}) {
             if (destroyed) return;
             destroyed = true;
             container.removeEventListener('click', onClick);
+            filterEl.removeEventListener('input', renderLibrary);
             container.removeEventListener('change', onChange);
             formEl.removeEventListener('submit', onSubmit);
             container.innerHTML = '';

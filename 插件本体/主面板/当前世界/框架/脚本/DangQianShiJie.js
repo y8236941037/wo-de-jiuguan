@@ -145,6 +145,10 @@ export function mountDangQianShiJie(container, ctx = {}) {
                 loadJiuGuanBooks: ctx.loadJiuGuanBooks,
                 loadYuSheShu: () => saoMiaoYuSheShiJieShu(ctx.getContext),
                 loadZiDingBooks: () => saoMiaoZiDingBooks(),
+                openRenWu: (名称) => {
+                    const c = huoQuDangQianCunDang(ctx.getContext);
+                    if (c) ctx.openJiaoSeShuXing?.({ 类型: 'npc', 名称, 存档: c.jian });
+                },
                 ziDing: {
                     编辑: (条目) => kaiZiDingBianJi(子面板Ctx(), 条目, { onSaved: 刷新世界书, onDeleted: 刷新世界书, onSynced: 刷新世界书 }),
                     新建: () => kaiZiDingBianJi(子面板Ctx(), null, { onSaved: 刷新世界书, onDeleted: 刷新世界书, onSynced: 刷新世界书 }),
