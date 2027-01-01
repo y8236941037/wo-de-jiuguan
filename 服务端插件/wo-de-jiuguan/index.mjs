@@ -402,7 +402,7 @@ export function init(router) {
     // 避免已删除的存档被延迟到达的自动扫描、人物写入或只读初始化重新创建。
     router.use?.((req, res, next) => {
         const key = req.body?.存档 || req.query?.存档;
-        if (key && yiShanChu(key) && !['/savedata/remove', '/savedata/sync'].includes(req.path)) {
+        if (key && !['/savedata/remove', '/savedata/sync'].includes(req.path) && yiShanChu(zhaoKuoZhanMuLu(), key)) {
             return res.status(410).json({ ok: false, cuo: '这份聊天已删除' });
         }
         next();

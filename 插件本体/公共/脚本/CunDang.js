@@ -99,7 +99,9 @@ export function shanChuBiaoShi(data) {
     const group = v.groupId ?? v.group_id;
     const avatar = v.avatar ?? v.avatar_url ?? v.characterAvatar;
     const who = group != null ? 'group:' + group : avatar ? 'char:' + avatar : '';
-    return { ming, jian: v.存档 || (who && ming ? jianMing(ming, who + '|' + ming) : '') };
+    if (v.存档 || !who || !ming) return { ming, jian: v.存档 || '' };
+    const id = who + '|' + ming;
+    return { ming, jian: jianMing(ming, id), beiXuan: jianMing(ming, id + '.jsonl') };
 }
 
 function tongZhi() {

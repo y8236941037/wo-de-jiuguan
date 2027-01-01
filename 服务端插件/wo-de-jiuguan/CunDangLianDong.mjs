@@ -1,5 +1,6 @@
 /** 聊天联动。各模块仍写自己的目录，只有存档键用于关联。删除目标仅由服务端构造。 */
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { CUN_DANG_LU, CunDangCuo, cunDangMuLu, cunDangLie, cunDangZhengLi, xieJson } from './CangKuCunDang.mjs';
 import { jiaoYanCunDang, tuJianLuJing } from './TuJian.mjs';
@@ -14,8 +15,16 @@ const 设置目录 = {
     shiJieJianJie: ['插件本体', '主面板', '当前世界', '世界简介'],
     yuShe: ['插件本体', '主面板', '当前世界', '预设指令'],
 };
-const 已删除 = new Set();
-export function yiShanChu(key) { return 已删除.has(key); }
+
+// 留在数据信息目录里，文件名只含摘要。清理结束后文件为空，重启也能拦住旧请求。
+function 删除标记(root, key) {
+    const id = createHash('sha256').update(String(key).trim()).digest('hex');
+    return path.join(root, ...CUN_DANG_LU, '.删除标记', id);
+}
+
+export function yiShanChu(root, key) {
+    return !!root && fs.existsSync(删除标记(root, key));
+}
 
 function 存档键(value) {
     const key = jiaoYanCunDang(value);
@@ -43,8 +52,12 @@ function 设置文件(root, key) {
 
 function 同步(root, data, 写入) {
     const key = 存档键(data.存档);
-    if (已删除.has(key) && !写入 && data.新建 === true) 已删除.delete(key);
-    if (已删除.has(key)) throw new CunDangCuo(410, '聊天已删除，已取消迟到的写入');
+    const 标记 = 删除标记(root, key);
+    const 历史 = 核对(root, 标记);
+    if (历史) {
+        if (写入 || data.新建 !== true) throw new CunDangCuo(410, '聊天已删除，已取消迟到的写入');
+        if (!历史.isFile() || 历史.size) throw new CunDangCuo(409, '上次清理未完成，请重试删除后再开局');
+    }
     const info = { 存档: key, 名称: String(data.名称 || '').trim() };
     const dir = cunDangMuLu(root, info);
     核对(root, dir.mu);
@@ -60,7 +73,8 @@ function 同步(root, data, 写入) {
             const v = JSON.parse(fs.readFileSync(f, 'utf8'));
             if (v.存档 === key) 设置[字段] = v.内容;
         }
-        return { ...r, 设置 };
+        if (历史) fs.unlinkSync(标记);
+        return { ...r, 设置, 重新开局: !!历史 };
     }
     // 当前世界、人物与图鉴由各自的写接口即时保存。这里绝不用浏览器旧快照覆盖它们。
     if (!fs.existsSync(meta)) cunDangZhengLi(root, info);
@@ -90,6 +104,13 @@ function 清理(root, data) {
         key = matches[0].存档;
     }
     key = 存档键(key);
+    // 各版本的聊天标识可能带 .jsonl。按原始登记的键选取，绝不按别的角色推测。
+    if (data.备选存档 && data.存档) {
+        const 备选 = 存档键(data.备选存档);
+        const 匹配 = new Set(列表.filter(x => x.存档 === key || x.存档 === 备选).map(x => x.存档));
+        if (匹配.size > 1) throw new CunDangCuo(409, '聊天标识存在两种同名记录，已保留数据');
+        if (匹配.has(备选)) key = 备选;
+    }
     const owned = 列表.filter(x => x.存档 === key);
     if (owned.some(x => 名称 && x.名称 && x.名称 !== 名称)) throw new CunDangCuo(409, '存档名称不匹配');
     const tj = tuJianLuJing(root, key);
@@ -117,9 +138,13 @@ function 清理(root, data) {
         取消运行(key);
         throw new CunDangCuo(409, '智能体正在停止，请稍后重试');
     }
-    已删除.add(key);
+    const 标记 = 删除标记(root, key);
+    核对(root, 标记);
+    fs.mkdirSync(path.dirname(标记), { recursive: true });
+    fs.writeFileSync(标记, '清理中');
     清除注入资料(key);
     for (const f of 存在) fs.rmSync(f, { recursive: true, force: true, maxRetries: 2 });
+    fs.truncateSync(标记, 0);
     return { yiShan: 存在.length > 0, 存档: key, 清理项: 存在.length };
 }
 

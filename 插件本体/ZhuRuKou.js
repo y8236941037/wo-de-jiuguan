@@ -45,7 +45,7 @@ import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚�
 import { anZhuangCangKuTongBu, anPaiBaoCun } from './主面板/万界背包/框架/脚本/CangKuTongBu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.25.0';
+const VERSION = '0.25.1';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;

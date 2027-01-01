@@ -133,7 +133,11 @@ export function cunDangMuLu(kuoZhan, xinXi = {}) {
         const owner = name => duJson(path.join(anQuanLu(kuoZhan, name), '数据信息.json'), {})?.存档;
         const short = cunDangWenJianJia({ 名称: key.slice(0, -9) });
         const named = xinXi.名称 ? cunDangWenJianJia({ 名称: String(xinXi.名称).replace(/\s/g, '_') }) : short;
-        const match = [...new Set([byKey, named, short, wen])].find(name => owner(name) === key);
+        let match = [...new Set([byKey, named, short, wen])].find(name => owner(name) === key);
+        // 键只保留前 40 字。旧目录可能用了完整长名，缺名称时按元数据找回。
+        if (!match && key.length >= 49 && !xinXi.名称) {
+            match = cunDangLie(kuoZhan).find(x => x.存档 === key)?.文件夹;
+        }
         // 未署名的旧目录不能当作新聊天的数据。优先沿用同一键已经登记过的目录。
         if (match) wen = match;
         else {
@@ -232,7 +236,17 @@ export function cunDangBaoCun(kuoZhan, xinXi = {}) {
         当前世界: xinXi.当前世界 && typeof xinXi.当前世界 === 'object' ? xinXi.当前世界 : { 玩家背包: [], NPC: [], 属性: {} },
         世界图鉴: xinXi.世界图鉴 && typeof xinXi.世界图鉴 === 'object' ? xinXi.世界图鉴 : { 物品: [], 角色: [], 技能: [] },
     };
-    xieCunDang(cunMu, payload);
+    // 手动快照的浏览器读取可能比投放/修改早。已有的当前世界由实时写入接口管理。
+    const world = path.join(cunMu.mu, '当前世界.json');
+    if (fs.existsSync(world)) {
+        const meta = path.join(cunMu.mu, '数据信息.json');
+        const old = duJson(meta);
+        if (!old || old.存档 !== cunMu.存档) throw new CunDangCuo(409, '存档归属不匹配');
+        if (xinXi.世界图鉴 && typeof xinXi.世界图鉴 === 'object') {
+            xieJson(path.join(cunMu.mu, '世界图鉴.json'), payload.世界图鉴);
+        }
+        xieJson(meta, { ...old, 同步时间: payload.同步时间 });
+    } else xieCunDang(cunMu, payload);
     return { 文件夹: cunMu.文件夹, 存档: cunMu.存档, 同步时间: payload.同步时间 };
 }
 
@@ -355,11 +369,11 @@ export function xieCunDangQianShiJie(kuoZhan, xinXi = {}, 当前世界 = {}) {
     const { 路径, 存在 } = dingWeiDangQianShiJie(kuoZhan, xinXi);
     if (!路径) throw new CunDangCuo(400, '没有存档信息，无法写入当前世界');
     const 净 = zhengLiDangQianShiJie(当前世界);
+    const cunMu = cunDangMuLu(kuoZhan, xinXi);
     xieJson(路径, 净);
     const mu = path.dirname(路径);
     const metaFile = path.join(mu, '数据信息.json');
     const 旧 = duJson(metaFile, {}) || {};
-    const cunMu = cunDangMuLu(kuoZhan, xinXi);
     xieJson(metaFile, {
         存档: 旧.存档 || cunMu.存档,
         文件夹: 旧.文件夹 || cunMu.文件夹,

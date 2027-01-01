@@ -25,8 +25,7 @@ function 表(s, k, 创建 = false) {
     return s[k];
 }
 
-function 清理本机(key) {
-    已删.add(key);
+function 清空缓存(key) {
     clearTimeout(定时.get(key));
     定时.delete(key);
     就绪.delete(key);
@@ -37,6 +36,11 @@ function 清理本机(key) {
         const map = 表(s, k);
         if (map) delete map[key];
     }
+}
+
+function 清理本机(key) {
+    已删.add(key);
+    清空缓存(key);
     if (活动档?.jian === key) 活动档 = null;
     if (zhuangTai.cun === key) zhuangTai = { cun: '', ming: '', xinXi: '', tongBu: false, shiJian: 0, cuo: '' };
     持久化?.();
@@ -103,12 +107,17 @@ export function dangQianZhuangTai() {
 export async function chongXinZhengLi(getContext, 新建 = false) {
     const cun = huoQuDangQianCunDang(getContext || getCtxFn);
     if (!cun) return { ok: false, cuo: CUN_DANG_TISHI };
-    if (新建) 已删.delete(cun.jian);
-    if (已删.has(cun.jian)) return { ok: false, cuo: '聊天已删除' };
+    if (!新建 && 已删.has(cun.jian)) return { ok: false, cuo: '聊天已删除' };
     const xinXi = shuJuXinXiMing(cun);
     const seq = ++同步序号;
     try {
         const r = await qingQiuChaJian('/savedata/sync', { 存档: cun.jian, 名称: cun.ming, 新建 }, 'POST');
+        if (新建 && r.ok) 已删.delete(cun.jian);
+        // 即使已切档，也不能把同名旧局缓存写回刚重建的存档。
+        if (r.重新开局) {
+            清空缓存(cun.jian);
+            持久化?.();
+        }
         if (已删.has(cun.jian) || seq !== 同步序号 || huoQuDangQianCunDang(getContext || getCtxFn)?.jian !== cun.jian) return { ok: false, cuo: '存档已切换' };
         const s = 取设置?.();
         let restored = false;
@@ -118,8 +127,8 @@ export async function chongXinZhengLi(getContext, 新建 = false) {
             restored = true;
         }
         就绪.add(cun.jian);
-        if (restored) {
-            持久化?.();
+        if (restored) 持久化?.();
+        if (restored || r.重新开局) {
             globalThis.window?.dispatchEvent?.(new Event('wdjg-save-restored'));
         }
         tongBuTouFang(cun.jian, r.当前世界?.NPC);
@@ -147,18 +156,14 @@ export async function baoCunDangQian(getContext, payload = {}) {
 
 /** 只响应整份聊天删除。携带身份时按键删除，只有名称时由服务端核对唯一归属。 */
 export async function shanChuCunDang(data) {
-    const { ming, jian } = shanChuBiaoShi(data);
+    const { ming, jian, beiXuan } = shanChuBiaoShi(data);
     if (!ming && !jian) return { ok: false, cuo: '没有聊天标识' };
-    const match = jian || (活动档?.ming === ming ? 活动档.jian : '');
-    // 事件只带名称时不推断角色，避免误删刚切换到的同名聊天。
-    if (match) {
-        clearTimeout(定时.get(match));
-        定时.delete(match);
-        await 队列.get(match);
-    }
+    // 仅有文件名时也要等同名存档登记完成，不能在切档过程中把已有的一份当成唯一匹配。
+    const 等待 = jian ? [jian, beiXuan].filter(Boolean) : [...队列.keys()];
+    await Promise.all(等待.map(key => 队列.get(key)));
     for (let i = 0; i < 4; i++) {
         try {
-            const r = await qingQiuChaJian('/savedata/remove', { 名称: ming, 存档: jian });
+            const r = await qingQiuChaJian('/savedata/remove', { 名称: ming, 存档: jian, 备选存档: beiXuan });
             if (r.存档) 清理本机(r.存档);
             return r;
         } catch (e) {
@@ -181,7 +186,7 @@ export function anZhuangCangKuTongBu(getContext, getSettings, persist) {
         if (旧 && 旧.jian !== 活动档?.jian) tongBuBaoCun(旧);
         if (!活动档) return;
         const cun = 活动档;
-        串行(cun.jian, async () => {
+        return 串行(cun.jian, async () => {
             if (当前()?.jian !== cun.jian) return;
             const r = await chongXinZhengLi(getContext, 新建);
             if (!r.ok && 当前()?.jian === cun.jian && !已删.has(cun.jian)) 失败(r.cuo);

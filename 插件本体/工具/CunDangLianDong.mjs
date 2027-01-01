@@ -1,6 +1,7 @@
 /** 模拟酒馆事件并调用实际服务端处理器。只在临时目录构造或删除测试存档。 */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { chuLiLianDong, yiShanChu } from '../../服务端插件/wo-de-jiuguan/CunDangLianDong.mjs';
@@ -8,7 +9,7 @@ import { chuLiZiDingShiJieShu } from '../../服务端插件/wo-de-jiuguan/ZiDing
 import { chuLiTuJian } from '../../服务端插件/wo-de-jiuguan/TuJian.mjs';
 import { chuLiRenWu } from '../../服务端插件/wo-de-jiuguan/RenWu.mjs';
 import { cangKuXiQu, cangKuLuJing } from '../../服务端插件/wo-de-jiuguan/WanJieCangKu.mjs';
-import { cunDangLie } from '../../服务端插件/wo-de-jiuguan/CangKuCunDang.mjs';
+import { cunDangLie, cunDangBaoCun, xieCunDangQianShiJie } from '../../服务端插件/wo-de-jiuguan/CangKuCunDang.mjs';
 import { anZhuangCunDang, huoQuDangQianCunDang } from '../公共/脚本/CunDang.js';
 import { anZhuangCangKuTongBu, tongBuBaoCun } from '../主面板/万界背包/框架/脚本/CangKuTongBu.js';
 import { 存注入资料, 读注入资料 } from '../../服务端插件/wo-de-jiuguan/ZhiNengTi-Shuang.mjs';
@@ -17,6 +18,9 @@ import { shuaXinZiDingZhuRu } from '../公共/字符串规则/脚本/ZiDingZhuRu
 import { init } from '../../服务端插件/wo-de-jiuguan/index.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wdjg-chat-'));
+// 中间件也必须指向临时目录。子进程复用此目录，独立加载服务端模块。
+fs.mkdirSync(path.join(root, '插件本体/主面板/设置面板/API设置面板'), { recursive: true });
+process.env.WDJG_KUO_ZHAN_MU_LU = root;
 const handlers = new Map();
 const ctx = {
     characters: [{ avatar: 'a.png' }, { avatar: 'b.png' }], characterId: 0, chatId: '同名开局',
@@ -131,11 +135,13 @@ try {
     ctx.characterId = 1;
     await emit('switch');
     await emit('save');
+    settings.jiaoSeShuXing[b] = { 灵力: 88 };
+    await emit('save');
     const aux = k => ['万界背包/意见本/'+k+'.json', '智能体/储存的会话/故事-'+k+'.json',
         '智能体/储存的会话/总控-'+k+'.json', '智能体/储存的任务/'+k+'/当前任务.json'];
     for (const k of [a,b]) for (const p of aux(k)) put('插件本体/主面板/'+p, '{}');
     await emit('remove', { chatId: ctx.chatId, avatar: 'a.png' });
-    assert(yiShanChu(a));
+    assert(yiShanChu(root, a));
     assert.equal(读注入资料(a).世界书.length, 0);
     assert(!files().some(f => f.includes(a)));
     assert(!files().some(f => f.endsWith('/人物.json')));
@@ -148,19 +154,75 @@ try {
     let blocked;
     guard({ path:'/tujian/save', body:{存档:a} }, {status(v){blocked=v;return this;},json(){}},()=>assert.fail('迟到的请求不应执行'));
     assert.equal(blocked, 410);
+    // 真正启动新的 Node 进程，排除模块缓存。重启后仍能恢复另一个同名聊天。
+    const url = new URL('../../服务端插件/wo-de-jiuguan/', import.meta.url).href;
+    execFileSync(process.execPath, ['--input-type=module', '-e', `
+        import assert from 'node:assert/strict';
+        import { init } from '${url}index.mjs';
+        import { chuLiLianDong as act } from '${url}CunDangLianDong.mjs';
+        const [a, b] = process.argv.slice(1);
+        const root = process.env.WDJG_KUO_ZHAN_MU_LU;
+        let guard;
+        init({ get(){}, post(){}, use(f){ guard = f; } });
+        for (const path of ['/savedata/save', '/tujian/save', '/ziDing/history']) {
+            let status;
+            guard({ path, body: { 存档: a } }, {status(v){status=v;return this;},json(){}}, () => assert.fail(path));
+            assert.equal(status, 410);
+        }
+        for (const op of ['checkpoint','sync']) assert.equal(act(root, op, {存档:a}).zhuangTai, 410);
+        const survivor = act(root,'sync',{存档:b,名称:'同名开局'}).ti;
+        assert.equal(survivor.有存档, true);
+        assert.deepEqual(survivor.设置.jiaoSeShuXing, { 灵力: 88 });
+    `, a, b]);
+    assert.equal(cunDangLie(root).length, 1);
+    assert.deepEqual(ware(), original);
     ctx.groupId = 'g1'; ctx.chatId = '群聊 B';
     await emit('switch');
     await emit('group_chat_saved');
     const g = key();
     await emit('group_chat_deleted', '群聊 B.jsonl');
-    assert(yiShanChu(g));
-    assert.equal(chuLiLianDong(root, 'sync', { 存档: g, 名称: '群聊 B', 新建: true }).ti.新建, true);
-    assert.equal(chuLiLianDong(root, 'remove', { 存档: g }).zhuangTai, 200);
+    assert(yiShanChu(root, g));
+    // 同一个聊天名重新开局时不复用浏览器里的旧值。
+    settings.jiaoSeShuXing[g] = { 灵力: 999 };
+    settings.ziDing.yuShe[g] = '旧指令';
+    await emit('group_chat_created');
+    await emit('group_chat_saved');
+    assert.equal(yiShanChu(root, g), false);
+    assert.equal(settings.jiaoSeShuXing[g], undefined);
+    assert.equal(settings.ziDing.yuShe[g], undefined);
+    const 新档 = chuLiLianDong(root, 'sync', { 存档: g, 名称: '群聊 B' }).ti;
+    assert.deepEqual(新档.设置, {});
+    assert.deepEqual(新档.当前世界, { 玩家背包: [], NPC: [], 属性: {} });
+    await emit('group_chat_deleted', '群聊 B.jsonl');
+    delete ctx.groupId;
+    ctx.characterId = 0;
+    ctx.chatId = '带后缀.jsonl';
+    await emit('switch');
+    await emit('save');
+    const ext = key();
+    await emit('remove', { file_name: ctx.chatId, avatar: 'a.png' });
+    assert(yiShanChu(root, ext));
+    assert(!cunDangLie(root).some(x => x.存档 === ext));
+    const 长名 = '同一前缀'.repeat(12) + '结尾';
+    const 长档 = { 存档: huoQuDangQianCunDang({...ctx, chatId: 长名}).jian, 名称: 长名 };
+    const 开局 = chuLiLianDong(root, 'sync', 长档).ti;
+    xieCunDangQianShiJie(root, 长档, { 玩家背包: [{ 名称:'新玉佩', 数量:1 }] });
+    cunDangBaoCun(root, { ...长档, 当前世界: { 玩家背包: [] }, 世界图鉴: { 物品: [] } });
+    const 重读 = chuLiLianDong(root, 'sync', {存档: 长档.存档}).ti;
+    assert.equal(重读.文件夹, 开局.文件夹);
+    assert.equal(重读.当前世界.玩家背包[0].名称, '新玉佩');
+    assert.equal(cunDangLie(root).length, 2);
+    assert.equal(chuLiLianDong(root, 'remove', { 名称: 长名 + '.jsonl' }).ti.存档, 长档.存档);
     assert.equal(cunDangLie(root).length, 1);
     assert.equal(chuLiLianDong(root, 'remove', { 存档:'../万界仓库' }).zhuangTai, 400);
+    const 标记 = path.join(root,'插件本体/主面板/万界背包/数据信息/.删除标记');
+    for (const f of fs.readdirSync(标记)) {
+        assert.match(f, /^[a-f0-9]{64}$/);
+        assert.equal(fs.statSync(path.join(标记, f)).size, 0);
+    }
     assert.deepEqual(ware(), original);
     assert.deepEqual(errors, []);
-    console.log('保存事件、切档补存、同名隔离、开局归档、群聊、联动删除及万界仓库逐文件对比通过');
+    console.log('保存、切档、同名隔离、长名与后缀、手动快照、群聊重开、联动删除、进程重启及万界仓库逐文件对比通过');
 } finally {
     fs.rmSync(root, { recursive:true, force:true });
 }
