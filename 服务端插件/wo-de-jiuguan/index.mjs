@@ -64,6 +64,7 @@ import { chuLiShuangZhiNengTi } from './ZhiNengTi-Shuang.mjs';
 import { zhuCeGongJu, quGongJu, zhiXingDaiLi, dengDaiGongZuo, jiaoHuiJieGuo } from './ZhiNengTi-Qiao.mjs';
 import { chuLiYiJian } from './YiJianBen.mjs';
 import { chuLiWanJieCangKu } from './WanJieCangKu.mjs';
+import { chuLiLianDong, yiShanChu } from './CunDangLianDong.mjs';
 import { chuLiCangKuCunDang } from './CangKuCunDang.mjs';
 import { chuLiZiDingShiJieShu } from './ZiDingShiJieShu.mjs';
 import { chuLiRenWu } from './RenWu.mjs';
@@ -398,6 +399,14 @@ const QI_DONG_BAN_BEN = (() => {
  * @param {import('express').Router} router
  */
 export function init(router) {
+    // 避免已删除的存档被延迟到达的自动扫描、人物写入或只读初始化重新创建。
+    router.use?.((req, res, next) => {
+        const key = req.body?.存档 || req.query?.存档;
+        if (key && yiShanChu(key) && !['/savedata/remove', '/savedata/sync'].includes(req.path)) {
+            return res.status(410).json({ ok: false, cuo: '这份聊天已删除' });
+        }
+        next();
+    });
     const jie = (fn) => (req, res) => {
         try {
             const r = fn(req || {});
@@ -601,9 +610,10 @@ export function init(router) {
         );
     router.get('/savedata/state', cunDang('GET', '/state'));
     router.get('/savedata/list', cunDang('GET', '/list'));
-    router.post('/savedata/sync', cunDang('POST', '/sync'));
+    for (const action of ['sync', 'checkpoint', 'remove']) {
+        router.post('/savedata/' + action, jie(req => chuLiLianDong(zhaoKuoZhanMuLu(), action, req.body)));
+    }
     router.post('/savedata/save', cunDang('POST', '/save'));
-    router.post('/savedata/remove', cunDang('POST', '/remove'));
 
     // 每个故事人物有独立目录，不混入旧版全局人物条目。
     router.get('/renwu/list', jie((req) => chuLiRenWu(zhaoKuoZhanMuLu(), req.query, false)));
@@ -615,7 +625,7 @@ export function init(router) {
     router.post('/tiShiYuShe/delete', jie((req) => chuLiTiShiYuShe(zhaoKuoZhanMuLu(), req.body, 'delete')));
 
     /* 自定义世界书（ZiDingShiJieShu.mjs）：插件随时可读的 NPC / 物品 / 其他资料，
-     * 物品条目和「万界仓库」规则文件夹双向同步；开局状态会话（/history）与写入（/apply）也在这一组路由里 */
+     * 按当前存档筛选；开局状态会话（/history）与写入（/apply）也在这一组路由里 */
     const ziDing = (fangFa, lu) =>
         jie((req) =>
             chuLiZiDingShiJieShu({

@@ -227,12 +227,12 @@ export function mountWorldBook(container, ctx = {}) {
     }
 
     /** 根据缓存的数据绘制当前标签页（勾选变化时只重绘，不重新扫描） */
-    /** 自定义世界书签页顶部（v0.20.0）：新建条目 / 与规则文件夹同步 */
+    /** 自定义世界书签页顶部（v0.20.0）：新建条目 / 刷新本局索引 */
     function ziDingBarHtml(有预设) {
         if (!ctx.ziDing) return '';
         return `<div class="wdjg-sjs-zdbar">
             <button type="button" class="wdjg-sjs-btn primary" data-zid="new"><i class="fa-solid fa-plus"></i> 新建条目</button>
-            <button type="button" class="wdjg-sjs-btn" data-zid="sync" title="外部改了万界仓库规则文件夹 → 写回这里的物品条目"><i class="fa-solid fa-arrows-rotate"></i> 与规则文件夹同步</button>
+            <button type="button" class="wdjg-sjs-btn" data-zid="sync" title="重新加载本局的自定义世界书"><i class="fa-solid fa-arrows-rotate"></i> 刷新本局索引</button>
             <span class="wdjg-sjs-scan-info">人物随故事回复自动建条目与独立文件夹；被剧情提到时才把资料和性格注入 AI。物品 / 其他条目仍按名称命中注入。</span>
         </div>`;
     }

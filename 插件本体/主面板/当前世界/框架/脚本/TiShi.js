@@ -9,7 +9,7 @@
  *      玩家信息 + 输出格式要求」拼成提示词交给 AI，让它回一段 <开局状态>…</开局状态>
  *      （<玩家> / <人物> / <物品> 三个块）
  *   4. 点「写入开局状态」→ 服务端 /ziDing/apply：玩家 → 自定义世界书「人物」条目 + 当前世界.json（玩家属性 / 玩家简介）；
- *      人物 → 自定义世界书「人物」条目（NPC）；物品 → 自定义世界书「物品」条目 + 万界仓库规则文件夹，同时归到 玩家背包 / NPC 名下
+ *      人物 → 自定义世界书「人物」条目（NPC）；物品 → 本局自定义世界书和图鉴，同时归到 玩家背包 / NPC 名下
  *
  * 样式：../外观/TiShi.css（前缀 wdjg-dqsj-ts-）
  * 导出：mountTiShi(view, ctx) → { reload, destroy }
@@ -20,6 +20,7 @@
  *   ctx.loadJiuGuanBooks?()                  酒馆当前在用的世界书（也可直接读 getContext().chat / 角色卡）
  *   ctx.onSynced?.(结果)                     写入成功后的回调（当前世界面板用来刷新世界书等子面板）
  */
+import { tongBuTouFang } from '../../../../公共/字符串规则/脚本/RenWu.js';
 import { loadCss, xieZaiCss } from '../../../../公共/脚本/YangShiJiaZai.js';
 import { renWuKaiQi, sheRenWuKaiQi } from '../../../../公共/字符串规则/脚本/RenWu.js';
 import { REN_WU_TI_SHI, REN_WU_ZI_DUAN, XING_GE_KU, XIN_QING_KU } from '../../../../公共/字符串规则/脚本/RenWuGuiZe.js';
@@ -120,7 +121,7 @@ async function huoQuShiJieXinXi(ctx) {
     // 当前存档的 当前世界.json（玩家背包 / NPC）
     if (cun) {
         try {
-            const r = await qingQiuChaJian(`/savedata/state?存档=${encodeURIComponent(cun.jian)}`, undefined, 'GET');
+            const r = await qingQiuChaJian(`/tujian/world?存档=${encodeURIComponent(cun.jian)}&名称=${encodeURIComponent(cun.ming)}`, undefined, 'GET');
             const 世界 = r.当前世界 || r.dangQianShiJie || r.世界 || null;
             if (世界) {
                 const 背 = (世界.玩家背包 || []).slice(0, 30).map((x) => (typeof x === 'string' ? x : x?.名称)).filter(Boolean);
@@ -159,7 +160,7 @@ async function huoQuShiJieXinXi(ctx) {
 
 const KAI_JU_XIE_YI = [
     '你是这一局游戏的「开局状态整理助手」。你的任务：根据下面给出的当前世界信息、玩家信息和预设指令，',
-    '把这一局开局时的 玩家 / 关键人物 / 物品 整理成一份开局状态，供插件写入存档、自定义世界书和万界仓库。',
+    '把这一局开局时的 玩家 / 关键人物 / 物品 整理成一份开局状态，供插件写入本局存档、自定义世界书和图鉴。',
     '',
     '请严格按以下格式回复（用 <开局状态> 包起来；没有的块可以省略；每个字段一行「字段名：值」）：',
     '<开局状态>',
@@ -250,7 +251,7 @@ async function cunHuiHua(ctx, cun, 消息) {
     try {
         await qingQiuChaJian('/ziDing/history', { ...存档参数(cun), 消息 }, 'POST');
     } catch {
-        /* 存会话失败不打断对话（会提示） */
+        ctx.toast?.('本局开局对话保存失败，请检查酒馆服务端');
     }
 }
 
@@ -410,7 +411,7 @@ export function mountTiShi(view, ctx = {}) {
                     </span>
                 </div>
                 <div class="wdjg-dqsj-ts-note">点「发送」时会把 预设指令 + 当前世界信息 + 玩家信息 一起发给 AI，让它回一段 &lt;开局状态&gt;。拿到回复后点「写入开局状态」：
-                    玩家 → 当前世界.json 的玩家属性/简介 + 自定义世界书「人物」条目；人物 → 自定义世界书「人物」条目（NPC）；物品 → 自定义世界书「物品」条目 + 万界仓库规则文件夹，并归到 玩家背包 / NPC 名下。</div>
+                    玩家 → 当前世界.json 的玩家属性/简介 + 自定义世界书「人物」条目；人物 → 自定义世界书「人物」条目（NPC）；物品 → 本局自定义世界书和图鉴，并归到 玩家背包 / NPC 名下。</div>
                 <div class="wdjg-dqsj-ts-chat" data-role="chat"></div>
                 <div class="wdjg-dqsj-ts-input">
                     <textarea class="wdjg-input" data-role="say" rows="2" placeholder="对 AI 说：比如「按预设指令来，玩家叫林墨，开局带一把柳叶刀」"></textarea>
@@ -556,7 +557,17 @@ export function mountTiShi(view, ctx = {}) {
     async function reload() {
         const 本次 = ++加载序号;
         renderRenWu();
-        cun = huoQuDangQianCunDang(ctx.getContext);
+        const next = huoQuDangQianCunDang(ctx.getContext);
+        if (cun?.jian !== next?.jian) {
+            控制器?.abort();
+            消息们 = [];
+            已初始化 = false;
+            上次玩家 = null;
+            sayEl.value = '';
+            yuSheEl.value = '';
+            chatEl.textContent = '';
+        }
+        cun = next;
         提示词文本 = String(ziDingSheZhi(ctx).yuShe?.[cun?.jian || ''] || '');
         开局已加载 = false;
         加载中 = false;
@@ -619,6 +630,7 @@ export function mountTiShi(view, ctx = {}) {
                 return null;
             }
         })());
+        const 发起档 = cun.jian;
         const 现在 = Date.now();
         const 我条 = { 角色: '我', 内容: 玩家说 || '（按预设指令开始）', 时间: 现在 };
         const 正在条 = { 角色: '助手', 内容: '正在生成…', 时间: Date.now(), 生成: true };
@@ -626,6 +638,7 @@ export function mountTiShi(view, ctx = {}) {
         renderChat();
         try {
             const 世界 = await huoQuShiJieXinXi(ctx);
+            if (destroyed || 发起档 !== cun?.jian) return;
             const 历史 = 消息们.filter((m) => m !== 正在条 && m !== 我条);
             const 提示词 = daJianTiShi({ 预设指令, 世界信息: 世界.文本, 玩家, 历史, 玩家说 });
             const r = await faSongDuiHua(ctx, {
@@ -634,14 +647,14 @@ export function mountTiShi(view, ctx = {}) {
                 提示词,
                 signal: 控制器.signal,
             });
-            if (destroyed) return;
+            if (destroyed || 发起档 !== cun?.jian) return;
             正在条.内容 = r.内容;
             正在条.时间 = Date.now();
             delete 正在条.生成;
             正在条.生成 = true;
-            await cunHuiHua(ctx, cun, 消息们.filter((m) => !m.生成 && !m.失败));
+            await cunHuiHua(ctx, cun, 消息们.filter(m => !m.失败 && m.内容 !== '正在生成…'));
         } catch (err) {
-            if (destroyed) return;
+            if (destroyed || 发起档 !== cun?.jian) return;
             const 停 = 控制器?.signal?.aborted;
             正在条.内容 = 停 ? '（已停止）' : '发送失败：' + String(err?.message || err);
             正在条.失败 = true;
@@ -661,6 +674,7 @@ export function mountTiShi(view, ctx = {}) {
     }
 
     async function 写入(i) {
+        const 写入档 = cun?.jian;
         const m = 消息们[i];
         if (!m || m.角色 === '我' || 忙碌) return;
         if (!cun) return toast?.('先打开一个聊天存档');
@@ -677,20 +691,19 @@ export function mountTiShi(view, ctx = {}) {
                 },
                 'POST'
             );
-            if (destroyed) return;
+            if (destroyed || 写入档 !== cun?.jian) return;
+            if (r.当前世界) tongBuTouFang(写入档, r.当前世界.NPC);
             const 已写 = Array.isArray(r.已写) ? r.已写 : [];
             const 物 = 已写.filter((x) => x.类别 === '物品').length;
             const 人 = 已写.filter((x) => x.类别 === '人物').length;
-            const 仓错 = (r.仓库 || []).filter((x) => x.错误);
-            toast?.(`开局状态已写入：人物 ${人} 条、物品 ${物} 件${r.玩家?.名称 ? '、玩家 ' + r.玩家.名称 : ''}${仓错.length ? `（${仓错.length} 件仓库写入失败）` : ''}`);
-            if (仓错.length) xianShiCuo('仓库写入失败：' + 仓错.map((x) => `${x.名称}：${x.错误}`).join('；'));
+            toast?.(`开局状态已写入本局：人物 ${人} 条、物品 ${物} 件${r.玩家?.名称 ? '、玩家 ' + r.玩家.名称 : ''}`);
             上次玩家 = r.玩家 || 上次玩家;
             已初始化 = true;
             renderKaiJuHint();
             // 标记这条回复已写入
             m.已写入 = { 时间: Date.now(), 已写 };
             try {
-                await cunHuiHua(ctx, cun, 消息们.filter((x) => !x.生成 && !x.失败));
+                await cunHuiHua(ctx, cun, 消息们.filter(x => !x.失败 && x.内容 !== '正在生成…'));
             } catch {
                 /* 忽略 */
             }

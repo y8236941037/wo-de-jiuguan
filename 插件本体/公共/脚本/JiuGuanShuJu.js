@@ -11,6 +11,7 @@
  *   saoMiaoJiuGuanShiJieShu()         扫描当前正在使用的世界书（含条目内容）
  *   duQuJiuGuanYuSe(getContext)       读取当前聊天补全预设里的提示词内容 → [{ name, content }]
  */
+import { huoQuDangQianCunDang } from './CunDang.js';
 import { faSong } from './KaiFaRiZhi.js';
 
 /* 酒馆 public/ 根目录：本文件在 <酒馆>/public/scripts/extensions/third-party/wo-de-jiuguan/插件本体/公共/脚本/，往上 7 层才到 public/
@@ -71,6 +72,20 @@ export async function qingQiuJiuGuan(luJing, shuJu, fangFa = 'POST') {
 /** 请求本扩展的服务端插件（/api/plugins/wo-de-jiuguan/…）。
  *  失败时优先显示服务端返回的中文原因（{ ok:false, cuo }），没装服务端插件时给出安装提示 */
 export async function qingQiuChaJian(luJing, shuJu, fangFa = 'POST', xuanXiang) {
+    // 自定义世界书只访问目标聊天。异步操作传入的原存档键不能在切档后替换。
+    if (luJing.startsWith('/ziDing/')) {
+        const key = huoQuDangQianCunDang()?.jian;
+        if (fangFa === 'GET') {
+            const [base, query] = luJing.split('?');
+            const q = new URLSearchParams(query);
+            if (!q.get('存档') && key) q.set('存档', key);
+            if (!q.get('存档')) throw new Error('请先打开聊天存档');
+            luJing = base + '?' + q;
+        } else {
+            if (!shuJu?.存档 && !key) throw new Error('请先打开聊天存档');
+            shuJu = { ...shuJu, 存档: shuJu?.存档 || key };
+        }
+    }
     const tou = { Accept: 'application/json' };
     if (fangFa !== 'GET') Object.assign(tou, await jiuGuanTou(), { 'Content-Type': 'application/json' });
     let res;

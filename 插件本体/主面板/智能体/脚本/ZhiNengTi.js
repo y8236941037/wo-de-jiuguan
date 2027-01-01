@@ -165,12 +165,14 @@ export function mountZhiNengTi(container, ctx = {}) {
          *  两个扫描都很轻（读内存 / 读几本世界书），但世界书扫描是异步接口，并发调用时只扫描一次、大家共用 */
         async 拉注入信息() {
             if (共享._拉注入中) return 共享._拉注入中;
+            const 发起档 = curKey();
             共享._拉注入中 = (async () => {
                 try {
                     const [预设, 书] = await Promise.all([
                         duQuJiuGuanYuSe(ctx.getContext).catch(() => []),
                         saoMiaoJiuGuanShiJieShu().catch(() => []),
                     ]);
+                    if (destroyed || curKey() !== 发起档) return null;
                     共享.注入信息 = {
                         酒馆预设: Array.isArray(预设) ? 预设 : [],
                         世界书: Array.isArray(书) ? 书 : [],
@@ -179,7 +181,7 @@ export function mountZhiNengTi(container, ctx = {}) {
                 } catch {
                     /* 读不到就保留旧数据 */
                 } finally {
-                    共享._拉注入中 = null;
+                    if (curKey() === 发起档) 共享._拉注入中 = null;
                 }
                 return 共享.注入信息;
             })();
@@ -214,7 +216,9 @@ export function mountZhiNengTi(container, ctx = {}) {
         async 请求(lu, ti, fa = 'POST', 选) {
             let 体 = ti;
             if (体 && typeof 体 === 'object' && /^\/agent2\/(story|chat|run|continue)$/.test(lu)) {
+                const 档 = curKey();
                 体 = { ...体, 注入资料: await 共享.注入资料() };
+                if (destroyed || curKey() !== 档 || (体.存档 && 体.存档 !== 档)) throw new Error('聊天已切换，已取消旧请求');
             }
             return qingQiuChaJian(lu, 体, fa, 选);
         },
@@ -310,6 +314,12 @@ export function mountZhiNengTi(container, ctx = {}) {
     return {
         reload() {
             if (destroyed) return;
+            if (viewKey !== curKey()) {
+                共享.注入信息 = { 酒馆预设: [], 世界书: [], 更新时间: 0 };
+                共享._拉注入中 = null;
+                共享.状态 = null;
+                qiao.清空();
+            }
             viewKey = curKey();
             Promise.all([拉方案(), 共享.拉注入信息()])
                 .then(() => {

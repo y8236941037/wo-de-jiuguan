@@ -55,6 +55,22 @@ let chongPao = null; // 正在识别时又来了新的触发：结束后再跑�
 const yiWanZheng = new Set();
 /** 存档 → (种类\n名称 → 指纹)：已成功保存过的记录，内容没变就不再发 */
 const yiFaSong = new Map();
+const 待补存 = new Map();
+export async function buCunTuJian(key) {
+    const chat = 待补存.get(key);
+    if (!chat || !kaiQiZiDong()) return;
+    await baoCunJiLu(key, shiBieWenBen(chatSources(chat)));
+    if (待补存.get(key) === chat) 待补存.delete(key);
+}
+export function qingLiTuJianHuanCun(key) {
+    待补存.delete(key);
+    yiWanZheng.delete(key);
+    yiFaSong.delete(key);
+    if (huoQuDangQianCunDang(getCtxFn)?.jian === key) {
+        clearTimeout(dingShiQi);
+        daiBanMoShi = chongPao = null;
+    }
+}
 const dingYue = new Set();
 
 let zhuangTai = { cunDang: '', zhengZai: false, zuiHou: 0, cuo: '', xinZeng: 0, gengXin: 0 };
@@ -108,12 +124,19 @@ export function anZhuangTuJian(getContext, getSettings) {
     if (!es || typeof es.on !== 'function') return false;
     anZhuang = true;
 
-    const et = c.eventTypes || {};
+    const et = c.event_types || c.eventTypes || {};
     const ming = (k) => et[k] || SHI_JIAN_ZI[k];
 
     es.on(ming('CHAT_CHANGED'), () => anPai('open', QIE_HUAN_YAN_CHI));
     for (const k of LIAO_TIAN_SHI_JIAN) {
-        es.on(ming(k), () => anPai('chat', LIAO_TIAN_YAN_CHI));
+        es.on(ming(k), () => {
+            const key = huoQuDangQianCunDang(getCtxFn)?.jian;
+            if (key && kaiQiZiDong()) {
+                // 仅保留最近一次变动时的消息引用，切档或主动保存时补做尚未执行的识别。
+                待补存.set(key, (ctxSafe().chat || []).slice());
+            }
+            anPai('chat', LIAO_TIAN_YAN_CHI);
+        });
     }
     // 插件加载时：如果已经打开了存档，也做一次开局扫描
     if (huoQuDangQianCunDang(getContext)) anPai('open', QIE_HUAN_YAN_CHI);
@@ -133,11 +156,13 @@ function anPai(mode, yanChi) {
     if (!kaiQiZiDong()) return;
     if (mode === 'open' && !kaiJuSaoMiao()) return;
     daiBanMoShi = daiBanMoShi === 'full' || mode === 'full' ? 'full' : daiBanMoShi === 'open' || mode === 'open' ? 'open' : 'chat';
+    const 目标档 = huoQuDangQianCunDang(getCtxFn)?.jian;
     if (dingShiQi) clearTimeout(dingShiQi);
     dingShiQi = setTimeout(() => {
         dingShiQi = null;
         const m = daiBanMoShi || 'chat';
         daiBanMoShi = null;
+        if (!目标档 || huoQuDangQianCunDang(getCtxFn)?.jian !== 目标档) return;
         zhiXing({ mode: m }).catch(() => {});
     }, yanChi);
 }
@@ -171,6 +196,7 @@ async function zhiXing({ mode, shouDong = false }) {
         // 切换到新存档、或手动扫描、或这份存档还没完整识别过 → 完整识别
         const wanZheng = mode === 'full' || shouDong || !yiWanZheng.has(cun.jian);
         const c = ctxSafe();
+        const pending = 待补存.get(cun.jian);
         const sources = chatSources(c.chat);
 
         if (wanZheng) {
@@ -188,8 +214,10 @@ async function zhiXing({ mode, shouDong = false }) {
             }
         }
 
+        if (huoQuDangQianCunDang(getCtxFn)?.jian !== cun.jian) return { ok: false, cuo: '聊天已切换' };
         const records = shiBieWenBen(sources);
         const { xinZeng, gengXin } = await baoCunJiLu(cun.jian, records);
+        if (pending === 待补存.get(cun.jian)) 待补存.delete(cun.jian);
         if (wanZheng) yiWanZheng.add(cun.jian);
         jieGuo = { ok: true, xinZeng, gengXin };
         zhuangTai = { ...zhuangTai, zuiHou: Date.now(), xinZeng, gengXin, cuo: '' };

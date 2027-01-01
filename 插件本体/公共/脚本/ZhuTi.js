@@ -914,6 +914,7 @@ export function qiDongZhuTi(options = {}) {
 
         document.removeEventListener('keydown', onKeydown);
         quXiaoCunDang();
+        window.removeEventListener('wdjg-save-restored', shuaXinCunDang);
 
         // 先销毁登记过的子面板（方案库 / 语言API设置 / 它们自己的监听和样式）
         zhiXingQingLi();
@@ -972,7 +973,7 @@ export function qiDongZhuTi(options = {}) {
     }
 
     // 切换聊天（存档）时，已经打开的子面板跟着换成这份存档的数据
-    const quXiaoCunDang = dingYueCunDang(() => {
+    function shuaXinCunDang() {
         if (destroyed) return;
         dangQianShiJie?.reload?.();
         wanJiePanel?.reload?.();
@@ -980,7 +981,9 @@ export function qiDongZhuTi(options = {}) {
         itemPanel?.reload?.();
         zhiNengTiPanel?.reload?.();
         jiaoSeShuXingPanel?.reload?.();
-    });
+    }
+    const quXiaoCunDang = dingYueCunDang(shuaXinCunDang);
+    window.addEventListener('wdjg-save-restored', shuaXinCunDang);
 
     build();
     kaiQi();

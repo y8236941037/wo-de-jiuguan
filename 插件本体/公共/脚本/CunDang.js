@@ -67,11 +67,11 @@ function jianMing(ming, id) {
  */
 export function huoQuDangQianCunDang(getContext) {
     const c = ctxOf(getContext);
-    const chatId = c.chatId;
+    const chatId = c.chatId ?? c.getCurrentChatId?.();
     if (!chatId) return null;
 
     let who = '';
-    if (c.groupId) {
+    if (c.groupId != null && c.groupId !== '') {
         who = 'group:' + String(c.groupId);
     } else {
         const avatar = c.characters?.[c.characterId]?.avatar;
@@ -86,8 +86,20 @@ export function huoQuDangQianCunDang(getContext) {
         ming,
         jian: jianMing(ming, id),
         角色: String(c.name2 || ''),
-        群聊: !!c.groupId,
+        群聊: who.startsWith('group:'),
     };
+}
+
+/** 有明确角色或群组标识时，删除非当前聊天也能算出同一存档键。 */
+export function shanChuBiaoShi(data) {
+    const v = typeof data === 'object' && data ? data : {};
+    const raw = typeof data === 'string' || typeof data === 'number' ? data :
+        (v.chatId ?? v.chat_id ?? v.file_name ?? v.fileName ?? v.chatName ?? v.名称 ?? v.name ?? '');
+    const ming = cunDangMing(raw);
+    const group = v.groupId ?? v.group_id;
+    const avatar = v.avatar ?? v.avatar_url ?? v.characterAvatar;
+    const who = group != null ? 'group:' + group : avatar ? 'char:' + avatar : '';
+    return { ming, jian: v.存档 || (who && ming ? jianMing(ming, who + '|' + ming) : '') };
 }
 
 function tongZhi() {
@@ -111,7 +123,7 @@ export function anZhuangCunDang(getContext) {
     if (yiAnZhuang) return true;
     const ctx = ctxOf(getContext);
     const es = ctx.eventSource;
-    const et = ctx.eventTypes;
+    const et = ctx.event_types || ctx.eventTypes;
     if (!es || typeof es.on !== 'function') {
         if (anZhuangChongShi < YI_AN_ZHUANG_CHONG_SHI) {
             anZhuangChongShi++;

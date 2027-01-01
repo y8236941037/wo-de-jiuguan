@@ -17,7 +17,7 @@ export function tongBuTouFang(key, npc) {
     if (!已装 || !key || huoQuDangQianCunDang(取上下文)?.jian !== key) return;
     const old = 投放档 === key ? JSON.stringify(投放人物) : '[]';
     投放档 = key;
-    投放人物 = (Array.isArray(npc) ? npc : []).filter(x => x?.投放编号 && x.名称).map(x => {
+    投放人物 = (Array.isArray(npc) ? npc : []).filter(x => (x?.投放编号 || x?.来源 === '开局初始化') && x.名称).map(x => {
         const card = { 姓名: x.名称, 人物介绍: x.简介 || x.效果 || '' };
         for (const line of String(x.简介 || '').split('\n')) {
             const m = line.match(/^([^：:]+)[：:]\s*(.+)$/);
@@ -35,6 +35,17 @@ export function sheRenWuKaiQi(on) {
     保存();
     shuaXinTiShi(取上下文, 取设置);
     刷新();
+}
+export function dengDaiRenWu() { return 写入链; }
+export function qingLiRenWu(key) {
+    if (投放档 === key) { 投放档 = ''; 投放人物 = []; }
+    if (档 !== key) return;
+    ++代次;
+    clearTimeout(计时);
+    档 = 签名 = 状态 = '';
+    人物 = []; 激活 = [];
+    取上下文?.()?.setExtensionPrompt?.(资料键, '', 0, 0, false, 0);
+    if (已装) 通知();
 }
 export function duRenWu() {
     return 档 && 档 === huoQuDangQianCunDang(取上下文)?.jian ? 人物 : [];

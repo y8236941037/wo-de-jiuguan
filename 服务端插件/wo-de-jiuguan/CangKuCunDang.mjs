@@ -70,7 +70,7 @@ function xieFile(file, text) {
     }
 }
 
-function xieJson(file, obj) {
+export function xieJson(file, obj) {
     xieFile(file, JSON.stringify(obj, null, 2) + '\n');
 }
 
@@ -124,21 +124,22 @@ export function cunDangWenJianJia({ 文件夹, 名称, 存档 } = {}) {
 }
 
 /** 一份聊天存档的目录：<数据信息>/<存档文件夹>/ */
-function cunDangMuLu(kuoZhan, xinXi = {}) {
+export function cunDangMuLu(kuoZhan, xinXi = {}) {
     let wen = cunDangWenJianJia(xinXi);
     // 同名聊天可能属于不同角色。优先复用匹配的旧目录，冲突时使用带身份哈希的目录。
     const key = String(xinXi?.存档 || '').trim();
     if (key && /-[0-9a-f]{8}$/i.test(key)) {
         const byKey = cunDangWenJianJia({ 存档: key });
         const owner = name => duJson(path.join(anQuanLu(kuoZhan, name), '数据信息.json'), {})?.存档;
-        const old = owner(wen);
         const short = cunDangWenJianJia({ 名称: key.slice(0, -9) });
         const named = xinXi.名称 ? cunDangWenJianJia({ 名称: String(xinXi.名称).replace(/\s/g, '_') }) : short;
-        const match = [...new Set([byKey, wen, named, short])].find(name => owner(name) === key);
+        const match = [...new Set([byKey, named, short, wen])].find(name => owner(name) === key);
+        // 未署名的旧目录不能当作新聊天的数据。优先沿用同一键已经登记过的目录。
         if (match) wen = match;
-        else if (old && old !== key) wen = byKey;
-        else if (!old && xinXi.名称 && !owner(named)) wen = named;
-        if (owner(wen) && owner(wen) !== key) throw new CunDangCuo(409, '同名存档冲突，已停止写入');
+        else {
+            wen = fs.existsSync(anQuanLu(kuoZhan, named)) ? byKey : named;
+            if (fs.existsSync(anQuanLu(kuoZhan, wen))) throw new CunDangCuo(409, '已有未确认归属的同名目录，请检查存档');
+        }
     }
     const mu = anQuanLu(kuoZhan, wen);
     return { 根: path.join(kuoZhan, ...CUN_DANG_LU), 文件夹: wen, 存档: String(xinXi?.存档 ?? '').trim() || wen, mu };
@@ -267,6 +268,10 @@ function xieCunDang(cunMu, d) {
  * （旧代码有的地方只传 存档，有的地方传 名称 → 这里统一兼容，不再各读各的文件夹）
  */
 export function dingWeiDangQianShiJie(kuoZhan, xinXi = {}) {
+    if (/-[0-9a-f]{8}$/i.test(String(xinXi.存档 || ''))) {
+        const p = cunDangQianShiJieLu(kuoZhan, xinXi);
+        return { 路径: p, 存在: fs.existsSync(p) };
+    }
     const 候选 = [];
     if (xinXi?.文件夹) 候选.push({ 文件夹: xinXi.文件夹 });
     if (xinXi?.名称) 候选.push({ 名称: xinXi.名称 });

@@ -42,10 +42,10 @@ import { anZhuangYuSheShiJieShu } from './公共/字符串规则/脚本/YuSheShi
 import { anZhuangZiDingZhuRu } from './公共/字符串规则/脚本/ZiDingZhuRu.js';
 import { anZhuangRenWu } from './公共/字符串规则/脚本/RenWu.js';
 import { anZhuangTuJian } from '../插件功能区/故事区/图鉴/框架/脚本/TuJianZiDong.js';
-import { anZhuangCangKuTongBu } from './主面板/万界背包/框架/脚本/CangKuTongBu.js';
+import { anZhuangCangKuTongBu, anPaiBaoCun } from './主面板/万界背包/框架/脚本/CangKuTongBu.js';
 
 const MODULE_NAME = 'wo-de-jiuguan';
-const VERSION = '0.24.0';
+const VERSION = '0.25.0';
 const ICON_URL = new URL('./公共/资源/TuBiao.png', import.meta.url).href;
 const ZHU_TI_JS = new URL('./公共/脚本/ZhuTi.js', import.meta.url).href;
 const GENG_XIN_JS = new URL('./公共/脚本/GengXin.js', import.meta.url).href;
@@ -76,6 +76,7 @@ function qingLiJiuDuiHua() {
 }
 
 function persist() {
+    anPaiBaoCun();
     try {
         saveSettingsDebounced?.();
     } catch {
@@ -149,7 +150,7 @@ jQuery(async () => {
     anZhuangTuJian(getContext, getSettings);
 
     // 万界仓库 · 当前世界存档同步：挂「切换聊天」事件（只挂事件，真正同步在面板打开 / 切档后触发）
-    anZhuangCangKuTongBu(getContext);
+    anZhuangCangKuTongBu(getContext, getSettings, persist);
 
     const tryInit = () => {
         if (!document.getElementById('top-settings-holder')) {
